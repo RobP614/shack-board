@@ -10,8 +10,10 @@ writes
     assets/mockups/v2/compare/overall.png         every screen, old | new
     assets/mockups/v2/led/icons.png               the weather pictograms and moon phases
     assets/mockups/led/font_sheet.png             every glyph of F3, F5, S5, B8, B12, B16
-and then runs the bold check (check_bold.py) over v2/raw. The v1 mockups (ham.py, assets/mockups/raw
-and led) are not touched: the firmware's fonts, icons and golden frames are still generated from them.
+and then runs the bold check (check_bold.py) over v2/raw. This file is the design source for the firmware:
+firmware/tools/gen_fonts.py, gen_icons.py and gen_expected.py import it (fonts, ICONS, and the screen functions,
+whose parameters are the strings a screen shows, so the golden variants share the mockup layout). ham.py,
+assets/mockups/raw and assets/mockups/led are v1 history and are not touched.
 """
 import math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -201,8 +203,8 @@ def arrow(cv, x, y, up, c):
 
 # -------------------------------------------------------------------------------------------- screens
 # Each function returns a list of pages: (suffix, canvas, ms). Page 1 has suffix ''.
-def clock(call="W2MXL", big="21:34", label="UTC", local="4:34 PM EST"):
-    cv = Canvas(); bar(cv); ctext(cv, call, ROW[0], AMB)
+def clock(call="W2MXL", big="21:34", label="UTC", local="4:34 PM EST", primary=AMB):
+    cv = Canvas(); bar(cv); ctext(cv, call, ROW[0], primary)
     w = tw(big, B12) + 3 + tw(label); x = (W - w) // 2
     x = cv.text(big, x, VAL_Y, WHT, B12) + 2
     cv.text(label, x, VAL_Y + 4, TEAL)
@@ -215,58 +217,80 @@ def clock_big(big="21:34", label="UTC", local="4:34P"):
     cv.text(label, 2, 23, TEAL); rtext(cv, local, 61, 23, GRY)
     return [('', cv, 0)]
 
-def boot():
-    calls = ["WN2MXL", "WA2MXL", "W2MXL"]; pages = []
-    for stage in range(3):
-        cv = Canvas()
-        for i, c in enumerate(calls):
-            ctext(cv, c, ROW[i], AMB if i == stage else GRY if i < stage else DGRY)
-        pages.append(('' if stage == 2 else f'_f{stage}', cv, 900))
-    cv = Canvas(); ctext(cv, "W2MXL", 2, AMB, B8, scale=2)
-    ctext(cv, "SINCE 1969", 22, WHT)
-    pages.append(('_end', cv, 2500))
-    return [pages[2], pages[0], pages[1], pages[3]]      # page '' first for the stills; gif order fixed below
+def boot_stage(calls, stage, primary=AMB):
+    """Stage `stage`: the calls one per text row, the lit one in the theme color, earlier ones grey, later ones dark.
+    More than three calls: the three-row window follows the lit call."""
+    cv = Canvas(); n = len(calls); start = max(0, min(stage - 2, n - 3))
+    for row in range(3):
+        i = start + row
+        if i >= n: break
+        ctext(cv, calls[i], ROW[row], primary if i == stage else GRY if i < stage else DGRY)
+    return cv
+
+def boot_end(call="W2MXL", year="1969", primary=AMB):
+    """The current call at 2x (B8 at 1x when 2x does not fit in 62 px) over SINCE <year>."""
+    cv = Canvas()
+    if tw(call, B8, 2) <= 62: ctext(cv, call, 2, primary, B8, scale=2)
+    else: ctext(cv, call, 6, primary)
+    ctext(cv, "SINCE " + year, 22, WHT)
+    return cv
+
+def boot(calls=("WN2MXL", "WA2MXL", "W2MXL"), year="1969", primary=AMB):
+    n = len(calls)
+    pages = [('' if st == n - 1 else f'_f{st}', boot_stage(calls, st, primary), 900) for st in range(n)]
+    pages.append(('_end', boot_end(calls[-1], year, primary), 2500))
+    return [pages[n - 1]] + pages[:n - 1] + [pages[n]]   # page '' first for the stills; gif order fixed below
 
 def weather_now(kind='rain', temp='34', unit='F', wind='WNW 12 MPH', rh='HUMID 71%'):
+    """Temperature in B16 when it fits 23 px (two digits), else B12 (three digits, minus sign); the degree + unit
+    are dropped when the number and unit together would be wider than the 34 px right of the icon."""
     pages = []
     for suf, line, col in (('', wind, WHT), ('_p2', rh, WHT)):
         cv = Canvas(); icon(cv, kind, 1, 1, 2)
         font = B16 if tw(temp, B16, spacing=2) <= 23 else B12
-        wt = tw(temp, font, spacing=2 if font is B16 else 1) + 2 + 2 + 1 + 5
+        sp = 2 if font is B16 else 1
+        wt = tw(temp, font, spacing=sp) + 2 + 2 + 1 + 5
+        with_unit = wt <= 34
+        if not with_unit: wt = tw(temp, font, spacing=sp)
         x = 30 + (34 - wt) // 2
-        x = cv.text(temp, x, 2, WHT, font, spacing=2 if font is B16 else 1)
-        cv.text("*" + unit, x, 2, GRY)
+        x = cv.text(temp, x, 2, WHT, font, spacing=sp)
+        if with_unit: cv.text("*" + unit, x, 2, GRY)
         ctext(cv, line, 23, col)
         pages.append((suf, cv, 4000))
     return pages
 
+FC_ICON_X, FC_HI_R, FC_LO_R = 22, 48, 62
 def forecast(days=(("MON", "38", "27", 'clear'), ("TUE", "33", "22", 'cloudy'), ("WED", "41", "30", 'rain'))):
+    """One row per day: day (grey), icon, high (white, right edge x48), low (teal, right edge x62). A high wider than
+    12 px ("-12", "100") would touch the icon: that row drops its icon (the temperatures matter more)."""
     cv = Canvas()
     for i, (d, hi, lo, k) in enumerate(days):
         y = 1 + i * 11
-        cv.text(d, 0, y, GRY)
-        icon(cv, k, 21, y - 1)
-        rtext(cv, hi, 48, y, WHT)
-        rtext(cv, lo, 63, y, TEAL)
+        cv.text(d, 1, y, GRY)
+        if FC_HI_R + 1 - tw(hi) >= FC_ICON_X + 14 + 1: icon(cv, k, FC_ICON_X, y - 1)
+        rtext(cv, hi, FC_HI_R, y, WHT)
+        rtext(cv, lo, FC_LO_R, y, TEAL)
     return [('', cv, 0)]
 
-def sun_moon(rise='7:15A', set_='4:33P', gray='3:50P', frac=0.27, waxing=True):
+def sun_moon(rise='7:15A', set_='4:33P', gray='3:50P', frac=0.27, waxing=True, south=False, pct=None, word=None):
     cv = Canvas()
     for y, lab, col, val in ((ROW[0], "RISE", YEL, rise), (ROW[1], "SET", AMB, set_), (ROW[2], "GRAY", TEAL, gray)):
         cv.text(lab, 1, y, col); rtext(cv, val, 62, y, WHT)
     cv2 = Canvas(); bar(cv2); ctext(cv2, "MOON", ROW[0], MOON)
-    moon_disc(cv2, 3, 12, frac, waxing, 18)
-    pc = f"{round(frac * 100)}%"
+    moon_disc(cv2, 3, 12, frac, waxing, 18, south)
+    pc = pct or f"{round(frac * 100)}%"
     cv2.text(pc, 26 + (36 - tw(pc)) // 2, 12, WHT)
-    w = "WAXING" if waxing else "WANING"
+    w = word or ("WAXING" if waxing else "WANING")
     cv2.text(w, 24 + (39 - tw(w)) // 2, 23, GRY)
     return [('', cv, 5000), ('_p2', cv2, 4000)]
 
-def night_sky(go=True, cloud="CLOUD 12%", cloud_col=GRN, dark="DARK 6:52P", moon="MOON 27%", aurora="AURORA LOW"):
+def night_sky(go=True, cloud="CLOUD 12%", cloud_col=GRN, dark="DARK 6:52P", moon="MOON 27%", aurora="AURORA LOW",
+              aurora_col=GRY):
+    """go: True (green bar), False (red bar) or None = no cloud data (dark grey bar, IMAGING ?; never GO)."""
     pages = []
-    for suf, l1, c1, l2, c2 in (('', cloud, cloud_col, dark, WHT), ('_p2', moon, WHT, aurora, GRY)):
-        cv = Canvas(); bar(cv, GRN35 if go else RED35)
-        ctext(cv, "IMAGING GO" if go else "NO IMAGING", ROW[0], WHT)
+    for suf, l1, c1, l2, c2 in (('', cloud, cloud_col, dark, WHT), ('_p2', moon, WHT, aurora, aurora_col)):
+        cv = Canvas(); bar(cv, DGRY if go is None else GRN35 if go else RED35)
+        ctext(cv, "IMAGING ?" if go is None else "IMAGING GO" if go else "NO IMAGING", ROW[0], WHT)
         ctext(cv, l1, ROW[1], c1); ctext(cv, l2, ROW[2], c2)
         pages.append((suf, cv, 4000))
     return pages
@@ -293,33 +317,46 @@ def severe(event="WINTER STORM WARNING", until=("UNTIL", "6:00 PM", "TUE"), col=
             ('_p2', frame(list(until), [GRY, WHT, WHT], True), 600), ('_p2dim', frame(list(until), [GRY, WHT, WHT], False), 400)]
 
 def bands(sfi="152", k="2", day=True, rows=(("80-40", "GOOD"), ("30-20", "GOOD"), ("17-15", "FAIR"), ("12-10", "POOR"))):
+    """The rating for now: day ratings while the sun is up at the station, night ratings after sunset (owner decision
+    4). The bar says which with a picture between SFI and K: the sun (clear) or the moon (clear_night), dropped if
+    SFI and K leave less than 16 px. Unknown rating: '--' in grey."""
     col = {'GOOD': GRN, 'FAIR': YEL, 'POOR': RED}; pages = []
     for p in range(2):
         cv = Canvas(); bar(cv)
-        cv.text("SFI " + sfi, 1, ROW[0], WHT); rtext(cv, "K" + k, 62, ROW[0], WHT)
+        left = cv.text("SFI " + sfi, 1, ROW[0], WHT) - 1; kx = 63 - tw("K" + k); rtext(cv, "K" + k, 62, ROW[0], WHT)
+        if kx - left >= 16: icon(cv, 'clear' if day else 'clear_night', left + (kx - left - 14) // 2, 0)
         for i, (b, r) in enumerate(rows[p * 2:p * 2 + 2]):
-            cv.text(b, 1, ROW[1 + i], WHT); rtext(cv, r, 62, ROW[1 + i], col[r])
+            cv.text(b, 1, ROW[1 + i], WHT); rtext(cv, r, 62, ROW[1 + i], col.get(r, GRY))
         pages.append(('' if p == 0 else '_p2', cv, 4000))
     return pages
 
-def space(l1="KP 6.3", g="G2", l2="MODERATE", flare="FLARE M1.2", aurora="AURORA LOW", col=AMB):
+def space(l1="KP 6.3", g="G2", l2="MODERATE", flare="FLARE M1.2", aurora="AURORA LOW", col=AMB, barc=AMB35,
+          aurora_col=GRY):
+    """G3 and up: col RED, barc RED35. Page 1's bar pulses (barc <-> 35 % of it); page 2 is steady."""
     pages = []
     for suf, on in (('', True), ('_dim', False)):
-        cv = Canvas(); bar(cv, AMB35 if on else pct35(AMB35)); ctext(cv, "SPACE WX", ROW[0], WHT)
+        cv = Canvas(); bar(cv, barc if on else pct35(barc)); ctext(cv, "SPACE WX", ROW[0], WHT)
         cv.text(l1, 1, ROW[1], WHT); rtext(cv, g, 62, ROW[1], col); ctext(cv, l2, ROW[2], col)
         pages.append((suf, cv, 600 if on else 400))
-    cv = Canvas(); bar(cv, AMB35); ctext(cv, "SPACE WX", ROW[0], WHT)
-    ctext(cv, flare, ROW[1], WHT); ctext(cv, aurora, ROW[2], GRY)
+    cv = Canvas(); bar(cv, barc); ctext(cv, "SPACE WX", ROW[0], WHT)
+    ctext(cv, flare, ROW[1], WHT); ctext(cv, aurora, ROW[2], aurora_col)
     pages.append(('_p2', cv, 4000))
     return pages
 
-def onair(freq="14.074", mode="FT8"):
+ONAIR_BANNER = (0, 0, 63, 19)
+def onair(freq="14.074", mode="FT8", band="20M"):
+    """ON AIR at 2x on red; the bottom row is "14.074 FT8 20M" (owner decision 5), which is 75 px in B8 and does not
+    fit 62. So the frequency stays put and the word beside it pages: mode (green) on page 1, band (teal) on page 2,
+    4 s each. The banner pulses on page 1 for the first transmit cycle only (rule 10). The banner text keeps at least
+    1 px from every panel edge (asserted below)."""
     pages = []
-    for suf, on in (('', True), ('_dim', False)):
-        cv = Canvas(); cv.rect(0, 0, 63, 19, RED if on else RED35)
+    for suf, word, wc, on in (('', mode, GRN, True), ('_dim', mode, GRN, False), ('_p2', band, TEAL, True)):
+        cv = Canvas(); cv.rect(*ONAIR_BANNER, RED if on else RED35)
         ctext(cv, "ON AIR", 2, WHT, B8, scale=2)
-        spread(cv, [(freq, AMB), (mode, GRN)], 23, 4, 59)
-        pages.append((suf, cv, 600 if on else 400))
+        spread(cv, [(freq, AMB), (word, wc)], 23, 4, 59)
+        pages.append((suf, cv, 600 if on else (400 if suf == '_dim' else 4000)))
+    x0 = W // 2 - tw("ON AIR", B8, 2) // 2; x1 = x0 + tw("ON AIR", B8, 2) - 1
+    assert x0 >= 1 and x1 <= W - 2 and 2 + 16 - 1 <= ONAIR_BANNER[3] - 1, "ON AIR banner text margin"
     return pages
 
 def decodes(lines=(("JA1XYZ", "-12", 'cq'), ("K9ABC", "-07", 'me'), ("EA8AB", "+03", 'watch'))):
@@ -397,7 +434,9 @@ def all_screens():
         ('sun_moon', sun_moon(), 'sun_moon', ''),
         ('night_sky', night_sky(), 'night_sky', ''),
         ('severe', severe(), 'severe', ''),
-        ('bands', bands(), 'bands', ''),
+        ('bands', bands(), 'bands', 'day ratings (sun up)'),
+        ('bands_night', bands(day=False, rows=(("80-40", "GOOD"), ("30-20", "FAIR"), ("17-15", "POOR"), ("12-10", "POOR"))),
+         'bands', 'night ratings (after sunset)'),
         ('space', space(), 'space', ''),
         ('onair', onair(), 'onair', ''),
         ('decodes', decodes(), 'decodes', 'callsign view'),
