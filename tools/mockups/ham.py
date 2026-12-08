@@ -1,4 +1,7 @@
-import sys; sys.path.insert(0,'/home/claude/billsboard/mock')
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)   # render.py and fonts.py live next to this file
+os.chdir(HERE)             # outputs go to tools/mockups/out/ (gitignored)
 from render import Canvas, ctext, rtext, tw, led_preview, F3, F5, W, H
 from PIL import Image
 # wider M / W so callsigns read clearly
