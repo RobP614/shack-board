@@ -428,6 +428,13 @@ static void test_location_settings() {
     for (const SettingsError &e : r.errors) found |= e.key == b.key;
     TEST_ASSERT_TRUE_MESSAGE(found, b.json);
   }
+  {   // a badly formatted latitude gets its own message, not also the "both or neither" one
+    const char *j = "{\"location\":{\"lat\":\"95\",\"lon\":\"-77.6\"}}";
+    const SettingsStore::ApplyResult r = st.post(j, strlen(j));
+    TEST_ASSERT_EQUAL(1, (int)r.errors.size());
+    TEST_ASSERT_EQUAL_STRING("location.lat", r.errors[0].key.c_str());
+    TEST_ASSERT_TRUE(r.errors[0].msg.find("Fill in both") == std::string::npos);
+  }
   for (const char *ok : {"{\"location\":{\"lat\":\"90\",\"lon\":\"-180\"}}", "{\"location\":{\"lat\":\"-33.8688\",\"lon\":\"151.2093\"}}",
                          "{\"location\":{\"lat\":\"0\",\"lon\":\"0.5\"}}", "{\"location\":{\"lat\":\"\",\"lon\":\"\"}}"})
     TEST_ASSERT_TRUE_MESSAGE(st.post(ok, strlen(ok)).ok, ok);

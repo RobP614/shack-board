@@ -101,10 +101,26 @@ function renderStatusLine() {
   bits.push(h('span', null, 'Time: ', h('b', null, src === 'ntp' ? 'from the internet' : src === 'rtc' ? 'from the clock chip' : 'not set yet')));
   bits.push(h('span', null, 'Software: ', h('b', null, 'v' + st.fw + (st.channel === 'beta' ? ' beta' : ''))));
   bits.push(h('span', null, 'Showing: ', h('b', null, screenTitle(st.screen))));
+  feedBits(st.feeds).forEach(function (b) { bits.push(b); });
   if (st.demo) bits.push(h('span', { class: 'warn' }, 'Demo mode is on'));
   if (st.safeMode) bits.push(h('span', { class: 'warn' }, 'Safe mode (the board had trouble starting)'));
   el.textContent = '';
   bits.forEach(function (b, i) { if (i) el.appendChild(document.createTextNode('  ·  ')); el.appendChild(b); });
+}
+// One bit per feed that is switched on, e.g. "Weather: 4 min old". Feeds the settings turned off are left out.
+var FEED_NAMES = { wx: 'Weather', alerts: 'Alerts', bands: 'Bands', space: 'Space weather' };
+function ageWords(s) { return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min old' : s < 172800 ? Math.round(s / 3600) + ' h old' : Math.round(s / 86400) + ' days old'; }
+function feedBits(feeds) {
+  var out = [];
+  Object.keys(FEED_NAMES).forEach(function (k) {
+    var f = feeds && feeds[k];
+    if (!f || f.err === 'turned off') return;
+    var have = typeof f.ageS === 'number', txt = have ? ageWords(f.ageS) : (f.err || 'no data yet');
+    if (f.stale) txt += ' (source is late)';
+    if (!f.ok && f.err && have) txt += ' (' + f.err + ')';
+    out.push(h('span', { class: f.ok ? null : 'warn' }, FEED_NAMES[k] + ': ', h('b', null, txt)));
+  });
+  return out;
 }
 function statusPoll() {
   return api('GET', '/api/status').then(function (r) {
@@ -466,11 +482,41 @@ function systemLayout(L) {
   ];
 }
 
+/* ---------- Location tab ---------- */
+// Middle of a Maidenhead grid square (same math as core/astro gridToLatLon). null if it is not a grid square.
+function gridCenter(g) {
+  g = String(g || '').toUpperCase();
+  if (!/^[A-R]{2}[0-9]{2}([A-X]{2})?$/.test(g)) return null;
+  var lon = (g.charCodeAt(0) - 65) * 20 - 180 + (+g[2]) * 2, lat = (g.charCodeAt(1) - 65) * 10 - 90 + (+g[3]);
+  if (g.length === 6) { lon += (g.charCodeAt(4) - 65) / 12 + 1 / 24; lat += (g.charCodeAt(5) - 65) / 24 + 1 / 48; }
+  else { lon += 1; lat += 0.5; }
+  return { lat: lat, lon: lon };
+}
+function locationLayout(L) {
+  var grid = (S.settings.station || {}).grid || '', c = gridCenter(grid);
+  var where = h('p', { class: 'help' }, c ? 'Your grid square ' + grid.toUpperCase() + ' is centered at ' + c.lat.toFixed(2) + ', ' + c.lon.toFixed(2) + '.'
+    : 'No grid square is set yet. Enter it on the Station tab, or type your latitude and longitude above.');
+  var useGrid = h('button', { class: 'btn', type: 'button', disabled: !c, onclick: function () {
+    ['lat', 'lon'].forEach(function (k) { var i = $('f_' + k); if (i) { i.value = ''; i.dispatchEvent(new Event('input')); } });
+    toast('Using your grid square. Tap Save to keep it.');
+  } }, 'Use my grid square');
+  return [
+    h('h2', null, 'Where the board is'),
+    L.field('lat'), L.field('lon'),
+    h('div', { class: 'field stack' }, where, useGrid),
+    h('h2', null, 'Weather'),
+    L.field('units'), L.field('nwsAlerts'), L.field('imagingCloudMax'),
+    L.general, L.bar
+  ];
+}
+
 /* ---------- tab list: add a tab by adding one entry ---------- */
 var TABS = [
   { id: 'station', title: 'Station', kind: 'form', section: 'station' },
+  { id: 'location', title: 'Location', kind: 'form', section: 'location', layout: locationLayout },
   { id: 'screens', title: 'Screens', kind: 'screens' },
   { id: 'display', title: 'Display', kind: 'form', section: 'display' },
+  { id: 'alerts', title: 'Alerts', kind: 'form', section: 'alerts' },
   { id: 'system', title: 'System', kind: 'form', section: 'system', layout: systemLayout }
 ];
 

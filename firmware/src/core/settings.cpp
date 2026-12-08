@@ -375,8 +375,11 @@ void normalizeSettings(JsonDocument &cand, const JsonDocument &fallback, Setting
   {
     JsonObject loc = root["location"].as<JsonObject>();
     const bool la = *(loc["lat"] | ""), lo = *(loc["lon"] | "");
+    bool already = false;   // a lat or lon that failed its own check already has a (more useful) message
+    for (const SettingsError &e : errs) already = already || e.key == "location.lat" || e.key == "location.lon";
     if (la != lo) {
-      errs.push_back({la ? "location.lon" : "location.lat", "Fill in both latitude and longitude, or leave both empty to use your grid square."});
+      if (!already)
+        errs.push_back({la ? "location.lon" : "location.lat", "Fill in both latitude and longitude, or leave both empty to use your grid square."});
       loc["lat"] = fallbackFor(fallback, "location", "lat");
       loc["lon"] = fallbackFor(fallback, "location", "lon");
       if ((*(loc["lat"] | "")) != (*(loc["lon"] | ""))) {

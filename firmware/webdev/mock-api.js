@@ -15,15 +15,22 @@ var schemaP = window.__MOCK_SCHEMA__ ? Promise.resolve(window.__MOCK_SCHEMA__)
 var framesP = ('__MOCK_FRAMES__' in window) ? Promise.resolve(window.__MOCK_FRAMES__)
   : realFetch('frames.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
 var frames = null;
-framesP.then(function (f) { frames = f && f.frames && f.frames.length ? f.frames.map(function (x) {
-  var bin = atob(x.rgb565), u = new Uint8Array(bin.length);
-  for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  return { name: x.name, screen: x.screen, data: u };
-}) : null; });
+var framesReady = framesP.then(function (f) {
+  frames = f && f.frames && f.frames.length ? f.frames.map(function (x) {
+    var bin = atob(x.rgb565), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return { name: x.name, screen: x.screen, main: x.main !== false, data: u };
+  }) : null;
+  // The registered screens come from the firmware itself (sb-sim --dump-frames), so the mock never drifts.
+  if (f && f.screens && f.screens.length) {
+    SCREENS = f.screens.map(function (m) { return { id: m.id, title: m.title, tier: m.tier, defaultDwell: m.defaultDwell, optionsSchema: m.optionsSchema, available: m.available }; });
+    settings.screens = f.screens.map(function (m, i) { return { id: m.id, enabled: m.enabledByDefault !== false, order: i, dwell: m.defaultDwell, options: {} }; });
+  }
+});
 
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
-/* ----- registered screens (Phase 1) ----- */
+/* ----- registered screens (replaced by frames.json "screens" when it loads) ----- */
 var SCREENS = [
   { id: 'clock', title: 'Clock', tier: 3, defaultDwell: 20, optionsSchema: '[]', available: true },
   { id: 'boot', title: 'Power-on greeting', tier: 3, defaultDwell: 8, optionsSchema: '[]', available: true }
@@ -33,7 +40,7 @@ var SCREENS = [
 var settings = {
   v: 1,
   station: { call: 'W2MXL', prevCalls: ['WN2MXL', 'WA2MXL'], licensedDate: '1969-01-01', name: '', grid: '', tz: 'America/New_York', clock24: false, bigTime: 'utc', hostname: 'w2mxl' },
-  location: { lat: null, lon: null, units: 'F', nwsAlerts: true, imagingCloudMax: 30 },
+  location: { lat: '', lon: '', units: 'us', nwsAlerts: true, imagingCloudMax: 30 },
   screens: [
     { id: 'clock', enabled: true, order: 0, dwell: 20, options: {} },
     { id: 'boot', enabled: false, order: 1, dwell: 8, options: {} }
@@ -42,7 +49,7 @@ var settings = {
   logbook: { qrzKey: '', milestone: 10000, showConfirmed: true },
   spots: {}, events: {},
   display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', theme: 'amber', scrollSpeed: 5, customText: [] },
-  alerts: {}, messages: {},
+  alerts: { kThreshold: 5, flareClass: 'M' }, messages: {},
   system: { updateChannel: 'stable', pagePassword: '' }
 };
 var testPattern = false, demo = false, showNow = null;
@@ -53,6 +60,23 @@ function isTime(s) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(s); }
 function isCall(s) { return typeof s === 'string' && /^[A-Z0-9\/]{3,10}$/.test(s); }
 function isInt(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v; }
 var tzList = [];
+// Generic schema rule with the firmware's messages (core/settings.cpp validateValue), for the newer sections.
+function schemaVal(d, v) {
+  var L = d.label;
+  switch (d.type) {
+    case 'string':
+      if (typeof v !== 'string') return L + ' must be text.';
+      if (d.maxLen != null && v.length > d.maxLen) return L + ' can be at most ' + d.maxLen + ' characters.';
+      if (d.pattern && !new RegExp(d.pattern).test(v)) return L + ' has characters or a format that is not allowed here.';
+      return '';
+    case 'bool': return typeof v === 'boolean' ? '' : L + ' must be on or off.';
+    case 'int':
+      if (!isInt(v)) return L + ' must be a whole number.';
+      return v >= d.min && v <= d.max ? '' : L + ' must be from ' + d.min + ' to ' + d.max + '.';
+    case 'enum': return (d.enum || []).some(function (o) { return (o.v || o) === v; }) ? '' : L + ': pick one of the choices in the list.';
+  }
+  return '';
+}
 function ctxVal(section, key, v, cur, schema) {
   var k = section + '.' + key, d = (schema[section] || {})[key];
   var bad = function (m) { return { err: { key: k, msg: m } }; };
@@ -83,6 +107,7 @@ function ctxVal(section, key, v, cur, schema) {
       if (typeof v !== 'string' || v.length > 32) return bad('The password can be up to 32 characters.');
       return { value: v === 'set' ? cur : v };
   }
+  if ((section === 'location' || section === 'alerts') && d) { var m = schemaVal(d, v); return m ? bad(m) : { value: v }; }
   return { value: v }; // later-phase keys: accepted as is
 }
 function validateScreens(arr) {
@@ -122,6 +147,9 @@ function applySettings(body, schema, atomic) {
   if (next.display.brightNight > next.display.brightDay) {
     errors.push({ key: 'display.brightNight', msg: 'Night brightness cannot be brighter than daytime (' + next.display.brightDay + ').' });
   }
+  var la = next.location.lat || '', lo = next.location.lon || '';
+  var locErr = errors.some(function (e) { return e.key === 'location.lat' || e.key === 'location.lon'; });
+  if (!la !== !lo && !locErr) errors.push({ key: la ? 'location.lon' : 'location.lat', msg: 'Fill in both latitude and longitude, or leave both empty to use your grid square.' });
   if (errors.length && atomic) return { errors: errors, settings: settings };
   settings = next;
   return { errors: errors, settings: settings };
@@ -138,7 +166,7 @@ function currentScreen() {
   var now = Date.now();
   if (showNow && now < showNow.until) return showNow.id;
   var list = settings.screens.filter(function (s) { return s.enabled; });
-  if (demo) { var names = frames ? frames.map(function (f) { return f.screen; }) : SCREENS.map(function (s) { return s.id; }); return names[Math.floor(now / 4000) % names.length]; }
+  if (demo) { var names = SCREENS.map(function (s) { return s.id; }).filter(function (id) { return !frames || frames.some(function (f) { return f.screen === id; }); }); return names[Math.floor(now / 4000) % names.length]; }
   if (!list.length) return 'clock';
   var total = list.reduce(function (a, s) { return a + s.dwell; }, 0), t = (now - t0) / 1000 % total;
   for (var i = 0; i < list.length; i++) { if (t < list[i].dwell) return list[i].id; t -= list[i].dwell; }
@@ -193,11 +221,25 @@ function currentFrame() {
   var s = currentScreen();
   if (frames) {
     if (testPattern) return placeholder(s);
-    var m = frames.filter(function (f) { return f.screen === s; });
+    var m = frames.filter(function (f) { return f.screen === s && f.main; });
     if (m.length) return m[Math.floor(Date.now() / 1500) % m.length].data;
     return frames[Math.floor(Date.now() / 1500) % frames.length].data;
   }
   return placeholder(s);
+}
+
+/* ----- feeds (/api/status "feeds", same shape and words as core feedsStatusJson) ----- */
+var FEED_POLL = { wx: 600, alerts: 180, bands: 3600, space: 900 };
+function feeds() {
+  var up = Math.floor((Date.now() - t0) / 1000), out = {};
+  var located = !!(settings.station.grid || settings.location.lat);
+  Object.keys(FEED_POLL).forEach(function (k) {
+    var f = { ok: true, ageS: 40 + up % FEED_POLL[k], stale: false, err: '' };
+    if (k === 'alerts' && !settings.location.nwsAlerts) f = { ok: false, ageS: null, stale: false, err: 'turned off' };
+    else if ((k === 'wx' || k === 'alerts') && !located) f = { ok: false, ageS: null, stale: false, err: 'no location set' };
+    out[k] = f;
+  });
+  return out;
 }
 
 /* ----- router ----- */
@@ -211,7 +253,7 @@ function route(method, path, body, schema) {
     if (path === '/api/status') return json({
       fw: FW, channel: settings.system.updateChannel, uptimeS: Math.floor((Date.now() - t0) / 1000),
       wifi: { ssid: 'HomeNetwork', rssi: -58, ip: '192.168.1.57' }, time: { source: 'ntp', epoch: Math.floor(Date.now() / 1000) },
-      screen: currentScreen(), demo: demo, testPattern: testPattern, safeMode: false, feeds: {}, heapFree: 142000
+      screen: currentScreen(), demo: demo, testPattern: testPattern, safeMode: false, feeds: feeds(), heapFree: 142000
     });
     if (path === '/api/frame') return new Response(currentFrame().slice().buffer, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
     if (path === '/api/backup') { var b = clone(settings); delete b.system.pagePassword; delete b.logbook.qrzKey; return new Response(JSON.stringify(b, null, 2), { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename=shack-board-settings.json' } }); }
@@ -247,7 +289,8 @@ window.fetch = function (input, init) {
   var body = null;
   if (init && init.body) { try { body = JSON.parse(init.body); } catch (e) { return Promise.resolve(json({ ok: false, error: 'bad json' }, 400)); } }
   if (api.offline) return new Promise(function (_, rej) { setTimeout(function () { rej(new TypeError('Failed to fetch')); }, 300); });
-  return schemaP.then(function (schema) {
+  return Promise.all([schemaP, framesReady]).then(function (r) {
+    var schema = r[0];
     tzList = (schema.station.tz.enum || []).map(function (o) { return o.v || o; });
     return new Promise(function (res) { setTimeout(function () { res(route(method, path, body, schema)); }, 20 + Math.random() * 60); });
   });
