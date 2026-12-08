@@ -1,0 +1,109 @@
+#pragma once
+// Settings (ARCHITECTURE section 3): one JSON document, validated against the schema generated from
+// firmware/webdev/schema.json (schema_gen.*), plus a typed view (Settings) the screens read.
+//
+// The JSON document is the source of truth and keeps every key it was given: unknown keys and sections survive
+// load/save (forward compatibility). Validation of one key never touches the others.
+//   load    : parse error -> defaults (caller renames the file to settings.bad.json); bad key -> its default
+//   post    : deep-merge into the current settings; ALL-OR-NOTHING: any bad key -> nothing applied
+//   restore : deep-merge; bad keys keep their current value and are reported
+// Secrets (schema type "secret", plus logbook.qrzKey): GET shows "set"/""; a posted "set" keeps the old value,
+// "" clears it, anything else replaces it. Backups omit them.
+#include <ArduinoJson.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include <string>
+#include <vector>
+
+#include "timeutil.h"
+
+constexpr int SETTINGS_VERSION = 1;
+
+enum class Theme : uint8_t { Amber, Green, White };
+enum class BigTime : uint8_t { Utc, Local };
+uint32_t themeColor(Theme t);   // primary text color: amber 255,150,0 / green 0,210,70 / white 230,230,230
+
+struct ScreenCfg {
+  std::string id;
+  bool enabled = true;
+  int order = 0;
+  int dwell = 8;
+};
+
+// Typed, validated view of the document (rebuilt after every change).
+struct Settings {
+  std::string call = "W2MXL";
+  std::vector<std::string> prevCalls;
+  std::string licensedDate = "1969-01-01";
+  int licensedYear = 1969;
+  std::string name, grid;
+  std::string tz = "America/New_York";
+  TzRule tzRule;
+  bool clock24 = false;
+  BigTime bigTime = BigTime::Utc;
+  std::string hostname = "w2mxl";
+  std::vector<ScreenCfg> screens;   // document order; unknown ids included (rotation ignores them)
+  uint8_t brightDay = 90, brightNight = 38;
+  int quietStartMin = 22 * 60, quietEndMin = 7 * 60;
+  Theme theme = Theme::Amber;
+  int scrollSpeed = 5;
+  std::vector<std::string> customText;
+  std::string updateChannel = "stable";
+  std::string pagePassword;
+  const ScreenCfg *screen(const char *id) const;
+};
+
+struct SettingsError {
+  std::string key;   // dotted path: "station.call", "screens[3].dwell"; "" = the whole body
+  std::string msg;   // plain English for the setup page
+};
+using SettingsErrors = std::vector<SettingsError>;
+
+enum class SettingsJson : uint8_t { File, Masked, Backup };
+
+class SettingsStore {
+ public:
+  SettingsStore();
+
+  struct LoadResult {
+    bool parseError = false;   // file was not a JSON object: defaults in use, rename the file
+    bool migrated = false;
+    bool needsSave = false;    // the stored file differs from the normalised settings (missing keys, fixes)
+    SettingsErrors errors;
+  };
+  LoadResult load(const char *json, size_t len);
+  void resetDefaults();
+
+  struct ApplyResult {
+    bool ok = false;           // post: true when applied; restore: true when every key was valid
+    bool changed = false;      // the document changed (caller saves it)
+    SettingsErrors errors;
+  };
+  ApplyResult post(const char *json, size_t len);
+  ApplyResult restore(const char *json, size_t len);
+
+  std::string toJson(SettingsJson mode) const;
+  const Settings &get() const { return s_; }
+  const JsonDocument &doc() const { return doc_; }
+
+ private:
+  ApplyResult apply(const char *json, size_t len, bool atomic);
+  void rebuild();
+  JsonDocument doc_;
+  Settings s_;
+};
+
+// The default document (every schema key, every registered screen).
+void settingsDefaults(JsonDocument &out);
+
+// Migrations, exposed for tests. Step i upgrades version from[i] -> from[i]+1. Returns true if anything ran.
+struct SettingsMigration {
+  int from;
+  void (*run)(JsonObject root);
+};
+bool migrateSettings(JsonDocument &doc, const SettingsMigration *steps, size_t n, int current);
+
+// Validates `cand` in place: each bad key is replaced by the value at the same path in `fallback` (or the default).
+// Exposed for tests.
+void normalizeSettings(JsonDocument &cand, const JsonDocument &fallback, SettingsErrors &errs);

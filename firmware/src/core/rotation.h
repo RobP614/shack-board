@@ -1,0 +1,34 @@
+#pragma once
+// Which screen is up (ARCHITECTURE section 2). Phase 1: power-on greeting, then the ambient playlist (enabled screens
+// from settings, by `order`, each for its `dwell`, skipping unavailable ones), plus "show now". Portable; the caller
+// passes millis().
+#include <stdint.h>
+
+#include <string>
+
+#include "screens/registry.h"
+
+struct ScreenPick {
+  const ScreenDef *def = nullptr;
+  uint32_t msInScreen = 0;
+};
+
+class Rotation {
+ public:
+  // playBoot: start with the power-on greeting (once, for its full sequence), then the playlist.
+  void begin(uint32_t nowMs, bool playBoot);
+  ScreenPick update(uint32_t nowMs, const ScreenCtx &probe);
+  // Shows `id` for its dwell, then resumes the playlist after the screen it interrupted. false = unknown id.
+  bool showNow(const char *id, uint32_t nowMs, const Settings &s);
+  bool booting() const { return booting_; }
+
+ private:
+  const ScreenDef *next(const ScreenCtx &probe, const ScreenDef *after) const;
+  bool inPlaylist(const ScreenDef *d, const ScreenCtx &probe) const;
+  uint32_t dwellMs(const ScreenDef *d, const Settings &s) const;
+  const ScreenDef *cur_ = nullptr;
+  const ScreenDef *resumeAfter_ = nullptr;   // playlist position to continue from after boot / show-now
+  uint32_t since_ = 0;
+  bool booting_ = false;
+  bool showing_ = false;
+};

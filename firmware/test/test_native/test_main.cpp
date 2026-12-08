@@ -1,0 +1,1966 @@
+// Host tests over src/core: pixel-exact screens vs the mockups, settings rules, time zones, rotation, the HTTP API,
+// and the OTA / crash-guard / WiFi-recovery logic ported from the Bills Board (with its tests).
+#include <ArduinoJson.h>
+#include <stdio.h>
+#include <string.h>
+#include <unity.h>
+
+#include <initializer_list>
+#include <string>
+
+#include "../gen/expected_frames.h"
+#include "../gen/tz_cases.h"
+#include "config.h"
+#include "core/api.h"
+#include "core/app.h"
+#include "core/base64.h"
+#include "core/block_guard.h"
+#include "core/brightness.h"
+#include "core/colors.h"
+#include "core/crash_guard.h"
+#include "core/demo.h"
+#include "core/feeds.h"
+#include "core/frame.h"
+#include "core/minire.h"
+#include "core/ota_policy.h"
+#include "core/rotation.h"
+#include "core/schema_gen.h"
+#include "core/screens/registry.h"
+#include "core/screens/system.h"
+#include "core/semver.h"
+#include "core/settings.h"
+#include "core/timeutil.h"
+#include "core/wifi_recovery.h"
+
+void setUp() {}
+void tearDown() {}
+
+// ------------------------------------------------------------------ helpers
+static void assertFrameEquals(const uint8_t *expected, const Frame &f, const char *name) {
+  int diffs = 0;
+  char first[200] = "";
+  size_t used = 0;
+  for (int y = 0; y < FRAME_H; y++)
+    for (int x = 0; x < FRAME_W; x++) {
+      const uint8_t *e = &expected[(y * FRAME_W + x) * 3];
+      const uint8_t *g = &f.rgb[(y * FRAME_W + x) * 3];
+      if (memcmp(e, g, 3) != 0) {
+        if (diffs < 4 && used < sizeof first - 60)
+          used += snprintf(first + used, sizeof first - used, " (%d,%d) want %u,%u,%u got %u,%u,%u;", x, y, e[0], e[1],
+                           e[2], g[0], g[1], g[2]);
+        diffs++;
+      }
+    }
+  if (diffs) {
+    char msg[300];
+    snprintf(msg, sizeof msg, "%s: %d px differ:%s", name, diffs, first);
+    TEST_FAIL_MESSAGE(msg);
+  }
+}
+
+static const int64_t T_MOCK = DEMO_EPOCH;   // 2026-12-07 21:34:00 UTC = 16:34 EST (the clock mockup)
+
+static Clock clockAt(int64_t epoch, TimeSource src = TimeSource::Ntp) {
+  Clock c;
+  c.epoch = epoch;
+  c.source = src;
+  return c;
+}
+
+static SettingsStore::ApplyResult postS(SettingsStore &st, const char *j) { return st.post(j, strlen(j)); }
+static SettingsStore::ApplyResult restoreS(SettingsStore &st, const char *j) { return st.restore(j, strlen(j)); }
+static SettingsStore::LoadResult loadS(SettingsStore &st, const char *j) { return st.load(j, strlen(j)); }
+
+static Settings settingsWith(const char *json) {
+  SettingsStore st;
+  if (json) {
+    const SettingsStore::ApplyResult r = st.post(json, strlen(json));
+    TEST_ASSERT_TRUE_MESSAGE(r.ok, json);
+  }
+  return st.get();
+}
+
+static void renderScreen(Frame &f, const ScreenDef &d, const Settings &s, const Clock &c, uint32_t ms = 0) {
+  DataStore data;
+  const ScreenCtx ctx{s, c, data, ms, false};
+  d.render(f, ctx);
+}
+
+static bool hasError(const SettingsErrors &e, const char *key) {
+  for (const SettingsError &x : e)
+    if (x.key == key) return true;
+  return false;
+}
+
+static JsonDocument parse(const std::string &s) {
+  JsonDocument d;
+  TEST_ASSERT_FALSE_MESSAGE(deserializeJson(d, s), s.c_str());
+  return d;
+}
+
+// ------------------------------------------------------------------ pixel-exact screens
+static void test_clock_matches_mockup() {
+  Frame f;
+  renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(T_MOCK));
+  assertFrameEquals(EXPECTED_clock, f, "clock (default settings)");
+}
+
+static void test_clock_variants() {
+  Frame f;
+  const Clock c = clockAt(T_MOCK);
+  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"station\":{\"clock24\":true}}"), c);
+  assertFrameEquals(EXPECTED_clock_24h, f, "clock 24h");
+  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"station\":{\"bigTime\":\"local\"}}"), c);
+  assertFrameEquals(EXPECTED_clock_local, f, "clock big local 12h");
+  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"station\":{\"bigTime\":\"local\",\"clock24\":true}}"), c);
+  assertFrameEquals(EXPECTED_clock_local_24h, f, "clock big local 24h");
+  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"display\":{\"theme\":\"green\"}}"), c);
+  assertFrameEquals(EXPECTED_clock_green, f, "clock theme green");
+  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"display\":{\"theme\":\"white\"}}"), c);
+  assertFrameEquals(EXPECTED_clock_white, f, "clock theme white");
+  renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(T_MOCK, TimeSource::None));
+  assertFrameEquals(EXPECTED_clock_notime, f, "clock without time");
+  renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(0, TimeSource::Rtc));   // RTC at 1970 = not valid
+  assertFrameEquals(EXPECTED_clock_notime, f, "clock with implausible time");
+  renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(1782938040));   // 2026-07-01 20:34 UTC = 4:34P EDT
+  assertFrameEquals(EXPECTED_clock_summer, f, "clock summer (EDT)");
+}
+
+static void test_boot_stages_match_mockups() {
+  Frame f;
+  const Settings s = settingsWith(nullptr);
+  const Clock c = clockAt(T_MOCK);
+  renderScreen(f, SCREEN_BOOT, s, c, 0);
+  assertFrameEquals(EXPECTED_boot_0, f, "boot stage 0");
+  renderScreen(f, SCREEN_BOOT, s, c, 900);
+  assertFrameEquals(EXPECTED_boot_1, f, "boot stage 1");
+  renderScreen(f, SCREEN_BOOT, s, c, 1800);
+  assertFrameEquals(EXPECTED_boot_2, f, "boot stage 2 (boot_raw.png)");
+  renderScreen(f, SCREEN_BOOT, s, c, 60000);   // holds the last stage
+  assertFrameEquals(EXPECTED_boot_2, f, "boot after the sequence");
+}
+
+static void test_boot_timing_from_ham_py() {
+  const Settings s = settingsWith(nullptr);
+  TEST_ASSERT_EQUAL(3, bootStageCount(s));
+  TEST_ASSERT_EQUAL(0, bootStageAt(s, 0));
+  TEST_ASSERT_EQUAL(0, bootStageAt(s, 899));
+  TEST_ASSERT_EQUAL(1, bootStageAt(s, 900));
+  TEST_ASSERT_EQUAL(1, bootStageAt(s, 1799));
+  TEST_ASSERT_EQUAL(2, bootStageAt(s, 1800));
+  TEST_ASSERT_EQUAL(2, bootStageAt(s, 100000));
+  TEST_ASSERT_EQUAL_UINT32(900 + 900 + 1800, bootDurationMs(s));
+  const Settings one = settingsWith("{\"station\":{\"prevCalls\":[]}}");
+  TEST_ASSERT_EQUAL(1, bootStageCount(one));
+  TEST_ASSERT_EQUAL_UINT32(1800, bootDurationMs(one));
+}
+
+static void test_boot_uses_settings() {
+  Frame f;
+  const Settings s = settingsWith(
+      "{\"station\":{\"call\":\"K1ABC\",\"prevCalls\":[\"KN1AAA\",\"KA1BBB\",\"KB1CCC\",\"N1DDD\"],"
+      "\"licensedDate\":\"1975-06-01\"},\"display\":{\"theme\":\"green\"}}");
+  TEST_ASSERT_EQUAL(5, bootStageCount(s));
+  // stage 4 (current call): window shows calls 2..4, the last row lit green
+  renderScreen(f, SCREEN_BOOT, s, clockAt(T_MOCK), 4 * 900);
+  Frame want;
+  want.clear();
+  drawTextCentered(want, "KB1CCC", 1, COLOR_BOOT_DIM, FONT_F5);
+  drawTextCentered(want, "N1DDD", 10, COLOR_BOOT_DIM, FONT_F5);
+  drawTextCentered(want, "K1ABC", 19, COLOR_GREEN, FONT_F5);
+  drawTextCentered(want, "LICENSED 1975", 27, COLOR_GRAY);
+  assertFrameEquals(want.rgb, f, "boot window at the last of 5 calls");
+  // stage 0: first three rows, first lit
+  renderScreen(f, SCREEN_BOOT, s, clockAt(T_MOCK), 0);
+  want.clear();
+  drawTextCentered(want, "KN1AAA", 1, COLOR_GREEN, FONT_F5);
+  drawTextCentered(want, "KA1BBB", 10, COLOR_BOOT_DIM, FONT_F5);
+  drawTextCentered(want, "KB1CCC", 19, COLOR_BOOT_DIM, FONT_F5);
+  drawTextCentered(want, "LICENSED 1975", 27, COLOR_GRAY);
+  assertFrameEquals(want.rgb, f, "boot window at the first of 5 calls");
+}
+
+static void test_test_pattern_has_1px_and_2px_samples() {
+  Frame f;
+  renderScreen(f, SCREEN_TEST, settingsWith(nullptr), clockAt(T_MOCK));
+  TEST_ASSERT_EQUAL_HEX32(rgb(0, 255, 0), f.get(0, 0));     // orientation markers
+  TEST_ASSERT_EQUAL_HEX32(rgb(0, 0, 255), f.get(63, 0));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_WHITE, f.get(1, 8));        // 1-px box: one lit row, the next is dark inside
+  TEST_ASSERT_EQUAL_HEX32(0, f.get(2, 9));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_WHITE, f.get(34, 9));       // 2-px box: two rows
+  TEST_ASSERT_EQUAL_HEX32(0, f.get(35, 10));
+  TEST_ASSERT_EQUAL_HEX32(rgb(255, 0, 0), f.get(0, 30));    // color bars: R, G, B first
+  TEST_ASSERT_EQUAL_HEX32(rgb(0, 255, 0), f.get(8, 30));
+  TEST_ASSERT_EQUAL_HEX32(rgb(0, 0, 255), f.get(16, 30));
+  // both "2ND AND 7" and "2ND & 7" are drawn in F3 amber
+  Frame want;
+  want.clear();
+  drawText(want, "2ND AND 7", 1, 17, COLOR_AMBER);
+  drawText(want, "2ND & 7", 1, 23, COLOR_AMBER);
+  for (int y = 17; y < 28; y++)
+    for (int x = 1; x < 35; x++) TEST_ASSERT_EQUAL_HEX32(want.get(x, y), f.get(x, y));
+}
+
+static void test_system_screens_render() {
+  Frame f;
+  renderWifiSetup(f);
+  TEST_ASSERT_EQUAL_HEX32(COLOR_NAVY, f.get(0, 0));
+  renderSafeMode(f, settingsWith(nullptr));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_NAVY, f.get(0, 0));
+  renderUpdating(f, 50);
+  TEST_ASSERT_EQUAL_HEX32(COLOR_GREEN, f.get(2, 18));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_GREEN, f.get(31, 18));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_DGRAY, f.get(33, 18));
+  renderUpdating(f, 0);
+  TEST_ASSERT_EQUAL_HEX32(COLOR_DGRAY, f.get(2, 18));
+}
+
+static void test_fonts_and_text() {
+  // ham.py overrides: wider M/W in F3, F3 '%', F5 ','
+  TEST_ASSERT_EQUAL(5, textWidth("M"));
+  TEST_ASSERT_EQUAL(5, textWidth("W"));
+  TEST_ASSERT_EQUAL(3, textWidth("%"));
+  TEST_ASSERT_EQUAL(1, textWidth(",", FONT_F5));
+  TEST_ASSERT_EQUAL(1, textWidth(",", FONT_F3));
+  // render.py tw(): "W2MXL" F5 = 5 glyphs x 5 + 4 spacing; F5 x2 "21:34"
+  TEST_ASSERT_EQUAL(29, textWidth("W2MXL", FONT_F5));
+  TEST_ASSERT_EQUAL(50, textWidth("21:34", FONT_F5, 2));
+  TEST_ASSERT_EQUAL(0, textWidth(""));
+  TEST_ASSERT_EQUAL(textWidth("ABC"), textWidth("abc"));   // upper-cased
+  TEST_ASSERT_EQUAL(textWidth(" "), textWidth("~"));       // unknown char = space
+  // RGB565 little-endian
+  Frame f;
+  f.clear();
+  f.set(0, 0, rgb(255, 0, 0));
+  f.set(1, 0, rgb(0, 255, 0));
+  f.set(63, 31, rgb(0, 0, 255));
+  uint8_t out[FRAME_RGB565_BYTES];
+  frameToRgb565(f, out);
+  TEST_ASSERT_EQUAL_HEX8(0x00, out[0]);
+  TEST_ASSERT_EQUAL_HEX8(0xF8, out[1]);
+  TEST_ASSERT_EQUAL_HEX8(0xE0, out[2]);
+  TEST_ASSERT_EQUAL_HEX8(0x07, out[3]);
+  TEST_ASSERT_EQUAL_HEX8(0x1F, out[4094]);
+  TEST_ASSERT_EQUAL_HEX8(0x00, out[4095]);
+}
+
+// ------------------------------------------------------------------ time zones
+static void test_tz_against_system_tzdata() {
+  int fails = 0;
+  char first[200] = "";
+  for (int i = 0; i < TZ_CASE_COUNT; i++) {
+    const TzCase &c = TZ_CASES[i];
+    const TzZone *z = tzFind(c.zone);
+    TEST_ASSERT_NOT_NULL_MESSAGE(z, c.zone);
+    TzRule r;
+    TEST_ASSERT_TRUE_MESSAGE(tzParse(z->posix, r), z->posix);
+    const LocalTime t = tzLocal(r, c.epoch);
+    if (t.offsetS != c.offsetS || strcmp(t.abbr, c.abbr) != 0) {
+      if (!fails)
+        snprintf(first, sizeof first, "%s @%lld: want %d %s got %d %s", c.zone, (long long)c.epoch, (int)c.offsetS,
+                 c.abbr, (int)t.offsetS, t.abbr);
+      fails++;
+    }
+  }
+  TEST_ASSERT_MESSAGE(fails == 0, first);
+  TEST_ASSERT_TRUE(TZ_CASE_COUNT > 1000);
+}
+
+static void test_tz_covers_every_schema_zone() {
+  const SchemaKey *tz = nullptr;
+  for (size_t i = 0; i < SCHEMA_KEY_COUNT; i++)
+    if (!strcmp(SCHEMA_KEYS[i].section, "station") && !strcmp(SCHEMA_KEYS[i].key, "tz")) tz = &SCHEMA_KEYS[i];
+  TEST_ASSERT_NOT_NULL(tz);
+  TEST_ASSERT_TRUE(tz->enumCount > 0);
+  for (uint8_t i = 0; i < tz->enumCount; i++) {
+    const TzZone *z = tzFind(tz->enumValues[i]);
+    TEST_ASSERT_NOT_NULL_MESSAGE(z, tz->enumValues[i]);
+    TzRule r;
+    TEST_ASSERT_TRUE_MESSAGE(tzParse(z->posix, r), z->posix);
+    TEST_ASSERT_TRUE(strlen(r.stdName) >= 3);
+    const LocalTime t = tzLocal(r, T_MOCK);
+    TEST_ASSERT_TRUE(strlen(t.abbr) >= 3 && strlen(t.abbr) <= 5);   // fits the clock's bottom line
+  }
+  // every table entry parses
+  size_t n;
+  const TzZone *all = tzZones(n);
+  for (size_t i = 0; i < n; i++) {
+    TzRule r;
+    TEST_ASSERT_TRUE_MESSAGE(tzParse(all[i].posix, r), all[i].iana);
+  }
+}
+
+static void test_tz_parse_and_convert() {
+  TzRule r;
+  TEST_ASSERT_TRUE(tzParse("EST5EDT,M3.2.0,M11.1.0", r));
+  TEST_ASSERT_EQUAL_STRING("EST", r.stdName);
+  TEST_ASSERT_EQUAL_STRING("EDT", r.dstName);
+  TEST_ASSERT_EQUAL(-5 * 3600, r.stdOffsetS);
+  TEST_ASSERT_EQUAL(-4 * 3600, r.dstOffsetS);
+  LocalTime t = tzLocal(r, T_MOCK);
+  TEST_ASSERT_EQUAL(16, t.hour);
+  TEST_ASSERT_EQUAL(34, t.minute);
+  TEST_ASSERT_EQUAL_STRING("EST", t.abbr);
+  TEST_ASSERT_EQUAL(1, t.wday);   // Monday
+  // DST starts 2026-03-08 07:00 UTC
+  t = tzLocal(r, 1772953199);
+  TEST_ASSERT_FALSE(t.dst);
+  t = tzLocal(r, 1772953200);
+  TEST_ASSERT_TRUE(t.dst);
+  TEST_ASSERT_EQUAL(3, t.hour);
+  // local -> epoch, including the fall-back hour (first occurrence) and a skipped spring-forward time
+  TEST_ASSERT_EQUAL_INT64(T_MOCK, tzToEpoch(r, 2026, 12, 7, 16, 34, 0));
+  TEST_ASSERT_EQUAL_INT64(1793511000, tzToEpoch(r, 2026, 11, 1, 1, 30, 0));   // 01:30 EDT
+  TEST_ASSERT_EQUAL_INT64(1772955000, tzToEpoch(r, 2026, 3, 8, 2, 30, 0));    // read as EST
+  // other forms: half-hour offsets, <...> names, explicit DST offset, southern hemisphere
+  TEST_ASSERT_TRUE(tzParse("NST3:30NDT,M3.2.0,M11.1.0", r));
+  TEST_ASSERT_EQUAL(-(3 * 3600 + 1800), r.stdOffsetS);
+  TEST_ASSERT_TRUE(tzParse("<-03>3", r));
+  TEST_ASSERT_EQUAL_STRING("-03", r.stdName);
+  TEST_ASSERT_FALSE(r.hasDst);
+  TEST_ASSERT_TRUE(tzParse("IST-2IDT,M3.4.4/26,M10.5.0", r));
+  TEST_ASSERT_EQUAL(26 * 3600, r.start.timeS);
+  TEST_ASSERT_TRUE(tzParse("AEST-10AEDT,M10.1.0,M4.1.0/3", r));
+  TEST_ASSERT_TRUE(tzLocal(r, 1798675200).dst);    // 2027-01-01: summer in Sydney
+  TEST_ASSERT_FALSE(tzLocal(r, 1782864000).dst);   // 2026-07-01: winter
+  // rejected
+  for (const char *bad : {"", "EST", "E5", "EST5EDT", "EST5EDT,J60,J300", "EST5EDT,M13.1.0,M11.1.0",
+                          "EST5EDT,M3.6.0,M11.1.0", "EST99", "<-03", "EST5EDT,M3.2.0"})
+    TEST_ASSERT_FALSE_MESSAGE(tzParse(bad, r), bad);
+  TEST_ASSERT_FALSE(tzParse(nullptr, r));
+  // unknown IANA name -> New York
+  r = tzRuleFor("Mars/Olympus_Mons");
+  TEST_ASSERT_EQUAL_STRING("EST", r.stdName);
+  TEST_ASSERT_NULL(tzFind("Mars/Olympus_Mons"));
+}
+
+static void test_time_formatting() {
+  char b[12];
+  LocalTime t;
+  t.hour = 16;
+  t.minute = 34;
+  formatLocalShort(t, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("4:34P", b);
+  formatLocalShort(t, true, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("16:34", b);
+  t.hour = 0;
+  t.minute = 5;
+  formatLocalShort(t, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("12:05A", b);
+  formatHHMM24(t, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("00:05", b);
+  t.hour = 12;
+  formatLocalShort(t, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("12:05P", b);
+  TEST_ASSERT_EQUAL(22 * 60, parseHHMM("22:00"));
+  TEST_ASSERT_EQUAL(0, parseHHMM("00:00"));
+  for (const char *bad : {"24:00", "7:00", "07:60", "0700", "", "aa:bb", "07:00x"}) TEST_ASSERT_EQUAL(-1, parseHHMM(bad));
+  int y, m, d;
+  TEST_ASSERT_TRUE(parseDate("1969-01-01", y, m, d));
+  TEST_ASSERT_EQUAL(1969, y);
+  TEST_ASSERT_TRUE(parseDate("2028-02-29", y, m, d));
+  for (const char *bad : {"2027-02-29", "1969-13-01", "1969-00-10", "1969-1-1", "69-01-01", "1969/01/01", ""})
+    TEST_ASSERT_FALSE_MESSAGE(parseDate(bad, y, m, d), bad);
+  TEST_ASSERT_FALSE(epochPlausible(0));
+  TEST_ASSERT_TRUE(epochPlausible(T_MOCK));
+}
+
+// ------------------------------------------------------------------ settings
+static void test_settings_defaults() {
+  SettingsStore st;
+  const Settings &s = st.get();
+  TEST_ASSERT_EQUAL_STRING("W2MXL", s.call.c_str());
+  TEST_ASSERT_EQUAL(2, (int)s.prevCalls.size());
+  TEST_ASSERT_EQUAL_STRING("WN2MXL", s.prevCalls[0].c_str());
+  TEST_ASSERT_EQUAL(1969, s.licensedYear);
+  TEST_ASSERT_EQUAL_STRING("America/New_York", s.tz.c_str());
+  TEST_ASSERT_EQUAL_STRING("w2mxl", s.hostname.c_str());
+  TEST_ASSERT_EQUAL(90, s.brightDay);
+  TEST_ASSERT_EQUAL(38, s.brightNight);
+  TEST_ASSERT_EQUAL(22 * 60, s.quietStartMin);
+  TEST_ASSERT_EQUAL(7 * 60, s.quietEndMin);
+  TEST_ASSERT_TRUE(s.theme == Theme::Amber);
+  TEST_ASSERT_TRUE(s.bigTime == BigTime::Utc);
+  TEST_ASSERT_EQUAL_STRING(SB_CHANNEL, s.updateChannel.c_str());   // build default
+  // every registered screen once; boot and test off by default; clock dwell 20
+  TEST_ASSERT_EQUAL(3, (int)s.screens.size());
+  TEST_ASSERT_TRUE(s.screen("clock")->enabled);
+  TEST_ASSERT_EQUAL(20, s.screen("clock")->dwell);
+  TEST_ASSERT_FALSE(s.screen("boot")->enabled);
+  TEST_ASSERT_FALSE(s.screen("test")->enabled);
+  // every schema key and every section is in the document
+  JsonDocument d = parse(st.toJson(SettingsJson::File));
+  TEST_ASSERT_EQUAL(SETTINGS_VERSION, d["v"].as<int>());
+  for (size_t i = 0; i < SCHEMA_KEY_COUNT; i++) {
+    char msg[80];
+    snprintf(msg, sizeof msg, "%s.%s", SCHEMA_KEYS[i].section, SCHEMA_KEYS[i].key);
+    TEST_ASSERT_FALSE_MESSAGE(d[SCHEMA_KEYS[i].section][SCHEMA_KEYS[i].key].isNull(), msg);
+  }
+  for (const char *sec : {"station", "location", "wsjtx", "logbook", "spots", "events", "display", "alerts", "messages", "system"})
+    TEST_ASSERT_TRUE_MESSAGE(d[sec].is<JsonObject>(), sec);
+  TEST_ASSERT_TRUE(d["screens"].is<JsonArray>());
+}
+
+static void test_settings_load_bad_json_keeps_defaults() {
+  SettingsStore st;
+  postS(st, "{\"station\":{\"call\":\"K1ABC\"}}");
+  for (const char *bad : {"", "{", "not json", "[1,2,3]", "\"x\"", "42", "{\"station\":"}) {
+    const SettingsStore::LoadResult r = st.load(bad, strlen(bad));
+    TEST_ASSERT_TRUE_MESSAGE(r.parseError, bad);
+    TEST_ASSERT_TRUE(r.needsSave);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("W2MXL", st.get().call.c_str(), bad);
+  }
+  const SettingsStore::LoadResult r = st.load(nullptr, 0);
+  TEST_ASSERT_TRUE(r.parseError);
+}
+
+static void test_settings_load_per_key_fallback() {
+  const char *json =
+      "{\"v\":1,\"station\":{\"call\":\"K1ABC\",\"prevCalls\":\"WN2MXL\",\"licensedDate\":\"1969-02-30\","
+      "\"clock24\":\"yes\",\"tz\":\"Mars/Base\",\"hostname\":\"Shack Board!\",\"grid\":\"FN31pr\"},"
+      "\"display\":{\"brightDay\":0,\"brightNight\":\"38\",\"scrollSpeed\":11,\"theme\":\"blue\",\"quietStart\":\"25:00\","
+      "\"customText\":[\"ok\",3]},\"system\":{\"updateChannel\":\"nightly\"}}";
+  SettingsStore st;
+  const SettingsStore::LoadResult r = st.load(json, strlen(json));
+  TEST_ASSERT_FALSE(r.parseError);
+  TEST_ASSERT_TRUE(r.needsSave);
+  const Settings &s = st.get();
+  TEST_ASSERT_EQUAL_STRING("K1ABC", s.call.c_str());   // good keys keep their values
+  TEST_ASSERT_EQUAL_STRING("FN31PR", s.grid.c_str());  // upper-cased (schema "upper")
+  for (const char *k : {"station.prevCalls", "station.licensedDate", "station.clock24", "station.tz", "station.hostname",
+                        "display.brightDay", "display.brightNight", "display.scrollSpeed", "display.theme",
+                        "display.quietStart", "display.customText", "system.updateChannel"})
+    TEST_ASSERT_TRUE_MESSAGE(hasError(r.errors, k), k);
+  TEST_ASSERT_EQUAL(12, (int)r.errors.size());
+  // ... and fall back to their defaults
+  TEST_ASSERT_EQUAL(2, (int)s.prevCalls.size());
+  TEST_ASSERT_EQUAL(1969, s.licensedYear);
+  TEST_ASSERT_FALSE(s.clock24);
+  TEST_ASSERT_EQUAL_STRING("America/New_York", s.tz.c_str());
+  TEST_ASSERT_EQUAL_STRING("w2mxl", s.hostname.c_str());
+  TEST_ASSERT_EQUAL(90, s.brightDay);
+  TEST_ASSERT_EQUAL(38, s.brightNight);
+  TEST_ASSERT_EQUAL(5, s.scrollSpeed);
+  TEST_ASSERT_TRUE(s.theme == Theme::Amber);
+  TEST_ASSERT_EQUAL(22 * 60, s.quietStartMin);
+  TEST_ASSERT_EQUAL(0, (int)s.customText.size());
+  TEST_ASSERT_EQUAL_STRING(SB_CHANNEL, s.updateChannel.c_str());
+  // messages are plain English and name the setting
+  for (const SettingsError &e : r.errors) TEST_ASSERT_TRUE(e.msg.size() > 10);
+  // missing keys get defaults silently; a clean file needs no save
+  SettingsStore st2;
+  const std::string clean = st2.toJson(SettingsJson::File);
+  const SettingsStore::LoadResult r2 = st2.load(clean.data(), clean.size());
+  TEST_ASSERT_FALSE(r2.needsSave);
+  TEST_ASSERT_EQUAL(0, (int)r2.errors.size());
+  const SettingsStore::LoadResult r3 = loadS(st2, "{\"v\":1}");
+  TEST_ASSERT_EQUAL(0, (int)r3.errors.size());
+  TEST_ASSERT_TRUE(r3.needsSave);
+  TEST_ASSERT_EQUAL_STRING("W2MXL", st2.get().call.c_str());
+}
+
+static void test_settings_unknown_keys_are_kept() {
+  const char *json =
+      "{\"v\":1,\"future\":{\"x\":[1,2]},\"station\":{\"call\":\"W2MXL\",\"nickname\":\"Bob\"},"
+      "\"wsjtx\":{\"port\":2237,\"addr\":\"224.0.0.1\"},"
+      "\"screens\":[{\"id\":\"clock\",\"enabled\":true,\"order\":0,\"dwell\":20,\"options\":{},\"extra\":7},"
+      "{\"id\":\"weather\",\"enabled\":true,\"order\":5,\"dwell\":8,\"options\":{\"units\":\"F\"}}]}";
+  SettingsStore st;
+  const SettingsStore::LoadResult r = st.load(json, strlen(json));
+  TEST_ASSERT_EQUAL(0, (int)r.errors.size());
+  JsonDocument d = parse(st.toJson(SettingsJson::File));
+  TEST_ASSERT_EQUAL(2, d["future"]["x"][1].as<int>());
+  TEST_ASSERT_EQUAL_STRING("Bob", d["station"]["nickname"]);
+  TEST_ASSERT_EQUAL(2237, d["wsjtx"]["port"].as<int>());
+  // unknown screen id kept (ignored by rotation); missing registered ones appended
+  bool weather = false, boot = false;
+  for (JsonVariant e : d["screens"].as<JsonArray>()) {
+    if (!strcmp(e["id"], "weather")) weather = e["options"]["units"] == "F";
+    if (!strcmp(e["id"], "boot")) boot = true;
+    if (!strcmp(e["id"], "clock")) TEST_ASSERT_EQUAL(7, e["extra"].as<int>());
+  }
+  TEST_ASSERT_TRUE(weather);
+  TEST_ASSERT_TRUE(boot);
+  // ... and survive a POST of something else
+  TEST_ASSERT_TRUE(postS(st, "{\"station\":{\"clock24\":true}}").ok);
+  d = parse(st.toJson(SettingsJson::File));
+  TEST_ASSERT_EQUAL_STRING("Bob", d["station"]["nickname"]);
+  TEST_ASSERT_EQUAL(2, d["future"]["x"][1].as<int>());
+}
+
+static void test_settings_secrets() {
+  SettingsStore st;
+  TEST_ASSERT_TRUE(postS(st, "{\"system\":{\"pagePassword\":\"hunter2\"},\"logbook\":{\"qrzKey\":\"ABCD-1234\"}}").ok);
+  TEST_ASSERT_EQUAL_STRING("hunter2", st.get().pagePassword.c_str());
+  JsonDocument m = parse(st.toJson(SettingsJson::Masked));
+  TEST_ASSERT_EQUAL_STRING("set", m["system"]["pagePassword"]);
+  TEST_ASSERT_EQUAL_STRING("set", m["logbook"]["qrzKey"]);
+  TEST_ASSERT_TRUE(st.toJson(SettingsJson::Masked).find("hunter2") == std::string::npos);
+  TEST_ASSERT_TRUE(st.toJson(SettingsJson::Masked).find("ABCD") == std::string::npos);
+  JsonDocument b = parse(st.toJson(SettingsJson::Backup));
+  TEST_ASSERT_TRUE(b["system"]["pagePassword"].isNull());
+  TEST_ASSERT_TRUE(b["logbook"]["qrzKey"].isNull());
+  TEST_ASSERT_FALSE(b["system"]["updateChannel"].isNull());
+  TEST_ASSERT_TRUE(st.toJson(SettingsJson::File).find("hunter2") != std::string::npos);   // the file keeps it
+  // posting back the masked GET keeps the secrets ("set")
+  const std::string masked = st.toJson(SettingsJson::Masked);
+  TEST_ASSERT_TRUE(st.post(masked.data(), masked.size()).ok);
+  TEST_ASSERT_EQUAL_STRING("hunter2", st.get().pagePassword.c_str());
+  TEST_ASSERT_TRUE(st.toJson(SettingsJson::File).find("ABCD-1234") != std::string::npos);
+  // restoring a backup (secrets omitted) keeps them too
+  const std::string backup = st.toJson(SettingsJson::Backup);
+  TEST_ASSERT_TRUE(st.restore(backup.data(), backup.size()).ok);
+  TEST_ASSERT_EQUAL_STRING("hunter2", st.get().pagePassword.c_str());
+  // replace, then clear
+  TEST_ASSERT_TRUE(postS(st, "{\"system\":{\"pagePassword\":\"new\"}}").ok);
+  TEST_ASSERT_EQUAL_STRING("new", st.get().pagePassword.c_str());
+  TEST_ASSERT_TRUE(postS(st, "{\"system\":{\"pagePassword\":\"\"}}").ok);
+  TEST_ASSERT_EQUAL_STRING("", st.get().pagePassword.c_str());
+  m = parse(st.toJson(SettingsJson::Masked));
+  TEST_ASSERT_EQUAL_STRING("", m["system"]["pagePassword"]);
+  // too long (max 32) is rejected
+  const char *longPw = "{\"system\":{\"pagePassword\":\"123456789012345678901234567890123\"}}";
+  TEST_ASSERT_FALSE(st.post(longPw, strlen(longPw)).ok);
+}
+
+static void test_settings_post_is_all_or_nothing() {
+  SettingsStore st;
+  const std::string before = st.toJson(SettingsJson::File);
+  const char *json = "{\"station\":{\"call\":\"K1ABC\",\"clock24\":\"yes\"},\"display\":{\"theme\":\"green\"}}";
+  const SettingsStore::ApplyResult r = st.post(json, strlen(json));
+  TEST_ASSERT_FALSE(r.ok);
+  TEST_ASSERT_FALSE(r.changed);
+  TEST_ASSERT_EQUAL(1, (int)r.errors.size());
+  TEST_ASSERT_EQUAL_STRING("station.clock24", r.errors[0].key.c_str());
+  TEST_ASSERT_EQUAL_STRING(before.c_str(), st.toJson(SettingsJson::File).c_str());   // nothing applied
+  // body errors
+  TEST_ASSERT_FALSE(postS(st, "[]").ok);
+  TEST_ASSERT_EQUAL_STRING("", postS(st, "[]").errors[0].key.c_str());
+  TEST_ASSERT_FALSE(postS(st, "{oops").ok);
+  TEST_ASSERT_FALSE(postS(st, "{\"station\":5}").ok);
+  TEST_ASSERT_EQUAL_STRING(before.c_str(), st.toJson(SettingsJson::File).c_str());
+  // a good post applies and reports a change; the same post again changes nothing
+  const SettingsStore::ApplyResult ok = postS(st, "{\"display\":{\"theme\":\"green\"}}");
+  TEST_ASSERT_TRUE(ok.ok);
+  TEST_ASSERT_TRUE(ok.changed);
+  TEST_ASSERT_FALSE(postS(st, "{\"display\":{\"theme\":\"green\"}}").changed);
+  TEST_ASSERT_TRUE(st.get().theme == Theme::Green);
+  // "v" is ignored
+  postS(st, "{\"v\":99}");
+  TEST_ASSERT_EQUAL(SETTINGS_VERSION, parse(st.toJson(SettingsJson::File))["v"].as<int>());
+}
+
+static void test_settings_restore_applies_valid_keys() {
+  SettingsStore st;
+  const char *json = "{\"station\":{\"call\":\"K1ABC\",\"clock24\":\"yes\"},\"display\":{\"theme\":\"green\"}}";
+  const SettingsStore::ApplyResult r = st.restore(json, strlen(json));
+  TEST_ASSERT_FALSE(r.ok);
+  TEST_ASSERT_TRUE(r.changed);
+  TEST_ASSERT_TRUE(hasError(r.errors, "station.clock24"));
+  TEST_ASSERT_EQUAL_STRING("K1ABC", st.get().call.c_str());
+  TEST_ASSERT_TRUE(st.get().theme == Theme::Green);
+  TEST_ASSERT_FALSE(st.get().clock24);   // the bad key keeps its current value
+  postS(st, "{\"station\":{\"clock24\":true}}");
+  restoreS(st, "{\"station\":{\"clock24\":7}}");
+  TEST_ASSERT_TRUE(st.get().clock24);    // current, not the default
+}
+
+static void test_settings_ranges_cap_and_case() {
+  SettingsStore st;
+  // brightness above the cap is clamped silently (no error); range is still 1..255
+  SettingsStore::ApplyResult r = postS(st, "{\"display\":{\"brightDay\":200}}");
+  TEST_ASSERT_TRUE(r.ok);
+  TEST_ASSERT_EQUAL(0, (int)r.errors.size());
+  TEST_ASSERT_EQUAL(BRIGHTNESS_CAP, st.get().brightDay);
+  TEST_ASSERT_EQUAL(BRIGHTNESS_CAP, parse(st.toJson(SettingsJson::File))["display"]["brightDay"].as<int>());
+  TEST_ASSERT_FALSE(postS(st, "{\"display\":{\"brightDay\":256}}").ok);
+  TEST_ASSERT_FALSE(postS(st, "{\"display\":{\"brightDay\":0}}").ok);
+  TEST_ASSERT_FALSE(postS(st, "{\"display\":{\"brightDay\":50.5}}").ok);
+  TEST_ASSERT_FALSE(postS(st, "{\"display\":{\"brightDay\":true}}").ok);
+  // night may not exceed day (maxKey)
+  r = postS(st, "{\"display\":{\"brightDay\":30,\"brightNight\":40}}");
+  TEST_ASSERT_FALSE(r.ok);
+  TEST_ASSERT_TRUE(hasError(r.errors, "display.brightNight"));
+  TEST_ASSERT_TRUE(postS(st, "{\"display\":{\"brightDay\":30,\"brightNight\":30}}").ok);
+  TEST_ASSERT_FALSE(postS(st, "{\"display\":{\"brightDay\":20}}").ok);   // would put night (30) above day
+  // case normalisation from the schema: call upper, hostname lower, prevCalls upper
+  TEST_ASSERT_TRUE(postS(st, "{\"station\":{\"call\":\"k2abc\",\"hostname\":\"Shack-1\",\"prevCalls\":[\"wn2mxl\"]}}").ok);
+  TEST_ASSERT_EQUAL_STRING("K2ABC", st.get().call.c_str());
+  TEST_ASSERT_EQUAL_STRING("shack-1", st.get().hostname.c_str());
+  TEST_ASSERT_EQUAL_STRING("WN2MXL", st.get().prevCalls[0].c_str());
+  // call: 3..10 chars, A-Z 0-9 /
+  for (const char *bad : {"{\"station\":{\"call\":\"W2\"}}", "{\"station\":{\"call\":\"W2MXL-1\"}}",
+                          "{\"station\":{\"call\":\"ABCDEFGHIJK\"}}", "{\"station\":{\"call\":5}}",
+                          "{\"station\":{\"grid\":\"FN3\"}}", "{\"station\":{\"grid\":\"FN31p\"}}",
+                          "{\"station\":{\"hostname\":\"\"}}", "{\"station\":{\"hostname\":\"a_b\"}}",
+                          "{\"station\":{\"prevCalls\":[\"A\"]}}",
+                          "{\"station\":{\"prevCalls\":[\"AA1A\",\"AA1B\",\"AA1C\",\"AA1D\",\"AA1E\",\"AA1F\",\"AA1G\"]}}",
+                          "{\"station\":{\"name\":\"1234567890123456789012345\"}}", "{\"station\":{\"bigTime\":\"gmt\"}}",
+                          "{\"display\":{\"customText\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\"]}}"})
+    TEST_ASSERT_FALSE_MESSAGE(st.post(bad, strlen(bad)).ok, bad);
+  TEST_ASSERT_TRUE(postS(st, "{\"station\":{\"call\":\"VP2E/W2MXL\",\"grid\":\"\"}}").ok);
+  TEST_ASSERT_TRUE(postS(st, "{\"station\":{\"name\":\"Bob \xC3\xA9\"}}").ok);   // non-ASCII counts as one char
+}
+
+static void test_settings_screens() {
+  SettingsStore st;
+  // errors carry the index in the posted list
+  const char *bad = "{\"screens\":[{\"id\":\"clock\",\"dwell\":20},{\"id\":\"boot\",\"dwell\":2,\"enabled\":\"on\"}]}";
+  SettingsStore::ApplyResult r = st.post(bad, strlen(bad));
+  TEST_ASSERT_FALSE(r.ok);
+  TEST_ASSERT_TRUE(hasError(r.errors, "screens[1].dwell"));
+  TEST_ASSERT_TRUE(hasError(r.errors, "screens[1].enabled"));
+  TEST_ASSERT_FALSE(postS(st, "{\"screens\":{}}").ok);
+  TEST_ASSERT_TRUE(hasError(postS(st, "{\"screens\":[{\"dwell\":5}]}").errors, "screens[0].id"));
+  TEST_ASSERT_TRUE(hasError(postS(st, "{\"screens\":[{\"id\":\"clock\"},{\"id\":\"clock\"}]}").errors, "screens[1].id"));
+  TEST_ASSERT_TRUE(hasError(postS(st, "{\"screens\":[{\"id\":\"clock\",\"order\":1.5}]}").errors, "screens[0].order"));
+  // a partial list merges by id; other screens keep their settings
+  TEST_ASSERT_TRUE(postS(st, "{\"screens\":[{\"id\":\"boot\",\"enabled\":true,\"dwell\":10}]}").ok);
+  TEST_ASSERT_TRUE(st.get().screen("boot")->enabled);
+  TEST_ASSERT_EQUAL(10, st.get().screen("boot")->dwell);
+  TEST_ASSERT_EQUAL(20, st.get().screen("clock")->dwell);
+  TEST_ASSERT_TRUE(postS(st, "{\"screens\":[{\"id\":\"clock\",\"dwell\":30}]}").ok);
+  TEST_ASSERT_TRUE(st.get().screen("boot")->enabled);
+  TEST_ASSERT_EQUAL(10, st.get().screen("boot")->dwell);
+  TEST_ASSERT_EQUAL(30, st.get().screen("clock")->dwell);
+  // the list is kept sorted by order
+  TEST_ASSERT_TRUE(postS(st, "{\"screens\":[{\"id\":\"clock\",\"order\":9},{\"id\":\"boot\",\"order\":1}]}").ok);
+  TEST_ASSERT_EQUAL_STRING("boot", st.get().screens[0].id.c_str());
+  TEST_ASSERT_EQUAL_STRING("clock", st.get().screens.back().id.c_str());
+  // the whole list the setup page sends (all rows) works
+  const char *full = "{\"screens\":[{\"id\":\"clock\",\"enabled\":true,\"order\":0,\"dwell\":20,\"options\":{}},"
+                     "{\"id\":\"boot\",\"enabled\":false,\"order\":1,\"dwell\":8,\"options\":{}},"
+                     "{\"id\":\"test\",\"enabled\":false,\"order\":2,\"dwell\":8,\"options\":{}}]}";
+  TEST_ASSERT_TRUE(st.post(full, strlen(full)).ok);
+  TEST_ASSERT_EQUAL(3, (int)st.get().screens.size());
+  // load: missing screens array / broken entries fall back
+  SettingsStore st2;
+  const char *file = "{\"v\":1,\"screens\":[{\"id\":\"clock\",\"dwell\":500,\"enabled\":true,\"order\":0,\"options\":{}}]}";
+  const SettingsStore::LoadResult lr = st2.load(file, strlen(file));
+  TEST_ASSERT_TRUE(hasError(lr.errors, "screens[0].dwell"));
+  TEST_ASSERT_EQUAL(20, st2.get().screen("clock")->dwell);
+  TEST_ASSERT_NOT_NULL(st2.get().screen("boot"));
+  TEST_ASSERT_FALSE(st2.get().screen("boot")->enabled);
+}
+
+static int g_migrationLog[8];
+static int g_migrationCount = 0;
+static void mig0(JsonObject r) { g_migrationLog[g_migrationCount++] = 0; r["m0"] = true; }
+static void mig1(JsonObject r) { g_migrationLog[g_migrationCount++] = 1; r["m1"] = r["m0"].as<bool>(); }
+static void mig2(JsonObject) { g_migrationLog[g_migrationCount++] = 2; }
+
+static void test_settings_migrate() {
+  const SettingsMigration steps[] = {{2, mig2}, {0, mig0}, {1, mig1}};
+  JsonDocument d;
+  deserializeJson(d, "{\"station\":{}}");   // no "v": version 0
+  g_migrationCount = 0;
+  TEST_ASSERT_TRUE(migrateSettings(d, steps, 3, 3));
+  TEST_ASSERT_EQUAL(3, g_migrationCount);
+  TEST_ASSERT_EQUAL(0, g_migrationLog[0]);   // in version order, whatever the table order
+  TEST_ASSERT_EQUAL(1, g_migrationLog[1]);
+  TEST_ASSERT_EQUAL(2, g_migrationLog[2]);
+  TEST_ASSERT_TRUE(d["m1"].as<bool>());
+  TEST_ASSERT_EQUAL(3, d["v"].as<int>());
+  // from the middle
+  deserializeJson(d, "{\"v\":2}");
+  g_migrationCount = 0;
+  migrateSettings(d, steps, 3, 3);
+  TEST_ASSERT_EQUAL(1, g_migrationCount);
+  // current or newer: nothing runs, a newer v is kept
+  deserializeJson(d, "{\"v\":5,\"newThing\":1}");
+  g_migrationCount = 0;
+  TEST_ASSERT_FALSE(migrateSettings(d, steps, 3, 3));
+  TEST_ASSERT_EQUAL(0, g_migrationCount);
+  TEST_ASSERT_EQUAL(5, d["v"].as<int>());
+  // the real store: an unversioned file is migrated and stamped; a newer one keeps its v and unknown keys
+  SettingsStore st;
+  SettingsStore::LoadResult r = loadS(st, "{\"station\":{\"call\":\"K1ABC\"}}");
+  TEST_ASSERT_TRUE(r.migrated);
+  TEST_ASSERT_TRUE(r.needsSave);
+  TEST_ASSERT_EQUAL_STRING("K1ABC", st.get().call.c_str());
+  TEST_ASSERT_EQUAL(SETTINGS_VERSION, parse(st.toJson(SettingsJson::File))["v"].as<int>());
+  r = loadS(st, "{\"v\":7,\"station\":{\"call\":\"K1ABC\",\"newKey\":1}}");
+  TEST_ASSERT_FALSE(r.migrated);
+  JsonDocument f = parse(st.toJson(SettingsJson::File));
+  TEST_ASSERT_EQUAL(7, f["v"].as<int>());
+  TEST_ASSERT_EQUAL(1, f["station"]["newKey"].as<int>());
+}
+
+static void test_minire() {
+  for (size_t i = 0; i < SCHEMA_KEY_COUNT; i++)
+    if (SCHEMA_KEYS[i].pattern) TEST_ASSERT_TRUE_MESSAGE(minireValid(SCHEMA_KEYS[i].pattern), SCHEMA_KEYS[i].pattern);
+  const char *grid = "^([A-Z]{2}[0-9]{2}([A-Z]{2})?)?$";
+  for (const char *s : {"", "FN20", "FN20AB"}) TEST_ASSERT_TRUE_MESSAGE(minireMatch(grid, s), s);
+  for (const char *s : {"FN2", "FN20A", "fn20", "FN20ABC", "1N20"}) TEST_ASSERT_FALSE_MESSAGE(minireMatch(grid, s), s);
+  TEST_ASSERT_TRUE(minireMatch("^[A-Z0-9/]+$", "VP2E/W2MXL"));
+  TEST_ASSERT_FALSE(minireMatch("^[A-Z0-9/]+$", "W2MXL-1"));
+  TEST_ASSERT_FALSE(minireMatch("^[A-Z0-9/]+$", ""));
+  TEST_ASSERT_TRUE(minireMatch("^[a-z0-9-]+$", "w2mxl-shack"));
+  TEST_ASSERT_TRUE(minireMatch("b", "abc"));          // unanchored = search (JavaScript test())
+  TEST_ASSERT_TRUE(minireMatch("^(ab|cd)*e$", "abcdabe"));
+  TEST_ASSERT_FALSE(minireMatch("^(ab|cd)*e$", "abce"));
+  TEST_ASSERT_TRUE(minireMatch("^a{2,3}$", "aaa"));
+  TEST_ASSERT_FALSE(minireMatch("^a{2,3}$", "aaaa"));
+  TEST_ASSERT_TRUE(minireMatch("^[^x]\\d.$", "a7z"));
+  TEST_ASSERT_TRUE(minireMatch("^a.*c$", "abbbc"));
+  for (const char *bad : {"(", "[a", "a{2", "*a", "a)", "a{3,1}"}) TEST_ASSERT_FALSE_MESSAGE(minireValid(bad), bad);
+  TEST_ASSERT_TRUE(minireMatch("(", "anything"));   // invalid pattern never blocks a save
+}
+
+static void test_schema_payload() {
+  JsonDocument d = parse(SCHEMA_JSON);
+  TEST_ASSERT_EQUAL_STRING("My call sign", d["station"]["call"]["label"]);
+  TEST_ASSERT_TRUE(d["station"]["call"]["help"].as<std::string>().size() > 20);
+  TEST_ASSERT_EQUAL(90, d["display"]["brightDay"]["cap"].as<int>());
+  TEST_ASSERT_TRUE(d["screens"]["dwell"].is<JsonObject>());
+  for (size_t i = 0; i < SCHEMA_KEY_COUNT; i++) TEST_ASSERT_TRUE(SCHEMA_KEYS[i].label && *SCHEMA_KEYS[i].label);
+}
+
+// ------------------------------------------------------------------ rotation + demo + app
+static void test_rotation_boot_then_clock() {
+  const Settings s = settingsWith(nullptr);
+  const Clock c = clockAt(T_MOCK);
+  DataStore data;
+  const ScreenCtx probe{s, c, data, 0, false};
+  Rotation r;
+  r.begin(1000, true);
+  ScreenPick p = r.update(1000, probe);
+  TEST_ASSERT_EQUAL_STRING("boot", p.def->id);
+  p = r.update(1000 + 3599, probe);
+  TEST_ASSERT_EQUAL_STRING("boot", p.def->id);
+  TEST_ASSERT_EQUAL_UINT32(3599, p.msInScreen);
+  p = r.update(1000 + 3600, probe);
+  TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
+  TEST_ASSERT_EQUAL_UINT32(0, p.msInScreen);
+  // clock alone stays up past its dwell
+  p = r.update(1000 + 3600 + 25000, probe);
+  TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
+  // without the greeting
+  r.begin(0, false);
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(0, probe).def->id);
+}
+
+static void test_rotation_playlist_order_dwell_and_show_now() {
+  const Settings s = settingsWith(
+      "{\"screens\":[{\"id\":\"clock\",\"enabled\":true,\"order\":0,\"dwell\":20},"
+      "{\"id\":\"boot\",\"enabled\":true,\"order\":1,\"dwell\":5},{\"id\":\"test\",\"enabled\":false,\"order\":2}]}");
+  const Clock c = clockAt(T_MOCK);
+  DataStore data;
+  const ScreenCtx probe{s, c, data, 0, false};
+  Rotation r;
+  r.begin(0, false);
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(0, probe).def->id);
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(19999, probe).def->id);
+  TEST_ASSERT_EQUAL_STRING("boot", r.update(20000, probe).def->id);
+  TEST_ASSERT_EQUAL_STRING("boot", r.update(24999, probe).def->id);
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(25000, probe).def->id);   // test is disabled: skipped
+  // show now: the test pattern for its dwell (8 s), then back to the playlist after clock
+  TEST_ASSERT_TRUE(r.showNow("test", 30000, s));
+  ScreenPick p = r.update(30000, probe);
+  TEST_ASSERT_EQUAL_STRING("test", p.def->id);
+  TEST_ASSERT_EQUAL_UINT32(0, p.msInScreen);
+  TEST_ASSERT_EQUAL_STRING("test", r.update(37999, probe).def->id);
+  TEST_ASSERT_EQUAL_STRING("boot", r.update(38000, probe).def->id);
+  TEST_ASSERT_FALSE(r.showNow("nope", 40000, s));
+  // show now during the power-on greeting ends it
+  r.begin(0, true);
+  TEST_ASSERT_TRUE(r.showNow("clock", 100, s));
+  TEST_ASSERT_FALSE(r.booting());
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(200, probe).def->id);
+}
+
+static void test_rotation_empty_playlist_falls_back_to_clock() {
+  const Settings s = settingsWith("{\"screens\":[{\"id\":\"clock\",\"enabled\":false}]}");
+  const Clock c = clockAt(T_MOCK);
+  DataStore data;
+  const ScreenCtx probe{s, c, data, 0, false};
+  Rotation r;
+  r.begin(0, false);
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(0, probe).def->id);
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(100000, probe).def->id);
+}
+
+static void test_rotation_settings_change_mid_screen() {
+  SettingsStore st;
+  postS(st, "{\"screens\":[{\"id\":\"boot\",\"enabled\":true,\"dwell\":5}]}");
+  const Clock c = clockAt(T_MOCK);
+  DataStore data;
+  Rotation r;
+  r.begin(0, false);
+  {
+    const ScreenCtx probe{st.get(), c, data, 0, false};
+    TEST_ASSERT_EQUAL_STRING("clock", r.update(0, probe).def->id);
+    TEST_ASSERT_EQUAL_STRING("boot", r.update(20000, probe).def->id);
+  }
+  postS(st, "{\"screens\":[{\"id\":\"boot\",\"enabled\":false}]}");   // turned off while showing
+  const ScreenCtx probe{st.get(), c, data, 0, false};
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(21000, probe).def->id);
+}
+
+static void test_demo_cycles_every_screen_with_fake_clock() {
+  const Settings s = settingsWith(nullptr);
+  DemoMode d;
+  d.begin(5000);
+  Clock c;
+  size_t n;
+  const ScreenDef *const *all = allScreens(n);
+  uint32_t t = 5000;
+  for (size_t i = 0; i < n * 2; i++) {
+    const ScreenPick p = d.update(t, s, c);
+    TEST_ASSERT_EQUAL_STRING(all[i % n]->id, p.def->id);
+    TEST_ASSERT_TRUE(c.valid());
+    t += all[i % n] == &SCREEN_BOOT ? bootDurationMs(s) + 1000 : DEMO_DWELL_MS;
+  }
+  // fake clock: starts at the mockup time, 60x
+  d.update(5000, s, c);
+  TEST_ASSERT_EQUAL_INT64(DEMO_EPOCH, c.epoch);
+  d.update(6000, s, c);
+  TEST_ASSERT_EQUAL_INT64(DEMO_EPOCH + 60, c.epoch);
+}
+
+static void test_app_priorities_and_brightness() {
+  App app;
+  app.begin(0, true);
+  const Clock c = clockAt(T_MOCK);
+  app.tick(0, c);
+  TEST_ASSERT_EQUAL_STRING("boot", app.screenId().c_str());
+  app.tick(4000, c);
+  TEST_ASSERT_EQUAL_STRING("clock", app.screenId().c_str());
+  assertFrameEquals(EXPECTED_clock, app.frame, "app clock");
+  app.setTestPattern(true);
+  app.tick(4100, c);
+  TEST_ASSERT_EQUAL_STRING("test", app.screenId().c_str());
+  app.setOverlay(Overlay::SafeMode);
+  app.tick(4200, c);
+  TEST_ASSERT_EQUAL_STRING("test", app.screenId().c_str());   // test pattern is above safe mode
+  app.setTestPattern(false);
+  app.tick(4300, c);
+  TEST_ASSERT_EQUAL_STRING("safe-mode", app.screenId().c_str());
+  app.setOverlay(Overlay::WifiSetup);
+  app.setTestPattern(true);
+  app.tick(4400, c);
+  TEST_ASSERT_EQUAL_STRING("wifi-setup", app.screenId().c_str());
+  app.setOverlay(Overlay::Updating, 40);
+  app.tick(4500, c);
+  TEST_ASSERT_EQUAL_STRING("updating", app.screenId().c_str());
+  app.setOverlay(Overlay::None);
+  app.setTestPattern(false);
+  app.setDemo(true, 5000);
+  TEST_ASSERT_TRUE(app.demo());
+  app.tick(5000, c);
+  TEST_ASSERT_EQUAL_STRING("clock", app.screenId().c_str());
+  TEST_ASSERT_TRUE(app.showNow("boot", 5100));
+  TEST_ASSERT_FALSE(app.demo());
+  app.tick(5100, c);
+  TEST_ASSERT_EQUAL_STRING("boot", app.screenId().c_str());
+  // brightness: 16:34 EST = day; 23:00 EST = night; no clock = day
+  TEST_ASSERT_EQUAL(90, app.brightnessTarget(c));
+  TEST_ASSERT_EQUAL(38, app.brightnessTarget(clockAt(T_MOCK + 6 * 3600 + 26 * 60)));
+  TEST_ASSERT_EQUAL(90, app.brightnessTarget(clockAt(0, TimeSource::None)));
+}
+
+// ------------------------------------------------------------------ HTTP API
+class FakePlatform : public Platform {
+ public:
+  PlatformStatus st;
+  std::string saved;
+  int saves = 0, reboots = 0, resets = 0, checks = 0, applied = 0;
+  bool saveOk = true;
+  PlatformStatus status() override { return st; }
+  bool saveSettings(const std::string &j) override {
+    saves++;
+    saved = j;
+    return saveOk;
+  }
+  void requestReboot() override { reboots++; }
+  void requestFactoryReset() override { resets++; }
+  void requestUpdateCheck() override { checks++; }
+  void settingsApplied(const Settings &, const Settings &) override { applied++; }
+};
+
+static HttpReply call(App &app, FakePlatform &pf, const char *method, const char *path, const char *body = "",
+                      const char *auth = "") {
+  return apiHandle(app, pf, method, path, body, auth, 1000);
+}
+
+static void test_api_settings_and_schema() {
+  App app;
+  FakePlatform pf;
+  HttpReply r = call(app, pf, "GET", "/api/settings");
+  TEST_ASSERT_EQUAL(200, r.status);
+  TEST_ASSERT_EQUAL_STRING("application/json", r.contentType.c_str());
+  TEST_ASSERT_EQUAL_STRING("W2MXL", parse(r.body)["station"]["call"]);
+  r = call(app, pf, "GET", "/api/schema");
+  TEST_ASSERT_EQUAL_STRING(SCHEMA_JSON, r.body.c_str());
+  // good post: saved, applied, masked settings echoed
+  r = call(app, pf, "POST", "/api/settings", "{\"station\":{\"call\":\"k1abc\"},\"system\":{\"pagePassword\":\"pw\"}}");
+  JsonDocument d = parse(r.body);
+  TEST_ASSERT_TRUE(d["ok"].as<bool>());
+  TEST_ASSERT_EQUAL(0, (int)d["errors"].size());
+  TEST_ASSERT_EQUAL_STRING("K1ABC", d["settings"]["station"]["call"]);
+  TEST_ASSERT_EQUAL_STRING("set", d["settings"]["system"]["pagePassword"]);
+  TEST_ASSERT_EQUAL(1, pf.saves);
+  TEST_ASSERT_EQUAL(1, pf.applied);
+  TEST_ASSERT_TRUE(pf.saved.find("\"pw\"") != std::string::npos);   // the file keeps the secret
+  // bad post (now with auth): nothing applied, not saved, current settings echoed
+  const std::string auth = "Basic " + base64Encode((const uint8_t *)"admin:pw", 8);
+  r = call(app, pf, "POST", "/api/settings", "{\"station\":{\"call\":\"K9XYZ\",\"tz\":\"Nowhere\"}}", auth.c_str());
+  d = parse(r.body);
+  TEST_ASSERT_EQUAL(200, r.status);
+  TEST_ASSERT_FALSE(d["ok"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("station.tz", d["errors"][0]["key"]);
+  TEST_ASSERT_TRUE(d["errors"][0]["msg"].as<std::string>().size() > 5);
+  TEST_ASSERT_EQUAL_STRING("K1ABC", d["settings"]["station"]["call"]);
+  TEST_ASSERT_EQUAL(1, pf.saves);
+  // save failure is reported
+  pf.saveOk = false;
+  r = call(app, pf, "POST", "/api/settings", "{\"station\":{\"call\":\"K9XYZ\"}}", auth.c_str());
+  TEST_ASSERT_FALSE(parse(r.body)["ok"].as<bool>());
+  // restore applies the valid keys
+  pf.saveOk = true;
+  r = call(app, pf, "POST", "/api/restore", "{\"station\":{\"call\":\"N2AAA\",\"clock24\":3}}", auth.c_str());
+  d = parse(r.body);
+  TEST_ASSERT_FALSE(d["ok"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("N2AAA", d["settings"]["station"]["call"]);
+  TEST_ASSERT_EQUAL_STRING("station.clock24", d["errors"][0]["key"]);
+  // backup: download, secrets omitted
+  r = call(app, pf, "GET", "/api/backup");
+  TEST_ASSERT_TRUE(parse(r.body)["system"]["pagePassword"].isNull());
+  bool disp = false;
+  for (auto &h : r.headers) disp |= h.first == "Content-Disposition" && h.second.find("attachment") != std::string::npos;
+  TEST_ASSERT_TRUE(disp);
+}
+
+static void test_api_password() {
+  App app;
+  FakePlatform pf;
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/demo", "{\"on\":false}").status);   // no password: open
+  call(app, pf, "POST", "/api/settings", "{\"system\":{\"pagePassword\":\"s3cret\"}}");
+  HttpReply r = call(app, pf, "POST", "/api/demo", "{\"on\":true}");
+  TEST_ASSERT_EQUAL(401, r.status);
+  bool www = false;
+  for (auto &h : r.headers) www |= h.first == "WWW-Authenticate" && h.second == "Basic realm=\"W2MXL\"";
+  TEST_ASSERT_TRUE(www);
+  TEST_ASSERT_FALSE(app.demo());
+  const std::string wrong = "Basic " + base64Encode((const uint8_t *)"admin:nope", 10);
+  TEST_ASSERT_EQUAL(401, call(app, pf, "POST", "/api/demo", "{\"on\":true}", wrong.c_str()).status);
+  const std::string user = "Basic " + base64Encode((const uint8_t *)"bob:s3cret", 10);
+  TEST_ASSERT_EQUAL(401, call(app, pf, "POST", "/api/demo", "{\"on\":true}", user.c_str()).status);
+  TEST_ASSERT_EQUAL(401, call(app, pf, "POST", "/api/demo", "{\"on\":true}", "Basic !!!").status);
+  const std::string good = "Basic " + base64Encode((const uint8_t *)"admin:s3cret", 12);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/demo", "{\"on\":true}", good.c_str()).status);
+  TEST_ASSERT_TRUE(app.demo());
+  // GETs stay open (secrets are masked anyway)
+  TEST_ASSERT_EQUAL(200, call(app, pf, "GET", "/api/status").status);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "GET", "/api/frame").status);
+}
+
+static void test_api_status_frame_screens_and_actions() {
+  App app;
+  FakePlatform pf;
+  pf.st.clock = clockAt(T_MOCK);
+  pf.st.ssid = "HomeNet";
+  pf.st.ip = "192.168.1.50";
+  pf.st.rssi = -60;
+  pf.st.uptimeS = 42;
+  pf.st.heapFree = 123456;
+  app.begin(0, false);
+  app.tick(0, pf.st.clock);
+  JsonDocument d = parse(call(app, pf, "GET", "/api/status").body);
+  TEST_ASSERT_EQUAL_STRING(FW_VERSION, d["fw"]);
+  TEST_ASSERT_EQUAL_STRING(SB_CHANNEL, d["channel"]);
+  TEST_ASSERT_EQUAL(42, d["uptimeS"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("HomeNet", d["wifi"]["ssid"]);
+  TEST_ASSERT_EQUAL(-60, d["wifi"]["rssi"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("192.168.1.50", d["wifi"]["ip"]);
+  TEST_ASSERT_EQUAL_STRING("ntp", d["time"]["source"]);
+  TEST_ASSERT_EQUAL_INT64(T_MOCK, d["time"]["epoch"].as<int64_t>());
+  TEST_ASSERT_EQUAL_STRING("clock", d["screen"]);
+  TEST_ASSERT_FALSE(d["demo"].as<bool>());
+  TEST_ASSERT_FALSE(d["testPattern"].as<bool>());
+  TEST_ASSERT_FALSE(d["safeMode"].as<bool>());
+  TEST_ASSERT_TRUE(d["feeds"].is<JsonObject>());
+  TEST_ASSERT_EQUAL(123456, d["heapFree"].as<int>());
+  // frame: 4096 bytes RGB565 LE of the current frame
+  HttpReply r = call(app, pf, "GET", "/api/frame");
+  TEST_ASSERT_EQUAL(4096, (int)r.body.size());
+  TEST_ASSERT_EQUAL_STRING("application/octet-stream", r.contentType.c_str());
+  uint8_t want[FRAME_RGB565_BYTES];
+  frameToRgb565(app.frame, want);
+  TEST_ASSERT_EQUAL_MEMORY(want, r.body.data(), sizeof want);
+  // screens
+  d = parse(call(app, pf, "GET", "/api/screens").body);
+  TEST_ASSERT_EQUAL(3, (int)d.size());
+  TEST_ASSERT_EQUAL_STRING("clock", d[0]["id"]);
+  TEST_ASSERT_EQUAL_STRING("Clock", d[0]["title"]);
+  TEST_ASSERT_EQUAL(3, d[0]["tier"].as<int>());
+  TEST_ASSERT_EQUAL(20, d[0]["defaultDwell"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("[]", d[0]["optionsSchema"]);
+  TEST_ASSERT_TRUE(d[0]["available"].as<bool>());
+  // show now, test pattern, demo
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/screen/boot/show", "{}").status);   // at millis 1000
+  app.tick(1010, pf.st.clock);
+  TEST_ASSERT_EQUAL_STRING("boot", app.screenId().c_str());
+  TEST_ASSERT_EQUAL(404, call(app, pf, "POST", "/api/screen/nope/show", "{}").status);
+  TEST_ASSERT_EQUAL(404, call(app, pf, "GET", "/api/screen/boot/show").status);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/test-pattern", "{\"on\":true}").status);
+  TEST_ASSERT_TRUE(parse(call(app, pf, "GET", "/api/status").body)["testPattern"].as<bool>());
+  TEST_ASSERT_EQUAL(400, call(app, pf, "POST", "/api/test-pattern", "{\"on\":1}").status);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/test-pattern", "{\"on\":false}").status);
+  TEST_ASSERT_FALSE(app.testPattern());
+  d = parse(call(app, pf, "POST", "/api/demo", "{\"on\":true}").body);
+  TEST_ASSERT_TRUE(d["on"].as<bool>());
+  TEST_ASSERT_TRUE(app.demo());
+  // update check, reboot, factory reset
+  d = parse(call(app, pf, "POST", "/api/update/check", "{}").body);
+  TEST_ASSERT_TRUE(d["started"].as<bool>());
+  TEST_ASSERT_EQUAL(1, pf.checks);
+  TEST_ASSERT_TRUE(parse(call(app, pf, "POST", "/api/reboot", "{}").body)["ok"].as<bool>());
+  TEST_ASSERT_EQUAL(1, pf.reboots);
+  TEST_ASSERT_EQUAL(400, call(app, pf, "POST", "/api/factory-reset", "{}").status);
+  TEST_ASSERT_EQUAL(400, call(app, pf, "POST", "/api/factory-reset", "{\"confirm\":\"reset\"}").status);
+  TEST_ASSERT_EQUAL(0, pf.resets);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/factory-reset", "{\"confirm\":\"RESET\"}").status);
+  TEST_ASSERT_EQUAL(1, pf.resets);
+  // unknown
+  TEST_ASSERT_EQUAL(404, call(app, pf, "GET", "/api/nope").status);
+  TEST_ASSERT_EQUAL(405, call(app, pf, "DELETE", "/api/settings").status);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "GET", "/api/status?x=1").status);   // query strings ignored
+}
+
+static void test_base64() {
+  TEST_ASSERT_EQUAL_STRING("YWRtaW46cHc=", base64Encode((const uint8_t *)"admin:pw", 8).c_str());
+  TEST_ASSERT_EQUAL_STRING("", base64Encode(nullptr, 0).c_str());
+  std::string out;
+  TEST_ASSERT_TRUE(base64Decode("YWRtaW46cHc=", out));
+  TEST_ASSERT_EQUAL_STRING("admin:pw", out.c_str());
+  TEST_ASSERT_TRUE(base64Decode("YWI=", out));
+  TEST_ASSERT_EQUAL_STRING("ab", out.c_str());
+  for (const char *bad : {"YWI", "Y=WI", "!!!!", "YW==YW=="}) TEST_ASSERT_FALSE_MESSAGE(base64Decode(bad, out), bad);
+}
+
+// ------------------------------------------------------------------ ported from the Bills Board
+static bool semver(const char *s, SemVer *out = nullptr) {
+  SemVer v;
+  const bool ok = semverParse(s, v);
+  if (out) *out = v;
+  return ok;
+}
+
+static void test_semver_parse() {
+  SemVer v;
+  TEST_ASSERT_TRUE(semver("1.2.3", &v));
+  TEST_ASSERT_EQUAL_UINT32(1, v.major);
+  TEST_ASSERT_EQUAL_UINT32(2, v.minor);
+  TEST_ASSERT_EQUAL_UINT32(3, v.patch);
+  TEST_ASSERT_EQUAL_STRING("", v.pre);
+  TEST_ASSERT_TRUE(semver("0.2.0-beta.1", &v));
+  TEST_ASSERT_EQUAL_STRING("beta.1", v.pre);
+  TEST_ASSERT_TRUE(semver("0.3.0-bad.1"));
+  TEST_ASSERT_TRUE(semver("1.0.0-rc.1+build.5", &v));   // build metadata is accepted and ignored
+  TEST_ASSERT_EQUAL_STRING("rc.1", v.pre);
+  TEST_ASSERT_TRUE(semver("1.0.0+001"));
+  TEST_ASSERT_TRUE(semver("0.2.0-beta.1-bad"));
+  TEST_ASSERT_TRUE(semver("0.2.0-0"));
+  const char *bad[] = {"",        "1",        "1.2",        "1.2.3.4",     "v1.2.3",     "01.2.3",  "1.02.3",
+                       "1.2.03",  "1.2.3-",   "1.2.3-.a",   "1.2.3-a..b",  "1.2.3-01",   "1.2.3+",  "1.2.3-a_b",
+                       "1.2.x",   " 1.2.3",   "1.2.3 ",     "1.2.3-a.",    "-1.2.3",     "1.2.-3",  "9999999999.0.0"};
+  for (const char *b : bad) TEST_ASSERT_FALSE_MESSAGE(semver(b), b);
+  TEST_ASSERT_FALSE(semverParse(nullptr, v));
+  // a failed parse leaves the output untouched
+  SemVer keep;
+  keep.major = 7;
+  TEST_ASSERT_FALSE(semverParse("nope", keep));
+  TEST_ASSERT_EQUAL_UINT32(7, keep.major);
+}
+
+static int cmpStr(const char *a, const char *b) {
+  SemVer x, y;
+  TEST_ASSERT_TRUE_MESSAGE(semverParse(a, x), a);
+  TEST_ASSERT_TRUE_MESSAGE(semverParse(b, y), b);
+  const int c = semverCompare(x, y);
+  return c < 0 ? -1 : (c > 0 ? 1 : 0);
+}
+
+static void test_semver_precedence() {
+  // SemVer 2.0 section 11 example chain, each strictly lower than the next.
+  const char *chain[] = {"1.0.0-alpha",   "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
+                         "1.0.0-beta.2",  "1.0.0-beta.11", "1.0.0-rc.1",       "1.0.0",
+                         "1.0.1",         "1.1.0",         "2.0.0"};
+  const int n = sizeof chain / sizeof chain[0];
+  for (int i = 0; i < n; i++)
+    for (int j = 0; j < n; j++) TEST_ASSERT_EQUAL_MESSAGE(i < j ? -1 : (i > j ? 1 : 0), cmpStr(chain[i], chain[j]), chain[i]);
+  // the cases from the brief
+  TEST_ASSERT_EQUAL(-1, cmpStr("0.2.0-beta.1", "0.2.0-beta.2"));
+  TEST_ASSERT_EQUAL(-1, cmpStr("0.2.0-beta.2", "0.2.0"));
+  TEST_ASSERT_EQUAL(1, cmpStr("0.2.0", "0.2.0-beta.9"));
+  TEST_ASSERT_EQUAL(-1, cmpStr("0.2.0-beta.9", "0.2.0-beta.10"));   // numeric, not lexical
+  TEST_ASSERT_EQUAL(-1, cmpStr("0.1.1", "0.1.10"));
+  TEST_ASSERT_EQUAL(-1, cmpStr("0.9.0", "0.10.0"));
+  TEST_ASSERT_EQUAL(1, cmpStr("10.0.0", "9.99.99"));
+  TEST_ASSERT_EQUAL(0, cmpStr("1.0.0+a", "1.0.0+b"));               // build metadata ignored
+  TEST_ASSERT_EQUAL(-1, cmpStr("1.0.0-1", "1.0.0-a"));              // numeric < alphanumeric
+  TEST_ASSERT_EQUAL(-1, cmpStr("1.0.0-a", "1.0.0-a.1"));            // shorter is lower
+  TEST_ASSERT_EQUAL(-1, cmpStr("1.0.0-9", "1.0.0-10"));
+  TEST_ASSERT_EQUAL(-1, cmpStr("1.0.0-a-b", "1.0.0-a-c"));
+  // a "-bad" tag above the running version still compares by the normal rules
+  TEST_ASSERT_TRUE(semverIsNewer("0.3.0-bad.1", "0.2.0"));
+  TEST_ASSERT_FALSE(semverIsNewer("0.2.0-bad.1", "0.2.0"));
+}
+
+static void test_semver_is_newer() {
+  TEST_ASSERT_TRUE(semverIsNewer("0.1.2", "0.1.1"));
+  TEST_ASSERT_FALSE(semverIsNewer("0.1.1", "0.1.1"));
+  TEST_ASSERT_FALSE(semverIsNewer("0.1.0", "0.1.1"));
+  TEST_ASSERT_TRUE(semverIsNewer("0.2.0-beta.1", "0.1.1"));
+  TEST_ASSERT_FALSE(semverIsNewer("0.2.0-beta.1", "0.2.0"));   // a beta never replaces its own release
+  TEST_ASSERT_FALSE(semverIsNewer("garbage", "0.1.1"));         // invalid on either side: never update
+  TEST_ASSERT_FALSE(semverIsNewer("0.2.0", "garbage"));
+  TEST_ASSERT_FALSE(semverIsNewer(nullptr, "0.1.1"));
+}
+
+static const char *GOOD_SHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+static ManifestError manifestOf(const char *json, OtaManifest *m = nullptr) {
+  OtaManifest tmp;
+  return parseOtaManifest(json, strlen(json), m ? *m : tmp);
+}
+
+static void test_manifest_validation() {
+  char json[600];
+  OtaManifest m;
+  snprintf(json, sizeof json,
+           "{\"version\":\"0.2.0-beta.1\",\"url\":\"https://github.com/RobP614/shack-board/releases/download/"
+           "v0.2.0-beta.1/firmware-beta.bin\",\"sha256\":\"%s\"}",
+           GOOD_SHA);
+  TEST_ASSERT_EQUAL(ManifestError::None, manifestOf(json, &m));
+  TEST_ASSERT_EQUAL_STRING("0.2.0-beta.1", m.version);
+  TEST_ASSERT_EQUAL_STRING("https://github.com/RobP614/shack-board/releases/download/v0.2.0-beta.1/firmware-beta.bin", m.url);
+  TEST_ASSERT_EQUAL_STRING(GOOD_SHA, m.sha256);
+
+  // uppercase hex is accepted and normalised; unknown extra fields are ignored
+  snprintf(json, sizeof json, "{\"version\":\"1.0.0\",\"url\":\"https://x.example/f.bin\",\"sha256\":\"%s\",\"extra\":1}",
+           "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF");
+  TEST_ASSERT_EQUAL(ManifestError::None, manifestOf(json, &m));
+  TEST_ASSERT_EQUAL_STRING(GOOD_SHA, m.sha256);
+
+  const char *fmt = "{\"version\":%s,\"url\":%s,\"sha256\":%s}";
+  char sha[80], v[80], u[80];
+  snprintf(sha, sizeof sha, "\"%s\"", GOOD_SHA);
+  auto build = [&](const char *ver, const char *url, const char *shaField) {
+    snprintf(json, sizeof json, fmt, ver, url, shaField);
+    return manifestOf(json);
+  };
+  snprintf(v, sizeof v, "\"1.0.0\"");
+  snprintf(u, sizeof u, "\"https://x.example/f.bin\"");
+  TEST_ASSERT_EQUAL(ManifestError::None, build(v, u, sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadVersion, build("\"v1.0.0\"", u, sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadVersion, build("\"1.0\"", u, sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadVersion, build("1", u, sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadVersion, build("null", u, sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadUrl, build(v, "\"http://x.example/f.bin\"", sha));    // https only
+  TEST_ASSERT_EQUAL(ManifestError::BadUrl, build(v, "\"ftp://x.example/f.bin\"", sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadUrl, build(v, "\"https://\"", sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadUrl, build(v, "\"https:///f.bin\"", sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadUrl, build(v, "\"https://x.example/a b\"", sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadUrl, build(v, "\"\"", sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadUrl, build(v, "null", sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadSha, build(v, u, "\"\""));
+  TEST_ASSERT_EQUAL(ManifestError::BadSha, build(v, u, "\"abc\""));
+  snprintf(sha, sizeof sha, "\"%sa\"", GOOD_SHA);   // 65 chars
+  TEST_ASSERT_EQUAL(ManifestError::BadSha, build(v, u, sha));
+  snprintf(sha, sizeof sha, "\"g%s\"", GOOD_SHA + 1);   // not hex
+  TEST_ASSERT_EQUAL(ManifestError::BadSha, build(v, u, sha));
+  TEST_ASSERT_EQUAL(ManifestError::BadSha, build(v, u, "null"));
+
+  // too-long url
+  static char longUrl[400];
+  strcpy(longUrl, "https://x.example/");
+  memset(longUrl + strlen(longUrl), 'a', 300);
+  longUrl[18 + 300] = 0;
+  char big[900];
+  snprintf(big, sizeof big, "{\"version\":\"1.0.0\",\"url\":\"%s\",\"sha256\":\"%s\"}", longUrl, GOOD_SHA);
+  TEST_ASSERT_EQUAL(ManifestError::BadUrl, manifestOf(big));
+
+  TEST_ASSERT_EQUAL(ManifestError::BadJson, manifestOf(""));
+  TEST_ASSERT_EQUAL(ManifestError::BadJson, manifestOf("<html>not json"));
+  TEST_ASSERT_EQUAL(ManifestError::BadJson, manifestOf("[1,2]"));
+  TEST_ASSERT_EQUAL(ManifestError::BadJson, manifestOf("{\"version\":"));
+  TEST_ASSERT_EQUAL(ManifestError::BadVersion, manifestOf("{}"));   // missing fields
+
+  // a failed parse never writes the output
+  OtaManifest keep;
+  strcpy(keep.version, "keep");
+  TEST_ASSERT_NOT_EQUAL(ManifestError::None, parseOtaManifest("{}", 2, keep));
+  TEST_ASSERT_EQUAL_STRING("keep", keep.version);
+}
+
+static OtaManifest manifestVer(const char *version) {
+  OtaManifest m;
+  strcpy(m.version, version);
+  strcpy(m.url, "https://x.example/f.bin");
+  strcpy(m.sha256, GOOD_SHA);
+  return m;
+}
+
+static OtaContext idleCtx() {
+  OtaContext c;
+  c.currentVersion = "0.1.1";
+  c.lastPollGood = true;
+  return c;
+}
+
+
+static void test_ota_attempt_counter() {
+  OtaAttempts a;
+  TEST_ASSERT_EQUAL(0, otaAttemptCount(a, "0.2.0"));
+  otaAttemptRecord(a, "0.2.0");
+  TEST_ASSERT_EQUAL(1, otaAttemptCount(a, "0.2.0"));
+  TEST_ASSERT_EQUAL(0, otaAttemptCount(a, "0.2.1"));   // the count belongs to one version
+  otaAttemptRecord(a, "0.2.0");
+  TEST_ASSERT_EQUAL(2, otaAttemptCount(a, "0.2.0"));
+
+  // below the limit the version is still installed; at the limit it is skipped
+  OtaManifest m = manifestVer("0.2.0");
+  OtaContext c = idleCtx();
+  c.failedAttempts = otaAttemptCount(a, m.version);
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(m, c));
+  otaAttemptRecord(a, "0.2.0");   // 3rd failed install (e.g. a crash-loop revert counts like any other)
+  TEST_ASSERT_EQUAL(OTA_MAX_ATTEMPTS, otaAttemptCount(a, "0.2.0"));
+  c.failedAttempts = otaAttemptCount(a, m.version);
+  TEST_ASSERT_EQUAL(OtaVerdict::SkipTooManyFailures, otaDecide(m, c));
+  c.force = true;
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(m, c));   // u!
+
+  // a new version resets the counter
+  m = manifestVer("0.2.1");
+  c.force = false;
+  c.failedAttempts = otaAttemptCount(a, m.version);
+  TEST_ASSERT_EQUAL(0, c.failedAttempts);
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(m, c));
+  otaAttemptRecord(a, "0.2.1");
+  TEST_ASSERT_EQUAL(1, otaAttemptCount(a, "0.2.1"));
+  TEST_ASSERT_EQUAL(0, otaAttemptCount(a, "0.2.0"));   // the old version's strikes are forgotten
+
+  // validation clears it
+  otaAttemptClear(a);
+  TEST_ASSERT_EQUAL(0, otaAttemptCount(a, "0.2.1"));
+  TEST_ASSERT_EQUAL(0, a.count);
+  otaAttemptRecord(a, "0.2.1");
+  TEST_ASSERT_EQUAL(1, otaAttemptCount(a, "0.2.1"));
+}
+
+// ---- owner "update now" switch ----------------------------------------------------------------------
+static void test_manifest_now_flag() {
+  char json[400];
+  OtaManifest m;
+  const char *fmt = "{\"version\":\"1.0.0\",\"url\":\"https://x.example/f.bin\",\"sha256\":\"%s\"%s}";
+  snprintf(json, sizeof json, fmt, GOOD_SHA, "");
+  TEST_ASSERT_EQUAL(ManifestError::None, manifestOf(json, &m));
+  TEST_ASSERT_FALSE(m.now);   // absent = nightly only
+  snprintf(json, sizeof json, fmt, GOOD_SHA, ",\"now\":true");
+  TEST_ASSERT_EQUAL(ManifestError::None, manifestOf(json, &m));
+  TEST_ASSERT_TRUE(m.now);
+  // only the JSON boolean true counts; anything else is ignored and the manifest stays valid
+  const char *notNow[] = {",\"now\":false", ",\"now\":\"true\"", ",\"now\":1", ",\"now\":null", ",\"now\":{}", ",\"now\":[true]"};
+  for (const char *extra : notNow) {
+    snprintf(json, sizeof json, fmt, GOOD_SHA, extra);
+    m.now = true;
+    TEST_ASSERT_EQUAL_MESSAGE(ManifestError::None, manifestOf(json, &m), extra);
+    TEST_ASSERT_FALSE_MESSAGE(m.now, extra);
+  }
+}
+
+static OtaNowContext nowCtx() {
+  OtaNowContext c;
+  c.currentVersion = "0.4.0-beta.2";
+  c.lastPollGood = true;
+  return c;
+}
+
+static OtaManifest urgent(const char *version) {
+  OtaManifest m = manifestVer(version);
+  m.now = true;
+  return m;
+}
+
+static void test_ota_decide_now() {
+  OtaNowContext c = nowCtx();
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecideNow(urgent("0.4.0-beta.3"), c));
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecideNow(urgent("0.4.0"), c));
+  // no flag: nothing happens outside the nightly path
+  TEST_ASSERT_EQUAL(OtaVerdict::SkipNotUrgent, otaDecideNow(manifestVer("0.4.0-beta.3"), c));
+  // same or older version: never (re)installed, flag or not
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecideNow(urgent("0.4.0-beta.2"), c));
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecideNow(urgent("0.4.0-beta.1"), c));
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecideNow(urgent("0.3.9"), c));
+  // pending verify: let the running image prove itself first
+  c.pendingVerify = true;
+  TEST_ASSERT_EQUAL(OtaVerdict::SkipPendingVerify, otaDecideNow(urgent("0.4.0-beta.3"), c));
+  c = nowCtx();
+  // the attempt limit is NOT ignored (unlike u!)
+  c.failedAttempts = OTA_MAX_ATTEMPTS - 1;
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecideNow(urgent("0.4.0-beta.3"), c));
+  c.failedAttempts = OTA_MAX_ATTEMPTS;
+  TEST_ASSERT_EQUAL(OtaVerdict::SkipTooManyFailures, otaDecideNow(urgent("0.4.0-beta.3"), c));
+  c = nowCtx();
+  c.downloadFailures = OTA_NOW_MAX_DL_FAILS - 1;
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecideNow(urgent("0.4.0-beta.3"), c));
+  c.downloadFailures = OTA_NOW_MAX_DL_FAILS;
+  TEST_ASSERT_EQUAL(OtaVerdict::SkipDownloadFailures, otaDecideNow(urgent("0.4.0-beta.3"), c));
+  c = nowCtx();
+  c.lastPollGood = false;
+  TEST_ASSERT_EQUAL(OtaVerdict::SkipPollFailed, otaDecideNow(urgent("0.4.0-beta.3"), c));
+}
+
+// A version that keeps rolling back is installed at most OTA_MAX_ATTEMPTS times, then the switch is ignored;
+// a successful install ends it (same version); a newer flagged version starts again.
+static void test_ota_now_cannot_loop() {
+  OtaAttempts nvs;
+  const OtaManifest m = urgent("0.4.0-beta.3");
+  int installs = 0;
+  for (int cycle = 0; cycle < 10; cycle++) {
+    OtaNowContext c = nowCtx();   // old image, booted again after each rollback: valid, not pending
+    c.failedAttempts = otaAttemptCount(nvs, m.version);
+    if (otaDecideNow(m, c) != OtaVerdict::Update) break;
+    otaAttemptRecord(nvs, m.version);   // counted before the reboot; the new image then never validates
+    installs++;
+  }
+  TEST_ASSERT_EQUAL(OTA_MAX_ATTEMPTS, installs);
+
+  // the new image boots pending verify: no second urgent install while it proves itself
+  OtaNowContext c = nowCtx();
+  c.currentVersion = "0.4.0-beta.3";
+  c.pendingVerify = true;
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecideNow(m, c));
+  // validated (counter cleared): the flag stays in the manifest but the version is no longer newer
+  otaAttemptClear(nvs);
+  c.pendingVerify = false;
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecideNow(m, c));
+  // a newer flagged version starts again at 0
+  c.failedAttempts = otaAttemptCount(nvs, "0.4.0-beta.4");
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecideNow(urgent("0.4.0-beta.4"), c));
+}
+
+static void test_ota_now_check_interval() {
+  TEST_ASSERT_EQUAL_UINT32(5UL * 60 * 1000, otaNowCheckDelayMs(0));
+  TEST_ASSERT_EQUAL_UINT32(5UL * 60 * 1000 + 60000, otaNowCheckDelayMs(60000));
+  for (uint32_t r : {1u, 12345u, 60001u, 0xFFFFFFFFu}) {
+    const uint32_t d = otaNowCheckDelayMs(r);
+    TEST_ASSERT_TRUE(d >= OTA_NOW_INTERVAL_MS && d <= OTA_NOW_INTERVAL_MS + OTA_NOW_JITTER_MAX_MS);
+  }
+}
+
+
+static void test_poll_backoff_cap_when_pending_verify() {
+  // normal: 10, 20, 40, then capped at 60 s so a recovered network is noticed within a minute
+  TEST_ASSERT_EQUAL_UINT32(60, BACKOFF_MAX_S);
+  TEST_ASSERT_EQUAL_UINT32(10, pollBackoffSeconds(1, false));
+  TEST_ASSERT_EQUAL_UINT32(20, pollBackoffSeconds(2, false));
+  TEST_ASSERT_EQUAL_UINT32(40, pollBackoffSeconds(3, false));
+  TEST_ASSERT_EQUAL_UINT32(60, pollBackoffSeconds(4, false));
+  TEST_ASSERT_EQUAL_UINT32(60, pollBackoffSeconds(6, false));
+  TEST_ASSERT_EQUAL_UINT32(60, pollBackoffSeconds(50, false));
+  TEST_ASSERT_EQUAL_UINT32(60, pollBackoffSeconds(1000000, false));   // no shift overflow
+  // pending verify: never above 60 s, small values unchanged
+  TEST_ASSERT_EQUAL_UINT32(10, pollBackoffSeconds(1, true));
+  TEST_ASSERT_EQUAL_UINT32(40, pollBackoffSeconds(3, true));
+  TEST_ASSERT_EQUAL_UINT32(60, pollBackoffSeconds(4, true));
+  TEST_ASSERT_EQUAL_UINT32(60, pollBackoffSeconds(6, true));
+  TEST_ASSERT_EQUAL_UINT32(60, pollBackoffSeconds(50, true));
+  TEST_ASSERT_EQUAL_UINT32(10, pollBackoffSeconds(0, true));   // defensive: fails < 1
+}
+
+
+static void test_rollback_gate() {
+  RollbackGate g;
+  TEST_ASSERT_EQUAL_UINT32(20UL * 60 * 1000, OTA_VALIDATE_TIMEOUT_MS);   // validation window: 20 minutes
+  // not a pending image (USB flash / already valid): nothing ever happens
+  g.begin(0, false, false);
+  g.screenPresented();
+  g.goodPoll();
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(10));
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(OTA_VALIDATE_TIMEOUT_MS + 1));
+
+  // pending: needs BOTH a screen and a good poll
+  g.begin(1000, true, false);
+  TEST_ASSERT_TRUE(g.pending());
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(1000));
+  g.screenPresented();
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(5000));
+  g.goodPoll();
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Validate, g.update(6000));
+  TEST_ASSERT_FALSE(g.pending());
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(6001));   // once only
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(1000 + OTA_VALIDATE_TIMEOUT_MS + 5));
+
+  // poll but no screen -> reverts at the timeout
+  g.begin(1000, true, false);
+  g.goodPoll();
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(1000 + OTA_VALIDATE_TIMEOUT_MS - 1));
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Revert, g.update(1000 + OTA_VALIDATE_TIMEOUT_MS));
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(1000 + OTA_VALIDATE_TIMEOUT_MS + 1));
+
+  // screen but no poll -> reverts
+  g.begin(0, true, false);
+  g.screenPresented();
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Revert, g.update(OTA_VALIDATE_TIMEOUT_MS));
+
+  // validated just before the deadline is still valid
+  g.begin(0, true, false);
+  g.screenPresented();
+  g.goodPoll();
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Validate, g.update(OTA_VALIDATE_TIMEOUT_MS - 1));
+
+  // BB_FAIL_VALIDATION: everything is satisfied but it never validates; the timeout reverts it
+  g.begin(0, true, true);
+  g.screenPresented();
+  g.goodPoll();
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(1000));
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(OTA_VALIDATE_TIMEOUT_MS - 1));
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Revert, g.update(OTA_VALIDATE_TIMEOUT_MS));
+
+  // millis() wrap-around
+  g.begin(0xFFFFFF00u, true, false);
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Wait, g.update(100));
+  TEST_ASSERT_EQUAL(RollbackGate::Action::Revert, g.update(0xFFFFFF00u + OTA_VALIDATE_TIMEOUT_MS));
+}
+
+
+
+
+// ---- crash fallback
+static const uint32_t FW_A = 0xAAAA0001;
+
+// One boot: the previous boot ran `ranS` seconds (ticked once a second, last tick at ranS), then `reason`.
+static CrashBootResult bootAfter(CrashRecord &r, uint32_t ranS, ResetReason reason, uint32_t fw = FW_A) {
+  crashGuardTick(r, ranS);
+  return crashGuardBoot(r, reason, fw);
+}
+static CrashRecord freshRecord() {
+  CrashRecord r;
+  memset(&r, 0xA5, sizeof r);   // RTC_NOINIT contents are garbage after a power loss
+  crashGuardBoot(r, ResetReason::PowerOn, FW_A);
+  return r;
+}
+
+static void test_crash_reason_classes() {
+  for (ResetReason r : {ResetReason::Panic, ResetReason::IntWdt, ResetReason::TaskWdt, ResetReason::Wdt, ResetReason::Brownout})
+    TEST_ASSERT_TRUE(resetIsAbnormal(r));
+  for (ResetReason r : {ResetReason::PowerOn, ResetReason::External, ResetReason::Software, ResetReason::DeepSleep,
+                        ResetReason::Unknown, ResetReason::Other})
+    TEST_ASSERT_FALSE(resetIsAbnormal(r));
+  TEST_ASSERT_TRUE(resetClearsHistory(ResetReason::PowerOn));
+  TEST_ASSERT_TRUE(resetClearsHistory(ResetReason::External));
+  TEST_ASSERT_FALSE(resetClearsHistory(ResetReason::Software));
+  TEST_ASSERT_FALSE(resetClearsHistory(ResetReason::Panic));
+  TEST_ASSERT_EQUAL_STRING("TASK_WDT", resetReasonName(ResetReason::TaskWdt));
+  TEST_ASSERT_EQUAL_STRING("BROWNOUT", resetReasonName(ResetReason::Brownout));
+}
+
+static void test_crash_power_on_starts_clean() {
+  CrashRecord r;
+  memset(&r, 0xFF, sizeof r);   // garbage
+  CrashBootResult b = crashGuardBoot(r, ResetReason::PowerOn, FW_A);
+  TEST_ASSERT_TRUE(b.recordReset);
+  TEST_ASSERT_FALSE(b.safe);
+  TEST_ASSERT_FALSE(b.abnormal);
+  TEST_ASSERT_TRUE(crashRecordValid(r));
+  // garbage record after a panic (RTC memory lost): start over but still count this crash
+  memset(&r, 0x5A, sizeof r);
+  b = crashGuardBoot(r, ResetReason::Panic, FW_A);
+  TEST_ASSERT_TRUE(b.recordReset);
+  TEST_ASSERT_TRUE(b.abnormal);
+  TEST_ASSERT_EQUAL(1, b.recentCrashes);
+  TEST_ASSERT_FALSE(b.safe);
+}
+
+static void test_crash_three_in_ten_minutes_enters_safe_mode() {
+  CrashRecord r = freshRecord();
+  CrashBootResult b = bootAfter(r, 120, ResetReason::Panic);
+  TEST_ASSERT_EQUAL(1, b.recentCrashes);
+  TEST_ASSERT_FALSE(b.safe);
+  b = bootAfter(r, 90, ResetReason::TaskWdt);
+  TEST_ASSERT_EQUAL(2, b.recentCrashes);
+  TEST_ASSERT_FALSE(b.safe);
+  b = bootAfter(r, 60, ResetReason::Brownout);
+  TEST_ASSERT_EQUAL(3, b.recentCrashes);
+  TEST_ASSERT_TRUE(b.safe);
+  TEST_ASSERT_TRUE(b.enteredNow);
+  TEST_ASSERT_TRUE(b.brownout);
+  TEST_ASSERT_EQUAL_UINT32(1, r.safeEntries);
+  TEST_ASSERT_EQUAL_UINT32(3, r.abnormalTotal);
+  // a normal (software) reboot in safe mode stays in safe mode; entering is not repeated
+  b = bootAfter(r, 30, ResetReason::Software);
+  TEST_ASSERT_TRUE(b.safe);
+  TEST_ASSERT_FALSE(b.enteredNow);
+  TEST_ASSERT_EQUAL_UINT32(1, r.safeEntries);
+}
+
+static void test_crash_spread_out_does_not_enter_safe_mode() {
+  CrashRecord r = freshRecord();
+  CrashBootResult b;
+  for (int i = 0; i < 6; i++) {   // one crash every 400 s: never 3 inside 600 s
+    b = bootAfter(r, 400, ResetReason::Panic);
+    TEST_ASSERT_FALSE(b.safe);
+    TEST_ASSERT_TRUE(b.recentCrashes <= 2);
+  }
+  TEST_ASSERT_EQUAL_UINT32(6, r.abnormalTotal);
+  // exactly on the window edge counts, one second later does not
+  r = freshRecord();
+  bootAfter(r, 0, ResetReason::Panic);                 // t = 0
+  bootAfter(r, 300, ResetReason::Panic);               // t = 300
+  b = bootAfter(r, CRASH_WINDOW_S - 300, ResetReason::Panic);   // t = 600
+  TEST_ASSERT_TRUE(b.safe);
+  r = freshRecord();
+  bootAfter(r, 0, ResetReason::Panic);
+  bootAfter(r, 300, ResetReason::Panic);
+  b = bootAfter(r, CRASH_WINDOW_S - 300 + 1, ResetReason::Panic);   // t = 601
+  TEST_ASSERT_FALSE(b.safe);
+}
+
+static void test_crash_software_resets_do_not_count() {
+  CrashRecord r = freshRecord();
+  for (int i = 0; i < 10; i++) {   // OTA reboots, WiFi-setup restarts, rollbacks: normal
+    const CrashBootResult b = bootAfter(r, 20, ResetReason::Software);
+    TEST_ASSERT_FALSE(b.safe);
+    TEST_ASSERT_EQUAL(0, b.recentCrashes);
+  }
+  // history survives a software reset in between
+  bootAfter(r, 20, ResetReason::Panic);
+  bootAfter(r, 20, ResetReason::Software);
+  const CrashBootResult b = bootAfter(r, 20, ResetReason::Panic);
+  TEST_ASSERT_EQUAL(2, b.recentCrashes);
+}
+
+static void test_crash_power_cycle_and_reset_button_clear() {
+  CrashRecord r = freshRecord();
+  bootAfter(r, 10, ResetReason::Panic);
+  bootAfter(r, 10, ResetReason::Panic);
+  CrashBootResult b = bootAfter(r, 10, ResetReason::Panic);
+  TEST_ASSERT_TRUE(b.safe);
+  b = bootAfter(r, 10, ResetReason::PowerOn);   // unplugged and plugged in again
+  TEST_ASSERT_FALSE(b.safe);
+  TEST_ASSERT_TRUE(b.recordReset);
+  TEST_ASSERT_EQUAL_UINT32(0, r.abnormalTotal);
+  bootAfter(r, 10, ResetReason::Panic);
+  bootAfter(r, 10, ResetReason::Panic);
+  b = bootAfter(r, 10, ResetReason::Panic);
+  TEST_ASSERT_TRUE(b.safe);
+  b = bootAfter(r, 10, ResetReason::External);   // RESET button or a USB flash
+  TEST_ASSERT_FALSE(b.safe);
+}
+
+static void test_crash_new_firmware_and_corruption_start_over() {
+  CrashRecord r = freshRecord();
+  bootAfter(r, 10, ResetReason::Panic);
+  bootAfter(r, 10, ResetReason::Panic);
+  CrashBootResult b = bootAfter(r, 10, ResetReason::Panic);
+  TEST_ASSERT_TRUE(b.safe);
+  b = bootAfter(r, 10, ResetReason::Software, 0xBBBB0002);   // OTA delivered a different version
+  TEST_ASSERT_TRUE(b.recordReset);
+  TEST_ASSERT_FALSE(b.safe);
+  // corrupted record (checksum): start over
+  r = freshRecord();
+  bootAfter(r, 10, ResetReason::Panic);
+  crashGuardTick(r, 20);
+  r.crashS[0] ^= 1;
+  TEST_ASSERT_FALSE(crashRecordValid(r));
+  b = crashGuardBoot(r, ResetReason::Panic, FW_A);
+  TEST_ASSERT_TRUE(b.recordReset);
+  TEST_ASSERT_EQUAL(1, b.recentCrashes);
+  TEST_ASSERT_EQUAL_UINT32(crashFwHash("0.3.0"), crashFwHash("0.3.0"));
+  TEST_ASSERT_TRUE(crashFwHash("0.3.0") != crashFwHash("0.3.1"));
+}
+
+static void test_crash_safe_mode_ends_after_30_min_without_crash() {
+  CrashRecord r = freshRecord();
+  bootAfter(r, 10, ResetReason::Panic);
+  bootAfter(r, 10, ResetReason::Panic);
+  CrashBootResult b = bootAfter(r, 10, ResetReason::Panic);
+  TEST_ASSERT_TRUE(b.safe);
+  TEST_ASSERT_EQUAL_UINT32(SAFE_EXIT_S, crashSafeRemainingS(r, 0));
+  TEST_ASSERT_FALSE(crashGuardTick(r, SAFE_EXIT_S - 1));
+  TEST_ASSERT_TRUE(r.safe);
+  TEST_ASSERT_EQUAL_UINT32(1, crashSafeRemainingS(r, SAFE_EXIT_S - 1));
+  TEST_ASSERT_TRUE(crashGuardTick(r, SAFE_EXIT_S));   // exactly 30 min: leaves, reported once
+  TEST_ASSERT_FALSE(r.safe);
+  TEST_ASSERT_EQUAL_UINT32(0, crashSafeRemainingS(r, SAFE_EXIT_S));
+  TEST_ASSERT_FALSE(crashGuardTick(r, SAFE_EXIT_S + 1));
+  // and the history is gone: it takes 3 fresh crashes to come back
+  b = bootAfter(r, SAFE_EXIT_S + 5, ResetReason::Panic);
+  TEST_ASSERT_FALSE(b.safe);
+  TEST_ASSERT_EQUAL(1, b.recentCrashes);
+}
+
+static void test_crash_crash_in_safe_mode_restarts_the_30_minutes() {
+  CrashRecord r = freshRecord();
+  bootAfter(r, 10, ResetReason::Panic);
+  bootAfter(r, 10, ResetReason::Panic);
+  bootAfter(r, 10, ResetReason::Panic);
+  TEST_ASSERT_TRUE(r.safe);
+  // 25 min later it crashes again: the old crashes have left the 10-min window, but safe mode stays
+  CrashBootResult b = bootAfter(r, 25 * 60, ResetReason::TaskWdt);
+  TEST_ASSERT_TRUE(b.safe);
+  TEST_ASSERT_FALSE(b.enteredNow);
+  TEST_ASSERT_EQUAL_UINT32(SAFE_EXIT_S, crashSafeRemainingS(r, 0));   // the clock restarted at this crash
+  TEST_ASSERT_FALSE(crashGuardTick(r, SAFE_EXIT_S - 1));
+  TEST_ASSERT_TRUE(crashGuardTick(r, SAFE_EXIT_S));
+  // a software reboot after the 30 min has passed (power-fail-free): the boot itself clears safe mode
+  r = freshRecord();
+  bootAfter(r, 5, ResetReason::Panic);
+  bootAfter(r, 5, ResetReason::Panic);
+  bootAfter(r, 5, ResetReason::Panic);
+  TEST_ASSERT_TRUE(r.safe);
+  b = bootAfter(r, SAFE_EXIT_S - 10, ResetReason::Software);   // 29:50 since the last crash: still safe
+  TEST_ASSERT_TRUE(b.safe);
+  b = bootAfter(r, 20, ResetReason::Software);                 // now past 30 min
+  TEST_ASSERT_FALSE(b.safe);
+}
+
+static void test_crash_keeps_only_the_newest_crashes() {
+  CrashRecord r = freshRecord();
+  for (int i = 0; i < 20; i++) bootAfter(r, 1000, ResetReason::Panic);   // far apart: never safe
+  TEST_ASSERT_TRUE(r.nCrash <= CRASH_LIMIT);
+  TEST_ASSERT_EQUAL_UINT32(20, r.abnormalTotal);
+  TEST_ASSERT_FALSE(r.safe);
+}
+
+// ---- watchdog supervision of blocked tasks
+static void test_block_guard() {
+  BlockGuard g;
+  TEST_ASSERT_EQUAL(-1, g.overdue(1000000, WDT_BLOCKING_MAX_MS));
+  g.enter(0, 1000);
+  g.enter(1, 50000);
+  TEST_ASSERT_TRUE(g.blocked(0));
+  TEST_ASSERT_EQUAL(-1, g.overdue(1000 + WDT_BLOCKING_MAX_MS, WDT_BLOCKING_MAX_MS));       // exactly at the limit: ok
+  TEST_ASSERT_EQUAL(0, g.overdue(1001 + WDT_BLOCKING_MAX_MS, WDT_BLOCKING_MAX_MS));
+  g.leave(0);
+  TEST_ASSERT_FALSE(g.blocked(0));
+  TEST_ASSERT_EQUAL(-1, g.overdue(1001 + WDT_BLOCKING_MAX_MS, WDT_BLOCKING_MAX_MS));
+  TEST_ASSERT_EQUAL(1, g.overdue(50001 + WDT_BLOCKING_MAX_MS, WDT_BLOCKING_MAX_MS));
+  g.enter(2, 0);   // time 0 is stored as 1: still counts as blocked
+  TEST_ASSERT_TRUE(g.blocked(2));
+  g.enter(9, 5);   // out of range: ignored
+  g.leave(-1);
+  // wrap-around of millis()
+  BlockGuard w;
+  w.enter(0, 0xFFFFFFF0u);
+  TEST_ASSERT_EQUAL(-1, w.overdue(100, WDT_BLOCKING_MAX_MS));
+  TEST_ASSERT_EQUAL(0, w.overdue(WDT_BLOCKING_MAX_MS + 0x20u, WDT_BLOCKING_MAX_MS));
+  TEST_ASSERT_TRUE(WDT_BLOCKING_MAX_MS > WDT_TIMEOUT_S * 1000);   // supervision is a longer leash than a plain feed
+}
+
+
+static void test_wifi_recovery_reconnect_schedule() {
+  WifiRecovery r;
+  const uint32_t t0 = 50000;
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 - 1000, true, true));   // up: nothing
+  TEST_ASSERT_EQUAL_UINT32(0, r.downForMs(t0));
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0, false, true));         // outage starts
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 + WIFI_RECONNECT_AFTER_MS - 1, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::Reconnect, r.update(t0 + WIFI_RECONNECT_AFTER_MS, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 + WIFI_RECONNECT_AFTER_MS + 1, false, true));   // once, not every loop
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 + WIFI_RECONNECT_AFTER_MS + WIFI_RECONNECT_EVERY_MS - 1, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::Reconnect, r.update(t0 + WIFI_RECONNECT_AFTER_MS + WIFI_RECONNECT_EVERY_MS, false, true));
+  TEST_ASSERT_EQUAL_UINT32(2, r.reconnects());
+  TEST_ASSERT_EQUAL_UINT32(WIFI_RECONNECT_AFTER_MS + WIFI_RECONNECT_EVERY_MS, r.downForMs(t0 + WIFI_RECONNECT_AFTER_MS + WIFI_RECONNECT_EVERY_MS));
+}
+
+static void test_wifi_recovery_restart_after_15_min() {
+  TEST_ASSERT_EQUAL_UINT32(15UL * 60 * 1000, WIFI_RESTART_AFTER_MS);
+  TEST_ASSERT_EQUAL_UINT32(30000, WIFI_RECONNECT_AFTER_MS);
+  TEST_ASSERT_EQUAL_UINT32(30000, WIFI_RECONNECT_EVERY_MS);
+  WifiRecovery r;
+  const uint32_t t0 = 1000;
+  int reconnects = 0;
+  for (uint32_t t = t0; t < t0 + WIFI_RESTART_AFTER_MS; t += 100) {   // a loop every 100 ms
+    const WifiAction a = r.update(t, false, true);
+    TEST_ASSERT_TRUE(a != WifiAction::Restart);
+    if (a == WifiAction::Reconnect) reconnects++;
+  }
+  TEST_ASSERT_EQUAL(29, reconnects);   // at 30 s, 60 s ... 870 s
+  TEST_ASSERT_EQUAL(WifiAction::Restart, r.update(t0 + WIFI_RESTART_AFTER_MS, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::Restart, r.update(t0 + WIFI_RESTART_AFTER_MS + 5, false, true));   // until it happens
+}
+
+static void test_wifi_recovery_reconnect_clears_the_outage() {
+  WifiRecovery r;
+  r.update(1000, false, true);
+  TEST_ASSERT_EQUAL(WifiAction::Reconnect, r.update(1000 + WIFI_RECONNECT_AFTER_MS, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(10UL * 60 * 1000, true, true));   // back up after ~10 min
+  TEST_ASSERT_EQUAL_UINT32(0, r.downForMs(10UL * 60 * 1000));
+  TEST_ASSERT_EQUAL_UINT32(0, r.reconnects());
+  // a new outage starts its own timers: no restart 15 min after the FIRST outage began
+  const uint32_t t1 = 11UL * 60 * 1000;
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t1, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::Reconnect, r.update(t1 + WIFI_RECONNECT_AFTER_MS, false, true));
+  TEST_ASSERT_TRUE(r.update(1000 + WIFI_RESTART_AFTER_MS, false, true) != WifiAction::Restart);
+  TEST_ASSERT_TRUE(r.update(t1 + WIFI_RESTART_AFTER_MS - 1, false, true) != WifiAction::Restart);
+  TEST_ASSERT_EQUAL(WifiAction::Restart, r.update(t1 + WIFI_RESTART_AFTER_MS, false, true));
+}
+
+static void test_wifi_recovery_idle_while_portal_or_no_credentials() {
+  WifiRecovery r;
+  // portal open / no saved network: never act, however long the link is down
+  for (uint32_t t = 0; t <= 2 * WIFI_RESTART_AFTER_MS; t += 1000) TEST_ASSERT_EQUAL(WifiAction::None, r.update(t, false, false));
+  TEST_ASSERT_EQUAL_UINT32(0, r.downForMs(2 * WIFI_RESTART_AFTER_MS));
+  // canAct again: the outage timer starts fresh
+  const uint32_t t0 = 2 * WIFI_RESTART_AFTER_MS + 1000;
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 + WIFI_RECONNECT_AFTER_MS - 1, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::Reconnect, r.update(t0 + WIFI_RECONNECT_AFTER_MS, false, true));
+  // the portal opening mid-outage stops it (wrong-password portal at 3 min)
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 + WIFI_RESTART_AFTER_MS, false, false));
+}
+
+static void test_wifi_recovery_millis_wrap() {
+  WifiRecovery r;
+  const uint32_t t0 = 0xFFFFFFFFu - 10000;   // millis() wraps ~10 s into the outage
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 + 20000, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::Reconnect, r.update(t0 + WIFI_RECONNECT_AFTER_MS, false, true));
+  TEST_ASSERT_EQUAL_UINT32(WIFI_RECONNECT_AFTER_MS, r.downForMs(t0 + WIFI_RECONNECT_AFTER_MS));
+  TEST_ASSERT_EQUAL(WifiAction::Restart, r.update(t0 + WIFI_RESTART_AFTER_MS, false, true));
+  // an outage that starts at millis() == 0 is still tracked (0 is the "no outage" marker, so it counts from 1 ms)
+  WifiRecovery z;
+  TEST_ASSERT_EQUAL(WifiAction::None, z.update(0, false, true));
+  TEST_ASSERT_EQUAL(WifiAction::Reconnect, z.update(WIFI_RECONNECT_AFTER_MS + 1, false, true));
+}
+
+static void test_rising_edge() {
+  RisingEdge e;
+  TEST_ASSERT_FALSE(e.update(false));
+  TEST_ASSERT_TRUE(e.update(true));    // link came up
+  TEST_ASSERT_FALSE(e.update(true));
+  TEST_ASSERT_FALSE(e.update(false));  // went down
+  TEST_ASSERT_TRUE(e.update(true));    // came back
+  RisingEdge first;
+  TEST_ASSERT_TRUE(first.update(true));   // up on the very first check counts
+}
+
+
+
+// ------------------------------------------------------------------ OTA (station.tz), brightness, feeds
+static const TzRule NY = tzRuleFor("America/New_York");
+static int64_t et(int y, int mo, int d, int h, int mi = 0, int s = 0) { return tzToEpoch(NY, y, mo, d, h, mi, s); }
+
+static void test_ota_decide() {
+  const OtaManifest newer = manifestVer("0.2.0");
+  OtaContext c = idleCtx();
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(newer, c));
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecide(manifestVer("0.1.1"), c));
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecide(manifestVer("0.1.0"), c));
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecide(manifestVer("0.1.1-beta.3"), c));
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(manifestVer("0.2.0-beta.1"), c));
+  c.currentVersion = "0.2.0-beta.1";
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(manifestVer("0.2.0"), c));   // beta board takes the stable release
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecide(manifestVer("0.2.0-beta.1"), c));
+  c.currentVersion = "garbage";
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecide(newer, c));
+  // 3 strikes (u! overrides)
+  c = idleCtx();
+  c.failedAttempts = OTA_MAX_ATTEMPTS - 1;
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(newer, c));
+  c.failedAttempts = OTA_MAX_ATTEMPTS;
+  TEST_ASSERT_EQUAL(OtaVerdict::SkipTooManyFailures, otaDecide(newer, c));
+  c.force = true;
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(newer, c));
+  // only download right after a good poll (manifest fetch); u! overrides
+  c = idleCtx();
+  c.lastPollGood = false;
+  TEST_ASSERT_EQUAL(OtaVerdict::SkipPollFailed, otaDecide(newer, c));
+  c.force = true;
+  TEST_ASSERT_EQUAL(OtaVerdict::Update, otaDecide(newer, c));
+  c.force = true;
+  TEST_ASSERT_EQUAL(OtaVerdict::UpToDate, otaDecide(manifestVer("0.1.1"), c));   // never a non-newer version
+}
+
+static void test_ota_manifest_url() {
+  char u[200];
+  otaManifestUrl("beta", u, sizeof u);
+  TEST_ASSERT_EQUAL_STRING("https://github.com/RobP614/shack-board/releases/download/channels/beta.json", u);
+  otaManifestUrl("stable", u, sizeof u);
+  TEST_ASSERT_EQUAL_STRING("https://github.com/RobP614/shack-board/releases/download/channels/stable.json", u);
+  otaManifestUrl("../evil", u, sizeof u);
+  TEST_ASSERT_EQUAL_STRING("https://github.com/RobP614/shack-board/releases/download/channels/stable.json", u);
+  otaManifestUrl(nullptr, u, sizeof u);
+  TEST_ASSERT_TRUE(strstr(u, "stable.json") != nullptr);
+}
+
+static void test_ota_schedule() {
+  TEST_ASSERT_EQUAL(20261204, otaNightKey(et(2026, 12, 4, 3, 10), NY));
+  TEST_ASSERT_EQUAL(20261204, otaNightKey(et(2026, 12, 4, 23, 59), NY));
+  TEST_ASSERT_EQUAL(20261205, otaNightKey(et(2026, 12, 5, 0, 1), NY));
+  TEST_ASSERT_EQUAL(0, otaPickJitter(0));
+  TEST_ASSERT_EQUAL(OTA_JITTER_MAX_S, otaPickJitter(OTA_JITTER_MAX_S));
+  TEST_ASSERT_EQUAL(0, otaPickJitter(OTA_JITTER_MAX_S + 1));
+  TEST_ASSERT_TRUE(otaPickJitter(0xFFFFFFFFu) <= OTA_JITTER_MAX_S);
+  const int jit = 20 * 60;
+  TEST_ASSERT_FALSE(otaCheckDue(et(2026, 12, 4, 2, 59, 59), NY, 0, 0));
+  TEST_ASSERT_TRUE(otaCheckDue(et(2026, 12, 4, 3, 0, 0), NY, 0, 0));
+  TEST_ASSERT_FALSE(otaCheckDue(et(2026, 12, 4, 3, 19, 59), NY, jit, 0));
+  TEST_ASSERT_TRUE(otaCheckDue(et(2026, 12, 4, 3, 20, 0), NY, jit, 0));
+  TEST_ASSERT_TRUE(otaCheckDue(et(2026, 12, 4, 4, 29, 59), NY, jit, 0));
+  TEST_ASSERT_FALSE(otaCheckDue(et(2026, 12, 4, 4, 30, 0), NY, jit, 0));
+  TEST_ASSERT_FALSE(otaCheckDue(et(2026, 12, 4, 15, 0, 0), NY, jit, 0));
+  TEST_ASSERT_FALSE(otaCheckDue(et(2026, 12, 4, 3, 30, 0), NY, jit, 20261204));   // once per night
+  TEST_ASSERT_TRUE(otaCheckDue(et(2026, 12, 5, 3, 30, 0), NY, jit, 20261204));
+  TEST_ASSERT_FALSE(otaCheckDue(0, NY, 0, 0));
+  // DST change nights
+  TEST_ASSERT_TRUE(otaCheckDue(et(2026, 3, 8, 3, 30), NY, jit, 0));
+  TEST_ASSERT_TRUE(otaCheckDue(et(2026, 11, 1, 3, 30), NY, jit, 0));
+  // the window follows station.tz, not Eastern: 03:30 in Los Angeles is 06:30 in New York
+  const TzRule LA = tzRuleFor("America/Los_Angeles");
+  const int64_t la0330 = tzToEpoch(LA, 2026, 12, 4, 3, 30, 0);
+  TEST_ASSERT_TRUE(otaCheckDue(la0330, LA, jit, 0));
+  TEST_ASSERT_FALSE(otaCheckDue(la0330, NY, jit, 0));
+  TEST_ASSERT_FALSE(otaCheckDue(et(2026, 12, 4, 3, 30), LA, jit, 0));
+  const TzRule UTCZ = tzRuleFor("UTC");
+  TEST_ASSERT_TRUE(otaCheckDue(1796614200, UTCZ, 0, 0));   // 2026-12-07 03:30 UTC
+}
+
+static void test_ota_schedule_fires_once_per_night_and_retries() {
+  for (int jit : {0, 1, 1234, OTA_JITTER_MAX_S}) {
+    int lastDone = 0, fired = 0;
+    const int64_t start = et(2026, 12, 4, 0, 0);
+    for (int64_t t = start; t < start + 86400; t += 60)
+      if (otaCheckDue(t, NY, jit, lastDone)) {
+        fired++;
+        lastDone = otaNightKey(t, NY);
+      }
+    TEST_ASSERT_EQUAL(1, fired);
+  }
+  const int jit = 10 * 60;
+  int64_t lastFail = 0;
+  int attempts = 0;
+  const int64_t start = et(2026, 12, 4, 0, 0);
+  for (int64_t t = start; t < start + 86400; t += 30)
+    if (otaCheckDue(t, NY, jit, 0, lastFail)) {
+      lastFail = t;
+      attempts++;
+    }
+  TEST_ASSERT_EQUAL(8, attempts);   // 03:10, 03:20 ... 04:20
+}
+
+static void test_brightness_quiet_hours() {
+  TEST_ASSERT_TRUE(inQuietHours(22 * 60, 22 * 60, 7 * 60));
+  TEST_ASSERT_TRUE(inQuietHours(0, 22 * 60, 7 * 60));
+  TEST_ASSERT_TRUE(inQuietHours(7 * 60 - 1, 22 * 60, 7 * 60));
+  TEST_ASSERT_FALSE(inQuietHours(7 * 60, 22 * 60, 7 * 60));
+  TEST_ASSERT_FALSE(inQuietHours(22 * 60 - 1, 22 * 60, 7 * 60));
+  TEST_ASSERT_TRUE(inQuietHours(13 * 60, 12 * 60, 14 * 60));   // a daytime window
+  TEST_ASSERT_FALSE(inQuietHours(14 * 60, 12 * 60, 14 * 60));
+  TEST_ASSERT_FALSE(inQuietHours(600, 600, 600));               // start == end: never
+  TEST_ASSERT_EQUAL(90, brightnessTarget(true, 12 * 60, 90, 38, 22 * 60, 7 * 60));
+  TEST_ASSERT_EQUAL(38, brightnessTarget(true, 23 * 60, 90, 38, 22 * 60, 7 * 60));
+  TEST_ASSERT_EQUAL(90, brightnessTarget(false, 23 * 60, 90, 38, 22 * 60, 7 * 60));   // no clock: day
+  TEST_ASSERT_EQUAL(BRIGHTNESS_CAP, brightnessTarget(true, 12 * 60, 255, 38, 22 * 60, 7 * 60));
+  TEST_ASSERT_EQUAL(20, brightnessTarget(true, 23 * 60, 20, 38, 22 * 60, 7 * 60));     // night never above day
+  TEST_ASSERT_EQUAL(1, brightnessTarget(true, 12 * 60, 0, 0, 22 * 60, 7 * 60));
+  TEST_ASSERT_EQUAL(90, BRIGHTNESS_CAP);
+  TEST_ASSERT_EQUAL(38, BRIGHTNESS_NIGHT_DEFAULT);
+}
+
+static void test_brightness_fader() {
+  BrightnessFader f;
+  f.begin(90);
+  TEST_ASSERT_EQUAL_UINT8(90, f.update(90, 1000));
+  uint8_t prev = f.update(38, 5000);
+  TEST_ASSERT_EQUAL_UINT8(90, prev);
+  for (uint32_t t = 5000; t <= 5000 + BRIGHTNESS_FADE_MS; t += 50) {
+    const uint8_t v = f.update(38, t);
+    TEST_ASSERT_TRUE(v <= prev && v >= 38);
+    prev = v;
+  }
+  TEST_ASSERT_EQUAL_UINT8(38, prev);
+  f.update(255, 100000);   // a target above the cap is clamped (fades up to the cap)
+  TEST_ASSERT_EQUAL_UINT8(BRIGHTNESS_CAP, f.update(255, 100000 + BRIGHTNESS_FADE_MS));
+  f.jumpTo(90);
+  f.update(38, 0xFFFFFF00u);
+  TEST_ASSERT_EQUAL_UINT8(38, f.update(38, 0xFFFFFF00u + BRIGHTNESS_FADE_MS));
+}
+
+static void test_feed_age() {
+  FeedState f;
+  TEST_ASSERT_EQUAL_INT64(-1, feedAgeS(f, T_MOCK));
+  f.lastOkEpoch = T_MOCK - 90;
+  TEST_ASSERT_EQUAL_INT64(90, feedAgeS(f, T_MOCK));
+  TEST_ASSERT_TRUE(feedFresh(f, T_MOCK, 90));
+  TEST_ASSERT_FALSE(feedFresh(f, T_MOCK, 89));
+  TEST_ASSERT_EQUAL_INT64(-1, feedAgeS(f, T_MOCK - 100));   // clock behind the data
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(test_clock_matches_mockup);
+  RUN_TEST(test_clock_variants);
+  RUN_TEST(test_boot_stages_match_mockups);
+  RUN_TEST(test_boot_timing_from_ham_py);
+  RUN_TEST(test_boot_uses_settings);
+  RUN_TEST(test_test_pattern_has_1px_and_2px_samples);
+  RUN_TEST(test_system_screens_render);
+  RUN_TEST(test_fonts_and_text);
+  RUN_TEST(test_tz_against_system_tzdata);
+  RUN_TEST(test_tz_covers_every_schema_zone);
+  RUN_TEST(test_tz_parse_and_convert);
+  RUN_TEST(test_time_formatting);
+  RUN_TEST(test_settings_defaults);
+  RUN_TEST(test_settings_load_bad_json_keeps_defaults);
+  RUN_TEST(test_settings_load_per_key_fallback);
+  RUN_TEST(test_settings_unknown_keys_are_kept);
+  RUN_TEST(test_settings_secrets);
+  RUN_TEST(test_settings_post_is_all_or_nothing);
+  RUN_TEST(test_settings_restore_applies_valid_keys);
+  RUN_TEST(test_settings_ranges_cap_and_case);
+  RUN_TEST(test_settings_screens);
+  RUN_TEST(test_settings_migrate);
+  RUN_TEST(test_minire);
+  RUN_TEST(test_schema_payload);
+  RUN_TEST(test_rotation_boot_then_clock);
+  RUN_TEST(test_rotation_playlist_order_dwell_and_show_now);
+  RUN_TEST(test_rotation_empty_playlist_falls_back_to_clock);
+  RUN_TEST(test_rotation_settings_change_mid_screen);
+  RUN_TEST(test_demo_cycles_every_screen_with_fake_clock);
+  RUN_TEST(test_app_priorities_and_brightness);
+  RUN_TEST(test_api_settings_and_schema);
+  RUN_TEST(test_api_password);
+  RUN_TEST(test_api_status_frame_screens_and_actions);
+  RUN_TEST(test_base64);
+  RUN_TEST(test_semver_parse);
+  RUN_TEST(test_semver_precedence);
+  RUN_TEST(test_semver_is_newer);
+  RUN_TEST(test_manifest_validation);
+  RUN_TEST(test_ota_attempt_counter);
+  RUN_TEST(test_manifest_now_flag);
+  RUN_TEST(test_ota_decide_now);
+  RUN_TEST(test_ota_now_cannot_loop);
+  RUN_TEST(test_ota_now_check_interval);
+  RUN_TEST(test_poll_backoff_cap_when_pending_verify);
+  RUN_TEST(test_rollback_gate);
+  RUN_TEST(test_crash_reason_classes);
+  RUN_TEST(test_crash_power_on_starts_clean);
+  RUN_TEST(test_crash_three_in_ten_minutes_enters_safe_mode);
+  RUN_TEST(test_crash_spread_out_does_not_enter_safe_mode);
+  RUN_TEST(test_crash_software_resets_do_not_count);
+  RUN_TEST(test_crash_power_cycle_and_reset_button_clear);
+  RUN_TEST(test_crash_new_firmware_and_corruption_start_over);
+  RUN_TEST(test_crash_safe_mode_ends_after_30_min_without_crash);
+  RUN_TEST(test_crash_crash_in_safe_mode_restarts_the_30_minutes);
+  RUN_TEST(test_crash_keeps_only_the_newest_crashes);
+  RUN_TEST(test_block_guard);
+  RUN_TEST(test_wifi_recovery_reconnect_schedule);
+  RUN_TEST(test_wifi_recovery_restart_after_15_min);
+  RUN_TEST(test_wifi_recovery_reconnect_clears_the_outage);
+  RUN_TEST(test_wifi_recovery_idle_while_portal_or_no_credentials);
+  RUN_TEST(test_wifi_recovery_millis_wrap);
+  RUN_TEST(test_rising_edge);
+  RUN_TEST(test_ota_decide);
+  RUN_TEST(test_ota_manifest_url);
+  RUN_TEST(test_ota_schedule);
+  RUN_TEST(test_ota_schedule_fires_once_per_night_and_retries);
+  RUN_TEST(test_brightness_quiet_hours);
+  RUN_TEST(test_brightness_fader);
+  RUN_TEST(test_feed_age);
+  return UNITY_END();
+}

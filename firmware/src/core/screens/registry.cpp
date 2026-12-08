@@ -1,0 +1,41 @@
+#include "registry.h"
+
+#include <string.h>
+
+#include "config.h"
+
+// Rotation and the setup page list screens in this order. Later phases add a file and a line here.
+static const ScreenDef *const SCREENS[] = {&SCREEN_CLOCK, &SCREEN_BOOT, &SCREEN_TEST};
+
+const ScreenDef *const *allScreens(size_t &n) {
+  n = sizeof(SCREENS) / sizeof(SCREENS[0]);
+  return SCREENS;
+}
+
+const ScreenDef *findScreen(const char *id) {
+  if (!id) return nullptr;
+  for (const ScreenDef *d : SCREENS)
+    if (!strcmp(d->id, id)) return d;
+  return nullptr;
+}
+
+bool screenEnabledByDefault(const char *id) { return id && strcmp(id, "boot") != 0 && strcmp(id, "test") != 0; }
+
+const char *timeSourceName(TimeSource s) {
+  switch (s) {
+    case TimeSource::Ntp: return "ntp";
+    case TimeSource::Rtc: return "rtc";
+    case TimeSource::None: break;
+  }
+  return "none";
+}
+
+int bootStageCount(const Settings &s) { return (int)s.prevCalls.size() + 1; }
+
+int bootStageAt(const Settings &s, uint32_t msInScreen) {
+  const int last = bootStageCount(s) - 1;
+  const int st = (int)(msInScreen / BOOT_STAGE_MS);
+  return st > last ? last : st;
+}
+
+uint32_t bootDurationMs(const Settings &s) { return (uint32_t)(bootStageCount(s) - 1) * BOOT_STAGE_MS + BOOT_LAST_STAGE_MS; }
