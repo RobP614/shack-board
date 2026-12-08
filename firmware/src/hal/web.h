@@ -1,6 +1,7 @@
 #pragma once
-// The setup page (ARCHITECTURE section 4): the Arduino core's built-in WebServer on port 80 serves the web app from
-// LittleFS and forwards every /api/* request to core/api (apiHandle), the same code the simulator runs.
+// The setup page (ARCHITECTURE section 4): the Arduino core's built-in WebServer on port 80 serves the web app, which
+// is compiled into the app image gzipped (tools/gen_webassets.py -> webassets_gen.*), and forwards every /api/*
+// request to core/api (apiHandle), the same code the simulator runs.
 //
 // Why the built-in WebServer and not ESPAsyncWebServer: it needs no extra library, and it is driven from the loop
 // task (webLoop), so the App and settings are only ever touched by one task: no locks, no races with the renderer.

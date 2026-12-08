@@ -2,12 +2,11 @@
 
 #include <Arduino.h>
 #include <ESPmDNS.h>
-#include <LittleFS.h>
 #include <WebServer.h>
 
 #include "config.h"
 #include "net.h"
-#include "storage.h"
+#include "webassets_gen.h"
 
 static WebServer server(WEB_PORT);
 static App *gApp = nullptr;
@@ -18,28 +17,8 @@ static uint32_t mdnsForConnect = 0;   // netConnectCount() mDNS was last started
 static const char FALLBACK_PAGE[] =
     "<!doctype html><html><head><meta name=viewport content='width=device-width'><title>W2MXL Shack Board</title>"
     "</head><body style='font-family:sans-serif;max-width:32em;margin:2em auto'><h1>W2MXL Shack Board</h1>"
-    "<p>The board is running, but the setup page files are missing from its storage.</p>"
-    "<p>Upload them over USB with <code>pio run -e dev -t uploadfs</code> (see firmware/README.md).</p>"
+    "<p>The board is running, but this firmware was built without the setup page (firmware/data/ was empty).</p>"
     "<p>Status: <a href='/api/status'>/api/status</a></p></body></html>";
-
-static const char *contentTypeFor(const String &path) {
-  struct Ext {
-    const char *ext, *type;
-  };
-  static const Ext types[] = {{".html", "text/html; charset=utf-8"},
-                              {".css", "text/css"},
-                              {".js", "application/javascript"},
-                              {".json", "application/json"},
-                              {".png", "image/png"},
-                              {".gif", "image/gif"},
-                              {".svg", "image/svg+xml"},
-                              {".ico", "image/x-icon"},
-                              {".txt", "text/plain"},
-                              {".woff2", "font/woff2"}};
-  for (const Ext &e : types)
-    if (path.endsWith(e.ext)) return e.type;
-  return "application/octet-stream";
-}
 
 static const char *methodName(HTTPMethod m) {
   switch (m) {
@@ -65,34 +44,21 @@ static void handleApi() {
   server.send_P(r.status, r.contentType.c_str(), r.body.data(), r.body.size());   // binary-safe (the frame)
 }
 
+// The setup page is compiled into the app image (tools/gen_webassets.py), so an OTA update also updates it and
+// nothing on LittleFS (settings) is ever served as a file.
 static void handleFile() {
-  String path = server.uri();
   if (server.method() != HTTP_GET && server.method() != HTTP_HEAD) {
     server.send(405, "text/plain", "method not allowed");
     return;
   }
-  if (path.indexOf("..") >= 0) {
-    server.send(400, "text/plain", "bad path");
-    return;
-  }
+  String path = server.uri();
   if (path.endsWith("/")) path += "index.html";
-  // Never serve the settings file (it holds the secrets) or its siblings as static files.
-  if (path.startsWith("/settings")) {
-    server.send(404, "text/plain", "not found");
+  const WebAsset *a = webAssetFind(path.c_str());
+  if (a) {
+    server.sendHeader("Content-Encoding", "gzip");
+    server.sendHeader("Cache-Control", "no-cache");   // a new firmware's page must show up at once
+    server.send_P(200, a->mime, (const char *)a->gz, a->gzLen);
     return;
-  }
-  const char *type = contentTypeFor(path);
-  String real;
-  if (storageMounted() && LittleFS.exists(path + ".gz")) real = path + ".gz";   // streamFile adds Content-Encoding
-  else if (storageMounted() && LittleFS.exists(path)) real = path;
-  if (real.length()) {
-    File f = LittleFS.open(real, "r");
-    if (f) {
-      server.sendHeader("Cache-Control", "no-cache");   // an uploadfs / update must show up at once
-      server.streamFile(f, type);
-      f.close();
-      return;
-    }
   }
   if (path == "/index.html") {
     server.send(200, "text/html; charset=utf-8", FALLBACK_PAGE);
