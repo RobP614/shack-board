@@ -1,0 +1,81 @@
+#pragma once
+// Build-time constants (portable: used by src/core, src/hal, the native tests and the simulator).
+// Adapted from the Bills Board config.h; game/relay constants removed, SB_ macro prefix.
+#include <stdint.h>
+
+// Set by tools/version.py (env SB_VERSION). Fallback only for builds that skip the script (simulator).
+#ifndef FW_VERSION
+#define FW_VERSION "0.0.0-sim"
+#endif
+
+#ifndef SB_CHANNEL
+#define SB_CHANNEL "stable"   // normally set per-env in platformio.ini (dev/demo = beta, gift = stable)
+#endif
+
+constexpr int PANEL_W = 64;
+constexpr int PANEL_H = 32;
+
+// Set true if the picture shows upside down (text upright with the panel power cables at the bottom).
+constexpr bool ROTATE_180 = false;
+
+// Maximum HUB75 brightness (library scale 0..255). Bills' value (Waveshare demo value), NOT measured on the P3
+// panel yet: raise only after measuring current or a comfort check (CLAUDE.md). display.brightDay/brightNight are
+// clamped to it.
+constexpr uint8_t BRIGHTNESS_CAP = 90;
+constexpr uint8_t BRIGHTNESS_DAY_DEFAULT = BRIGHTNESS_CAP;
+constexpr uint8_t BRIGHTNESS_NIGHT_DEFAULT = 38;
+static_assert(BRIGHTNESS_NIGHT_DEFAULT <= BRIGHTNESS_DAY_DEFAULT, "night must not be brighter than day");
+constexpr uint32_t BRIGHTNESS_FADE_MS = 2000;     // day <-> night transition time
+
+// Calibration mode (serial 'w'): full white, steps by CAL_STEP, never above the cap.
+constexpr uint8_t CAL_START = 32;
+constexpr uint8_t CAL_STEP = 8;
+constexpr uint8_t CAL_MIN = 8;
+constexpr uint8_t CAL_MAX = BRIGHTNESS_CAP;
+
+// ---- Network ----
+constexpr const char *WIFI_AP_SSID = "W2MXL-BOARD";   // captive-portal AP, open (no password)
+constexpr const char *NTP_SERVER_1 = "pool.ntp.org";
+constexpr const char *NTP_SERVER_2 = "time.nist.gov";
+constexpr uint32_t HTTP_TIMEOUT_MS = 5000;
+constexpr uint32_t BACKOFF_MIN_S = 10;        // fetch errors: 10, 20, 40 ... s
+constexpr uint32_t BACKOFF_MAX_S = 60;        // ... capped at 1 min, so a recovered network is noticed quickly
+constexpr uint32_t BOOT_HOLD_MS = 5000;       // hold BOOT this long: erase WiFi + reboot into the portal
+constexpr uint16_t WEB_PORT = 80;
+
+// OTA manifest per channel (ARCHITECTURE section 5): GitHub "channels" release until the relay serves
+// /v1/firmware/:channel.json. The channel comes from settings system.updateChannel at run time.
+#define OTA_MANIFEST_BASE "https://github.com/RobP614/shack-board/releases/download/channels/"
+
+// ---- WiFi recovery (Bills rules) ----
+// Saved credentials that have never connected (wrong password): reopen the portal after this long.
+constexpr uint32_t UNVERIFIED_PORTAL_MS = 3UL * 60 * 1000;
+// Saved network down (portal closed): disconnect + begin every 30 s, restart after 15 min continuously down.
+constexpr uint32_t WIFI_RECONNECT_AFTER_MS = 30UL * 1000;
+constexpr uint32_t WIFI_RECONNECT_EVERY_MS = 30UL * 1000;
+constexpr uint32_t WIFI_RESTART_AFTER_MS = 15UL * 60 * 1000;
+
+// ---- OTA ----
+constexpr int OTA_HOUR = 3;                       // nightly check from 03:00 local (station.tz) ...
+constexpr int OTA_JITTER_MAX_S = 45 * 60;         // ... plus a random 0..45 min
+constexpr int OTA_WINDOW_END_MIN = 4 * 60 + 30;   // retries stop at 04:30 local
+constexpr uint32_t OTA_RETRY_MS = 10UL * 60 * 1000;             // failed nightly check: retry every 10 min
+constexpr uint32_t OTA_VALIDATE_TIMEOUT_MS = 20UL * 60 * 1000;  // new image must validate within 20 min
+constexpr uint32_t PENDING_VERIFY_BACKOFF_MAX_S = 60;           // while pending verify, retries at most this far apart
+constexpr int OTA_MAX_ATTEMPTS = 3;               // a version that failed this many installs is skipped
+constexpr uint32_t OTA_STALL_MS = 30000;          // download stalls longer than this: give up (keep running)
+// Owner "update now" switch (manifest `now: true`): checked every 5 min + 0..60 s.
+constexpr uint32_t OTA_NOW_INTERVAL_MS = 5UL * 60 * 1000;
+constexpr uint32_t OTA_NOW_JITTER_MAX_MS = 60UL * 1000;
+constexpr int OTA_NOW_MAX_DL_FAILS = 3;
+
+// ---- Hardening (Bills) ----
+constexpr uint32_t WDT_TIMEOUT_S = 30;                    // task watchdog
+constexpr uint32_t WDT_BLOCKING_MAX_MS = 75UL * 1000;     // supervised limit for one blocking network/flash call
+constexpr int CRASH_LIMIT = 3;                            // abnormal resets ...
+constexpr uint32_t CRASH_WINDOW_S = 10 * 60;              // ... within this window = safe mode
+constexpr uint32_t SAFE_EXIT_S = 30 * 60;                 // safe mode ends after this long without a crash
+
+// ---- Screens ----
+constexpr uint32_t BOOT_STAGE_MS = 900;        // ham.py boot.gif: each earlier call 900 ms ...
+constexpr uint32_t BOOT_LAST_STAGE_MS = 1800;  // ... the current call 1800 ms
