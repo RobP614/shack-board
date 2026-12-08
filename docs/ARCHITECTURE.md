@@ -136,3 +136,35 @@ Until the relay exists, "one good poll" for validation = one successful manifest
 NTP (pool.ntp.org, time.nist.gov) -> sets the RTC chip. At boot, before NTP, read the RTC if its
 valid flag is set. `time.source` in /api/status says which one is in use. No valid time -> clock
 screen shows `--:--`.
+
+## 7. Relay contract (Phase 2)
+
+Worker `shack-relay` in `relay/` (structure from the Bills relay). Base URL is a build flag
+(`SB_RELAY_BASE`, default `https://shack-relay.robp614.workers.dev`). Every response is JSON, at most
+~1 KB, and always has `v:1`, `ts` (epoch s when the relay built it from upstream), `poll` (seconds the
+board should wait before asking again) and `stale` (true = upstream failed, this is the last good copy).
+On upstream failure with no last good copy: HTTP 503 `{v:1, ts, poll:60, stale:true, error:"..."}`.
+The board treats non-2xx, bad JSON or `v` != 1 as a failed poll (backoff 10 s doubling to 60 s cap) and keeps
+its last good data with its age. Relay caches per unique query; `lat`/`lon` are rounded to 2 decimals
+(about 1 km) by the board before sending and again by the relay, for cache hits and privacy.
+Contact for upstreams that ask for one (NWS User-Agent): `shack-board (https://github.com/RobP614/shack-board)`.
+
+| Endpoint | Body (besides v, ts, poll, stale) |
+|---|---|
+| `/v1/wx?lat&lon&units=us\|si` | `cur:{t, feels, rh, wind, gust, dir:"WNW", code (WMO), day:bool}`, `daily:[{dow:"MON", hi, lo, code, pop}]` x3 starting today (local), `night:{cloud:[%...]` hourly 18:00 to 06:00 local, `cloudAvg}`, `utcOffset` (s) |
+| `/v1/alerts?lat&lon` | `alerts:[{event:"WINTER STORM WARNING", sev:"Extreme\|Severe\|Moderate\|Minor", urg, onset, ends (epoch s or 0)}]` sorted most severe first, max 3 |
+| `/v1/bands` | `sfi, a, k, updated` (epoch), `bands:{"80-40":{d,n}, "30-20":{d,n}, "17-15":{d,n}, "12-10":{d,n}}` with d/n = `"G"\|"F"\|"P"` (Good/Fair/Poor) |
+| `/v1/space` | `kp` (latest planetary K, 1 decimal), `kpMax24`, `xray:"M1.2"` (current GOES long-band class), `xrayMax6h:"X1.0"`, `g` (NOAA G scale 0-5), `r` (R scale 0-5) |
+| `/v1/firmware/:channel.json` | proxy of the GitHub channels manifest (OTA prefers this; falls back to GitHub direct) |
+
+Board-side (no relay): grid <-> lat/lon, sunrise/sunset, civil/nautical/astronomical twilight, grayline
+window, moon phase/illumination/rise/set, aurora chance from Kp + geomagnetic latitude. All in `core/`,
+unit-tested against published values.
+
+## 8. Feeds on the board
+`core/feeds`: one `Feed` per endpoint {id, path builder from settings, parse fn into DataStore, minPoll},
+`FeedState` {lastOk, lastTry, backoffS, stale, err}. A screen's `available()` uses data age: weather
+older than 2 h, bands older than 6 h, alerts older than 15 min, space older than 1 h -> unavailable.
+`/api/status.feeds` = `{id:{ok, ageS, stale, err}}`. ESP32: one fetch task on core 0, one feed at a
+time, each HTTPS call under the 75 s block guard. Simulator: same feed code over libcurl or cpp-httplib
+with SSL against the real relay, or `--fixtures relay/test/fixtures/board/` for offline.
