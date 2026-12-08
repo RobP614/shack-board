@@ -1,0 +1,75 @@
+# Owner-only "update now" switch (adapted from the Bills Board; ARCHITECTURE section 5). Sets or clears `now` in a
+# channel manifest (beta.json / stable.json in the "channels" release). Boards check their manifest every 5 min; with
+# now:true a board installs a NEWER version at once, outside the nightly window (up to about 6 min until its next
+# check, plus GitHub's download cache). Only people with write access to the repo can run this.
+#
+#   gh workflow run update-now.yml -R RobP614/shack-board -f channel=beta -f now=true     # bench board now
+#   gh workflow run update-now.yml -R RobP614/shack-board -f channel=stable -f now=true   # Dad's board now
+#   gh workflow run update-now.yml -R RobP614/shack-board -f channel=beta -f now=false    # back to nightly only
+#
+# The next tagged release rewrites the manifest without `now`, so the flag never carries over to a later version.
+name: Update now (owner)
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Channel manifest to change (beta = bench board, stable = Dad's board)"
+        required: true
+        type: choice
+        options:
+          - beta
+          - stable
+      now:
+        description: "true = install at once; false = back to nightly only"
+        required: true
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+permissions:
+  contents: write
+
+# Same group as the release workflow: never read-modify-write a manifest while a release is writing it.
+concurrency:
+  group: release-firmware
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  CHANNEL: ${{ inputs.channel }}
+  NOW: ${{ inputs.now }}
+
+jobs:
+  update-now:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set or clear `now` in the channel manifest
+        run: |
+          set -euo pipefail
+          case "$CHANNEL" in beta|stable) ;; *) echo "::error::channel must be beta or stable"; exit 1 ;; esac
+          case "$NOW" in true|false) ;; *) echo "::error::now must be true or false"; exit 1 ;; esac
+          mkdir -p work
+          gh release download channels --pattern "$CHANNEL.json" --dir work --clobber
+          echo "before: $(cat "work/$CHANNEL.json")"
+          if ! jq -e '(.version|type=="string") and (.url|type=="string") and (.sha256|type=="string")' \
+              "work/$CHANNEL.json" > /dev/null; then
+            echo "::error::$CHANNEL.json is not a manifest; not touching it"
+            exit 1
+          fi
+          if [[ "$NOW" == "true" ]]; then
+            jq -c '. + {now: true}' "work/$CHANNEL.json" > work/new.json
+          else
+            jq -c 'del(.now)' "work/$CHANNEL.json" > work/new.json
+          fi
+          mv work/new.json "work/$CHANNEL.json"
+          echo "after:  $(cat "work/$CHANNEL.json")"
+          gh release upload channels "work/$CHANNEL.json" --clobber
+          {
+            echo "### $CHANNEL.json: now=$NOW"
+            echo '```json'
+            cat "work/$CHANNEL.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
