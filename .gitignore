@@ -15,3 +15,4 @@ tools/.venv/
 firmware/sim/settings.json
 firmware/sim/settings.*.json
 firmware/sim/sb-sim
+firmware/webdev/dist/
