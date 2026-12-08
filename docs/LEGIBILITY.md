@@ -245,3 +245,12 @@ tools/.venv/bin/python tools/mockups/check_bold.py  # the bold check alone
 `ham.py`, `assets/mockups/raw` or `assets/mockups/led`, which the firmware's fonts, icons and golden
 frames are still generated from. When v2 is approved, the implementation step moves the generators
 (`firmware/tools/gen_fonts.py`, `gen_icons.py`, `gen_expected.py`) over to it.
+
+## Owner decisions (2026-12-08)
+1. Paging: accepted. The eight two-page screens alternate pages within their dwell.
+2. FT8 decodes: three-row callsign view is the default; the v1 four-line view stays as an opt-in "compact" setting. "CALLING YOU" alert screen accepted.
+3. Clock: callsign bar is the default; giant time (`clock_big`) is a Display setting.
+4. Bands: one GOOD / FAIR / POOR word per band, day or night chosen by the sun at the station's location.
+5. Dropped items stay dropped, except ON AIR shows the band: "14.074 FT8 20M" (fit it under the rules).
+6. Square zero accepted (no slash).
+Extra: the ON AIR banner text keeps a 1 px margin from the panel edges.
