@@ -6,7 +6,13 @@
 //   ./sb-sim                          serve (settings kept in firmware/sim/settings.json)
 //   ./sb-sim --ansi                   also draw the panel in the terminal (24-bit color)
 //   ./sb-sim --port 8080 --data DIR --settings FILE
-//   ./sb-sim --dump-frames OUT.json   write the web mock's preview frames and exit
+//   ./sb-sim --dump-frames OUT.json   write the web mock's preview frames (+ the screen list) and exit
+//
+// Feeds (ARCHITECTURE section 8), polled by the same core FeedRunner the board uses:
+//   default                           offline: relay/test/fixtures/board (<feed>.json, else the first <feed>_*.json),
+//                                     timestamps moved to "now"; wx files are US units, converted for "si"
+//   --fixtures DIR                    offline from another folder (e.g. firmware/sim/fixtures)
+//   --relay URL                       live relay over libcurl, e.g. http://localhost:8787 (cd relay && npx wrangler dev)
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,8 +21,13 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <curl/curl.h>
+#include <dirent.h>
+
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <mutex>
 #include <sstream>
@@ -158,6 +169,111 @@ static void loadSettings() {
   if (r.needsSave || which == SettingsFile::Tmp) writeFileAtomic(settingsPath, app.settings.toJson(SettingsJson::File));
 }
 
+// ---------------------------------------------------------------- feeds
+static std::string fixturesDir;   // offline source (used when relayBase is empty)
+static std::string relayBase;     // live source
+
+// <feed>.json, else the alphabetically first <feed>_*.json. "" = none.
+static std::string fixtureFile(const char *feed) {
+  const std::string exact = fixturesDir + "/" + feed + ".json";
+  if (fileExists(exact)) return exact;
+  std::vector<std::string> names;
+  if (DIR *d = opendir(fixturesDir.c_str())) {
+    const std::string prefix = std::string(feed) + "_";
+    while (dirent *e = readdir(d)) {
+      const std::string n = e->d_name;
+      if (n.compare(0, prefix.size(), prefix) == 0 && n.size() > 5 && n.compare(n.size() - 5, 5, ".json") == 0)
+        names.push_back(n);
+    }
+    closedir(d);
+  }
+  if (names.empty()) return "";
+  std::sort(names.begin(), names.end());
+  return fixturesDir + "/" + names[0];
+}
+
+static void toCelsius(JsonVariant v) {
+  if (v.is<float>()) v.set(std::round((v.as<float>() - 32.0f) * 5.0f / 9.0f * 10.0f) / 10.0f);
+}
+static void toKmh(JsonVariant v) {
+  if (v.is<float>()) v.set(std::round(v.as<float>() * 1.609344f * 10.0f) / 10.0f);
+}
+
+// A fixture as if the relay had just built it: ts = now and every other time moved by the same amount, so alerts
+// stay "in effect" and the data is fresh. Bodies that are not a v:1 object (an error body) are served as they are.
+static int fixtureGet(const FeedRequest &req, std::string &body) {
+  const std::string path = fixtureFile(feedName(req.id));
+  if (path.empty() || !readFile(path, body)) return 404;
+  JsonDocument doc;
+  if (deserializeJson(doc, body) || !doc["ts"].is<int64_t>()) return 200;
+  const int64_t now = (int64_t)time(nullptr), shift = now - doc["ts"].as<int64_t>();
+  doc["ts"] = now;
+  if (doc["updated"].is<int64_t>() && doc["updated"].as<int64_t>() > 0) doc["updated"] = doc["updated"].as<int64_t>() + shift;
+  for (JsonObject a : doc["alerts"].as<JsonArray>()) {
+    for (const char *k : {"onset", "ends"})
+      if (a[k].is<int64_t>() && a[k].as<int64_t>() > 0) a[k] = a[k].as<int64_t>() + shift;
+  }
+  if (req.id == FEED_WX && req.siUnits) {   // fixture files are US units, like the relay's default
+    for (const char *k : {"t", "feels"}) toCelsius(doc["cur"][k]);
+    for (const char *k : {"wind", "gust"}) toKmh(doc["cur"][k]);
+    for (JsonObject d : doc["daily"].as<JsonArray>()) {
+      toCelsius(d["hi"]);
+      toCelsius(d["lo"]);
+    }
+  }
+  body.clear();
+  serializeJson(doc, body);
+  return 200;
+}
+
+static size_t curlWrite(char *p, size_t size, size_t n, void *ud) {
+  std::string *s = (std::string *)ud;
+  if (s->size() + size * n > FEED_MAX_BODY) return 0;   // same body limit as the board
+  s->append(p, size * n);
+  return size * n;
+}
+
+// One GET of relayBase + path. HTTP status, or a negative curl error (the board's transport errors are negative too).
+static int relayGet(const FeedRequest &req, std::string &body) {
+  CURL *c = curl_easy_init();
+  if (!c) return -1;
+  const std::string url = relayBase + req.path;
+  curl_easy_setopt(c, CURLOPT_URL, url.c_str());
+  curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, curlWrite);
+  curl_easy_setopt(c, CURLOPT_WRITEDATA, &body);
+  curl_easy_setopt(c, CURLOPT_TIMEOUT_MS, (long)FEED_HTTP_TIMEOUT_MS);
+  curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT_MS, (long)FEED_HTTP_TIMEOUT_MS);
+  curl_easy_setopt(c, CURLOPT_USERAGENT, "ShackBoard-sim/" FW_VERSION);
+  curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
+  const CURLcode rc = curl_easy_perform(c);
+  long code = 0;
+  if (rc == CURLE_OK) curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code);
+  curl_easy_cleanup(c);
+  return rc == CURLE_OK ? (int)code : -(int)rc;
+}
+
+// The board's fetch task (hal/fetch.cpp), minus TLS: one feed at a time, scheduling and parsing in core FeedRunner.
+static void feedLoop() {
+  while (!quitting) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    FeedRequest req;
+    bool due;
+    {
+      std::lock_guard<std::mutex> lock(appMu);
+      due = app.feeds.due(app.settings.get(), app.data, millisNow(), req);
+    }
+    if (!due) continue;
+    std::string body;
+    const int status = relayBase.empty() ? fixtureGet(req, body) : relayGet(req, body);
+    bool good;
+    {
+      std::lock_guard<std::mutex> lock(appMu);
+      good = app.feeds.complete(app.data, req, status, body.data(), body.size(), millisNow(), (int64_t)time(nullptr));
+    }
+    if (!good) printf("sim: feed %s failed (%d)\n", req.path, status);
+  }
+}
+
 // ---------------------------------------------------------------- terminal preview
 static void drawAnsi(const Frame &f) {
   std::string out = "\x1b[H";   // home; two pixel rows per text line with the upper-half block
@@ -207,6 +323,9 @@ static void renderLoop(bool ansi) {
 }
 
 // ---------------------------------------------------------------- --dump-frames
+// Every registered screen with the demo fixture data (main: the web mock shows these for "what is on the board"),
+// plus variants: other settings, other data, the other half of a flash.
+typedef void (*DataTweak)(DataStore &);
 struct DumpCase {
   const char *name;
   const char *screen;
@@ -214,26 +333,98 @@ struct DumpCase {
   int64_t epoch;
   TimeSource source;
   uint32_t msInScreen;
+  bool main;
+  DataTweak tweak;            // changes to the demo data (nullptr = none)
 };
+
+static void wxCode(DataStore &d, int code, bool day) {
+  d.wx.cur.code = code;
+  d.wx.cur.day = day;
+}
 
 static int dumpFrames(const std::string &out) {
   static const int64_t SUMMER = 1782938040;   // 2026-07-01 20:34 UTC = 4:34P EDT
+  static const int64_t T = DEMO_EPOCH;
+  static const TimeSource N = TimeSource::Ntp;
   static const DumpCase cases[] = {
-      {"clock", "clock", nullptr, DEMO_EPOCH, TimeSource::Ntp, 0},
-      {"clock_24h", "clock", "{\"station\":{\"clock24\":true}}", DEMO_EPOCH, TimeSource::Ntp, 0},
-      {"clock_local", "clock", "{\"station\":{\"bigTime\":\"local\"}}", DEMO_EPOCH, TimeSource::Ntp, 0},
-      {"clock_local_24h", "clock", "{\"station\":{\"bigTime\":\"local\",\"clock24\":true}}", DEMO_EPOCH, TimeSource::Ntp, 0},
-      {"clock_green", "clock", "{\"display\":{\"theme\":\"green\"}}", DEMO_EPOCH, TimeSource::Ntp, 0},
-      {"clock_white", "clock", "{\"display\":{\"theme\":\"white\"}}", DEMO_EPOCH, TimeSource::Ntp, 0},
-      {"clock_summer", "clock", nullptr, SUMMER, TimeSource::Ntp, 0},
-      {"clock_notime", "clock", nullptr, DEMO_EPOCH, TimeSource::None, 0},
-      {"boot_0", "boot", nullptr, DEMO_EPOCH, TimeSource::Ntp, 0},
-      {"boot_1", "boot", nullptr, DEMO_EPOCH, TimeSource::Ntp, 900},
-      {"boot_2", "boot", nullptr, DEMO_EPOCH, TimeSource::Ntp, 1800},
-      {"test", "test", nullptr, DEMO_EPOCH, TimeSource::Ntp, 0},
+      {"clock", "clock", nullptr, T, N, 0, true, nullptr},
+      {"clock_24h", "clock", "{\"station\":{\"clock24\":true}}", T, N, 0, false, nullptr},
+      {"clock_local", "clock", "{\"station\":{\"bigTime\":\"local\"}}", T, N, 0, false, nullptr},
+      {"clock_local_24h", "clock", "{\"station\":{\"bigTime\":\"local\",\"clock24\":true}}", T, N, 0, false, nullptr},
+      {"clock_green", "clock", "{\"display\":{\"theme\":\"green\"}}", T, N, 0, false, nullptr},
+      {"clock_white", "clock", "{\"display\":{\"theme\":\"white\"}}", T, N, 0, false, nullptr},
+      {"clock_summer", "clock", nullptr, SUMMER, N, 0, false, nullptr},
+      {"clock_notime", "clock", nullptr, T, TimeSource::None, 0, false, nullptr},
+      {"boot_0", "boot", nullptr, T, N, 0, true, nullptr},
+      {"boot_1", "boot", nullptr, T, N, 900, true, nullptr},
+      {"boot_2", "boot", nullptr, T, N, 1800, true, nullptr},
+      {"test", "test", nullptr, T, N, 0, true, nullptr},
+      {"weather_now", "weather_now", nullptr, T, N, 0, true, nullptr},
+      {"wx_clear_day", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 0, true); }},
+      {"wx_clear_night", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 0, false); }},
+      {"wx_partly_day", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 2, true); }},
+      {"wx_partly_night", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 2, false); }},
+      {"wx_cloudy", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 3, true); }},
+      {"wx_fog", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 45, true); }},
+      {"wx_drizzle", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 53, true); }},
+      {"wx_snow", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 73, true); }},
+      {"wx_thunder", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 95, true); }},
+      {"weather_si", "weather_now", "{\"location\":{\"units\":\"si\"},\"station\":{\"clock24\":true}}", T, N, 0, false,
+       [](DataStore &d) {
+         d.wx.siUnits = true;
+         d.wx.cur.t = 1;
+         d.wx.cur.wind = 19;
+       }},
+      {"forecast", "forecast", nullptr, T, N, 0, true, nullptr},
+      {"forecast_kinds", "forecast", nullptr, T, N, 0, false,
+       [](DataStore &d) {
+         d.wx.daily[0].code = 71;
+         d.wx.daily[1].code = 95;
+         d.wx.daily[2].code = 45;
+       }},
+      {"sun_moon", "sun_moon", nullptr, T, N, 0, true, nullptr},
+      {"sun_moon_24h", "sun_moon", "{\"station\":{\"clock24\":true}}", T, N, 0, false, nullptr},
+      {"night_sky", "night_sky", nullptr, T, N, 0, true, nullptr},
+      {"night_nogo", "night_sky", nullptr, T, N, 0, false,
+       [](DataStore &d) {
+         for (int i = 0; i < NIGHT_HOURS; i++) d.wx.cloud[i] = 85;
+         d.wx.cloudAvg = 85;
+       }},
+      {"night_unknown", "night_sky", nullptr, T, N, 0, false,
+       [](DataStore &d) {
+         for (int i = 0; i < NIGHT_HOURS; i++) d.wx.cloud[i] = -1;
+         d.wx.cloudAvg = -1;
+       }},
+      {"bands", "bands", nullptr, T, N, 0, true, nullptr},
+      {"bands_unknown", "bands", nullptr, T, N, 0, false,
+       [](DataStore &d) {
+         d.bands.sfi = d.bands.k = d.bands.a = -1;
+         memset(d.bands.day, 0, sizeof d.bands.day);
+         memset(d.bands.night, 0, sizeof d.bands.night);
+       }},
+      {"severe", "severe", nullptr, T, N, 0, true, nullptr},
+      {"severe_off", "severe", nullptr, T, N, 700, true, nullptr},
+      {"severe_amber", "severe", nullptr, T, N, 0, false,
+       [](DataStore &d) {
+         snprintf(d.alerts.a[0].event, sizeof d.alerts.a[0].event, "WIND CHILL ADVISORY");
+         d.alerts.a[0].sev = 2;
+         d.alerts.a[0].ends = 0;
+       }},
+      {"space", "space", nullptr, T, N, 0, true, nullptr},
+      {"space_off", "space", nullptr, T, N, 700, true, nullptr},
+      {"space_red", "space", nullptr, T, N, 0, false,
+       [](DataStore &d) {
+         d.space.kp = 8.3f;
+         d.space.g = 4;
+         snprintf(d.space.xray, sizeof d.space.xray, "X1.0");
+         d.space.r = 3;
+       }},
   };
   JsonDocument doc;
   JsonArray frames = doc["frames"].to<JsonArray>();
+  size_t nScreens;
+  const ScreenDef *const *all = allScreens(nScreens);
+  std::vector<bool> covered(nScreens, false);
   for (const DumpCase &c : cases) {
     SettingsStore st;
     if (c.settingsJson) {
@@ -248,11 +439,15 @@ static int dumpFrames(const std::string &out) {
       fprintf(stderr, "dump: no screen %s\n", c.screen);
       return 1;
     }
+    for (size_t i = 0; i < nScreens; i++)
+      if (all[i] == d) covered[i] = true;
     Clock clk;
     clk.epoch = c.epoch;
     clk.source = c.source;
     DataStore data;
-    const ScreenCtx ctx{st.get(), clk, data, c.msInScreen, false};
+    demoFeedData(data, c.epoch);
+    if (c.tweak) c.tweak(data);
+    const ScreenCtx ctx{st.get(), clk, data, c.msInScreen, true};
     Frame f;
     f.clear();
     d->render(f, ctx);
@@ -261,7 +456,35 @@ static int dumpFrames(const std::string &out) {
     JsonObject o = frames.add<JsonObject>();
     o["name"] = c.name;
     o["screen"] = c.screen;
+    o["main"] = c.main;
     o["rgb565"] = base64Encode(rgb565, sizeof rgb565);
+  }
+  for (size_t i = 0; i < nScreens; i++) {
+    if (!covered[i]) {
+      fprintf(stderr, "dump: screen %s has no frame; add it to the cases\n", all[i]->id);
+      return 1;
+    }
+  }
+  // Same fields as GET /api/screens, availability judged on the demo data (the mock is a demo).
+  {
+    SettingsStore st;
+    Clock clk;
+    clk.epoch = DEMO_EPOCH;
+    clk.source = TimeSource::Ntp;
+    DataStore data;
+    demoFeedData(data, DEMO_EPOCH);
+    const ScreenCtx ctx{st.get(), clk, data, 0, true};
+    JsonArray sa = doc["screens"].to<JsonArray>();
+    for (size_t i = 0; i < nScreens; i++) {
+      JsonObject o = sa.add<JsonObject>();
+      o["id"] = all[i]->id;
+      o["title"] = all[i]->title;
+      o["tier"] = (int)all[i]->tier;
+      o["defaultDwell"] = all[i]->defaultDwellS;
+      o["optionsSchema"] = all[i]->optionsSchema;
+      o["available"] = all[i]->available(ctx);
+      o["enabledByDefault"] = screenEnabledByDefault(all[i]->id);
+    }
   }
   std::string json;
   serializeJson(doc, json);
@@ -270,7 +493,7 @@ static int dumpFrames(const std::string &out) {
     fprintf(stderr, "dump: cannot write %s\n", out.c_str());
     return 1;
   }
-  printf("wrote %zu frames to %s\n", sizeof cases / sizeof cases[0], out.c_str());
+  printf("wrote %zu frames and %zu screens to %s\n", sizeof cases / sizeof cases[0], nScreens, out.c_str());
   return 0;
 }
 
@@ -287,7 +510,8 @@ static void handleApi(const httplib::Request &req, httplib::Response &res) {
 }
 
 static void usage() {
-  printf("usage: sb-sim [--port N] [--data DIR] [--settings FILE] [--ansi] [--dump-frames OUT.json]\n");
+  printf("usage: sb-sim [--port N] [--data DIR] [--settings FILE] [--ansi] [--fixtures DIR | --relay URL]\n"
+         "              [--dump-frames OUT.json]\n");
 }
 
 int main(int argc, char **argv) {
@@ -296,6 +520,7 @@ int main(int argc, char **argv) {
   int port = 8064;
   std::string dataDir = here + "/../data";
   settingsPath = here + "/settings.json";
+  fixturesDir = here + "/../../relay/test/fixtures/board";
   std::string dumpOut;
   bool ansi = false;
   for (int i = 1; i < argc; i++) {
@@ -305,6 +530,8 @@ int main(int argc, char **argv) {
     else if (a == "--data" && more) dataDir = argv[++i];
     else if (a == "--settings" && more) settingsPath = argv[++i];
     else if (a == "--dump-frames" && more) dumpOut = argv[++i];
+    else if (a == "--fixtures" && more) fixturesDir = argv[++i];
+    else if (a == "--relay" && more) relayBase = argv[++i];
     else if (a == "--ansi") ansi = true;
     else {
       usage();
@@ -315,6 +542,10 @@ int main(int argc, char **argv) {
 
   char real[4096];
   if (realpath(dataDir.c_str(), real)) dataDir = real;
+  if (realpath(fixturesDir.c_str(), real)) fixturesDir = real;
+  while (!relayBase.empty() && relayBase.back() == '/') relayBase.pop_back();
+  if (relayBase.empty() && !fileExists(fixturesDir)) fprintf(stderr, "sim: fixtures folder %s not found\n", fixturesDir.c_str());
+  curl_global_init(CURL_GLOBAL_DEFAULT);
   loadSettings();
   {
     std::lock_guard<std::mutex> lock(appMu);
@@ -340,6 +571,7 @@ int main(int argc, char **argv) {
 
   signal(SIGINT, [](int) { quitting = true; });
   std::thread render(renderLoop, ansi);
+  std::thread feeder(feedLoop);
   std::thread stopper([&srv] {
     while (!quitting) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     srv.stop();
@@ -348,6 +580,8 @@ int main(int argc, char **argv) {
     printf("W2MXL Shack Board simulator %s\n", FW_VERSION);
     printf("  setup page  http://localhost:%d/   (files from %s)\n", port, dataDir.c_str());
     printf("  settings    %s\n", settingsPath.c_str());
+    if (relayBase.empty()) printf("  feeds       fixtures in %s\n", fixturesDir.c_str());
+    else printf("  feeds       relay %s\n", relayBase.c_str());
     printf("  Ctrl-C to stop\n");
   }
   if (!srv.listen("127.0.0.1", port)) {
@@ -356,6 +590,8 @@ int main(int argc, char **argv) {
   }
   quitting = true;
   render.join();
+  feeder.join();
   stopper.join();
+  curl_global_cleanup();
   return 0;
 }
