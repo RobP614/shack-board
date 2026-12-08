@@ -271,7 +271,7 @@ What the implementation chose where the mockups left a gap, and the few changes 
 - **ON AIR band (decision 5).** "14.074 FT8 20M" is 75 px in B8, wider than the 62 px a row has, and the 2x
   banner leaves room for one B8 row. So the frequency stays put and the word beside it pages: FT8 (green) on
   page 1, 20M (teal) on page 2, 4 s each. The banner text is asserted to keep at least 1 px from every edge
-  (x 2 to 62, y 2 to 17 inside a 20-row banner). Mockup only; the screen comes with Phase 3.
+  (x 2 to 62, y 2 to 17 inside a 20-row banner). Implemented in Phase 3 (below).
 - **Bands (decision 4).** Day ratings while the sun is above the horizon at the station, night ratings after;
   without a location, 06:00 to 17:59 local is day. The bar shows which with a picture between SFI and K: the sun
   or the moon (dropped if SFI and K leave less than 16 px). `bands_night` is in the mockups.
@@ -303,5 +303,28 @@ What the implementation chose where the mockups left a gap, and the few changes 
   "Show now" and every new turn start at page 1.
 - **Test card.** The "test" screen is now the hardware test card: page 1 the first-light pattern, pages 2 to 4
   `testcard*` from v2.py. Serial `t` steps through the pages, then turns it off.
-- **Not yet v2.** The WiFi setup, safe mode and updating screens have no v2 design (the AP name W2MXL-BOARD is
-  74 px in B8). They keep the v1 layout, now in S5 instead of F3. The decodes compact setting arrives with Phase 3.
+- **System screens (Phase 3, v2.py).** WiFi setup pages every 4 s: "ON A PHONE" / "JOIN WIFI", then the AP name
+  W2MXL-BOARD (69 px in B8) split after its dash over two yellow rows, under a "JOIN WIFI" bar. No WiFi: an amber
+  "NO WIFI" bar, RETRYING, and DOWN 5 MIN (or N HR); shown 4 s each minute once WiFi has been down 60 s, so the
+  rotation (with its last good data and ages) keeps running in between. Safe mode: the call in the bar, SAFE MODE
+  in yellow, RECOVERING. Updating: UPDATING, LEAVE IT ON, a 4-row progress bar (at least 2 px of fill) and the
+  percent. The old S5 versions are in the compare sheets.
+
+### Phase 3 (WSJT-X, 2026-12-08)
+
+- **ON AIR** keeps the frequency and pages the word beside it (decision 5). A mode wider than the room left
+  (MSK144) drops its trailing digits (MSK), else is cut at a glyph; outside the band table there is one page. The
+  banner pulses for the first 10 s of a transmit session only (rule 10), measured from the first Status with
+  transmitting = true after 60 s of RX, so each 15 s FT8 over does not flash anew.
+- **Decodes (callsign view).** Up to three stations, one row each, heard in the last 90 s on the current band.
+  Who gets a row: calling him first, then watched, then CQs (other QSOs are left out: they are not workable);
+  rows are shown in the order heard. The calling-him row has the YEL35 bar and the yellow pointer at x 0 (part of
+  the row bar, like a rail; the edge check allows it). A call too wide beside its report drops its prefix or suffix (PJ4/K1ABC -> K1ABC); the report drops
+  before the call is cut.
+- **Compact decodes** (opt-in, decision 2): v1's four lines in S5 at x 0, full 64 px, newest at the bottom, RX /
+  TX in the bar. A message too long drops whole words from the end; `<...>` around hashed calls is removed. It is
+  the one screen exempt from the bold and edge rules (rule 3, opt-in).
+- **CALLING YOU** is 63 px in B8 with a normal space, so the word gap is 3 px (62 px, x 1 to 62). A call too wide
+  at 2x is B8; too wide for B8 it shows the home call (VE3/K9ABC fits B8; KH6/W9XYZ/P shows W9XYZ at 2x).
+- **LOGGED** (new): the CALLING YOU layout in green (GRN35 bar, "LOGGED", the call at 2x). Steady, 6 s: a
+  confirmation, not an alarm.

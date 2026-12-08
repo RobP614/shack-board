@@ -5,7 +5,8 @@ PlatformIO project (Arduino framework, pioarduino platform) for the Waveshare ES
 NTP + RTC clock, settings on LittleFS, the setup page and its API, OTA skeleton, crash guard, and the
 clock / boot / test-pattern screens. Phase 2: relay feeds (weather, NWS alerts, band conditions, space weather),
 sun / moon / grayline / aurora math, and the weather_now, forecast, sun_moon, night_sky, bands, severe and space
-screens. Every screen is drawn under the v2 legibility rules (`docs/LEGIBILITY.md`): bold B8 / B12 / B16 fonts,
+screens. Phase 3: WSJT-X over UDP (ON AIR, FT8 decodes, CALLING YOU, LOGGED; the WSJT-X tab; v2 system screens).
+Every screen is drawn under the v2 legibility rules (`docs/LEGIBILITY.md`): bold B8 / B12 / B16 fonts,
 at most three rows, two pages per item. The source of truth is `docs/SPEC.md`, `docs/ARCHITECTURE.md` and, for
 pixels, `tools/mockups/v2.py`.
 
@@ -23,7 +24,8 @@ sim/            Mac simulator (plain Makefile, clang, libcurl); sim/fixtures = h
 test/           native Unity tests (+ generated golden frames, tz / astro cases, fixtures in test/gen)
 tools/          version.py, gen_schema.py (+ pre-script), gen_fonts.py, gen_icons.py, gen_expected.py (all three from
                 tools/mockups/v2.py), gen_tz_cases.py,
-                gen_astro_cases.py, gen_fixtures.py, serial_cmd.py
+                gen_astro_cases.py, gen_fixtures.py, serial_cmd.py; WSJT-X: wsjtx_fake.py, wsjtx_capture.py,
+                wsjtx_proto.py (shared encoder/decoder), gen_wsjtx_captures.py
 ```
 
 ## Build, test, simulate
@@ -33,14 +35,32 @@ cd firmware
 pio run -e dev                 # bench board: beta channel, dev tools (serial P / H fault injection)
 pio run -e gift                # Dad's board: stable channel, no dev tools
 pio run -e demo                # like dev, boots straight into demo mode
-pio test -e native             # host tests (v2 golden frames, bold check, paging, settings, time zones, API, OTA, astro, feeds)
+pio test -e native             # host tests (v2 golden frames, bold check, paging, settings, time zones, API, OTA, astro, feeds,
+                               # WSJT-X parser + fuzz, rotation tiers)
 
 cd sim && make run             # simulator: http://localhost:8064 (setup page + full API + live preview)
 ./sb-sim --ansi                # also draws the panel in the terminal
 ./sb-sim --fixtures fixtures   # feeds from sim/fixtures (default: ../../relay/test/fixtures/board, the relay's own)
 ./sb-sim --relay http://localhost:8788   # live feeds from `cd relay && npx wrangler dev --port 8788`
+./sb-sim --no-wsjtx            # do not listen for WSJT-X (by default it listens like the board, 224.0.0.1:2237)
 make frames                    # rewrite ../webdev/frames.json (commit it when screens change)
 ```
+
+### WSJT-X without a radio
+
+```sh
+cd firmware/sim && make run                                  # terminal 1
+python3 firmware/tools/wsjtx_fake.py --speed 5               # terminal 2: a scripted FT8 QSO, 3 s periods
+python3 firmware/tools/wsjtx_fake.py --unicast 192.168.1.50  # straight to a board set to "Straight to this board"
+python3 firmware/tools/wsjtx_capture.py --show               # record (and print) what WSJT-X really sends
+python3 firmware/tools/wsjtx_capture.py --show --read FILE   # decode a capture
+```
+
+The fake sends Heartbeat / Status / Decode / QSO Logged / Close as WSJT-X 2.7 does: RX, a CQ (ON AIR), K9ABC answers
+(CALLING YOU), report, RR73, 73 + QSO Logged (LOGGED), then Close. The setup page's WSJT-X tab shows what the board
+hears. Captures go in `firmware/test/captures/*.jsonl`; `python3 firmware/tools/gen_wsjtx_captures.py` turns them
+into `test/gen/wsjtx_captures.h` and `test_wsjtx` then requires each one to parse (`--construct` rewrites
+`constructed.jsonl`, the datagrams built from NetworkMessage.hpp). **Still needed: a real capture from Rob's PC.**
 
 The simulator runs the same core `FeedRunner` as the board. Offline (the default) it serves `<feed>.json`, else the
 first `<feed>_*.json`, from the fixtures folder with every timestamp moved to "now", so alerts stay in effect; wx
@@ -87,9 +107,12 @@ test card (4 pages). Text that depends on data is measured: it falls back to a f
 `DARK TIL 5:41A` to `UNTIL 5:41A`, `AURORA HIGH` to `AURORA HI`, a 3-digit wind drops `MPH`, the NWS abbreviation
 table), and as a last resort drops whole glyphs; it never overflows or clips mid-glyph. The native tests run
 `check_bold.py`'s rule and an edge check over every rendered frame. `display.clockStyle` picks the callsign clock
-(default) or `clock_big`. The decodes "compact" setting (v1 four-line view in S5) comes with Phase 3.
+(default) or `clock_big`. `wsjtx.compactDecodes` swaps the decodes callsign view for the v1 four-line view in S5
+(opt-in, exempt from the bold and edge checks).
 
-The system screens (WiFi setup, safe mode, updating) have no v2 design yet and keep the v1 layout, in S5.
+The system screens are v2 designs too (v2.py `wifi_setup`, `no_wifi`, `safe_mode`, `updating`): WiFi setup pages
+between "ON A PHONE / JOIN WIFI" and the AP name split over two rows, every 4 s; after 60 s without WiFi a 4 s
+"NO WIFI / RETRYING / DOWN 5 MIN" notice replaces the rotation once a minute.
 
 ## Flash over USB
 
@@ -146,7 +169,9 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   10/20/40/60 s; WiFi returning polls everything at once. Old data is kept with its age; a screen drops out when its
   data is older than 2 h (weather), 15 min (alerts), 6 h (bands) or 1 h (space). The loop task and the fetch task
   share `app.data` / `app.settings` under one recursive mutex (`DataLock`).
-- **Alert screens** (severe, space) go first in the rotation and interrupt it when they newly come on.
+- **Alert screens** (severe, space, CALLING YOU, LOGGED) interrupt the rotation when they newly come on; ON AIR
+  stays up while WSJT-X transmits. The interrupted screen then resumes with the time it had left.
+- **WSJT-X**: listens on 224.0.0.1:2237 (or unicast) per the WSJT-X tab; see `docs/ARCHITECTURE.md` section 9.
 - **OTA**: manifest from the relay (`/v1/firmware/<channel>.json`) first; on any non-2xx or a bad body it falls back
   to `https://github.com/RobP614/shack-board/releases/download/channels/<channel>.json`. Nightly from
   03:00 + random 0-45 min in `station.tz`, retries until 04:30; owner update-now switch checked every 5 min
@@ -188,6 +213,27 @@ Everything below is **UNVERIFIED** on the P3 panel and this exact board until ch
 12. **Weather screens**: weather_now, forecast, sun_moon and night_sky show up in the rotation, each two-page one
     flipping halfway through its dwell; check sunrise and sunset against a published table for the location (they
     should agree within a minute). The bands bar shows a sun by day and a moon after sunset.
+
+## WSJT-X check (Christmas, at Dad's PC)
+
+Nothing below has met a real WSJT-X yet; the parser was written from NetworkMessage.hpp and tested against
+datagrams built from it.
+
+1. **Capture first** (no radio needed): on the PC, `python wsjtx_capture.py --show` (plain Python 3, copy
+   `wsjtx_capture.py` and `wsjtx_proto.py`). In WSJT-X: File > Settings > Reporting, UDP Server `224.0.0.1`, port
+   `2237`, tick the LAN adapter (and loopback) under Outgoing interfaces, TTL 1. Expect a Heartbeat and a Status
+   within 15 s. Then: change band and mode, a few RX periods, Enable Tx / Halt Tx on one CQ, log a QSO if one
+   happens, File > Exit. Save the `.jsonl` into `firmware/test/captures/` and run `gen_wsjtx_captures.py` and
+   `pio test -e native -f test_wsjtx`.
+2. **Board**: the WSJT-X tab's "Right now" should say Hearing WSJT-X: Yes, with mode and band, within 15 s. Not
+   heard: check the Outgoing interfaces tick (the most likely miss), the PC and board on the same network / VLAN,
+   and that the router does not block multicast; else switch both to "Straight to this board" (unicast) and type
+   the board's address in WSJT-X.
+3. **JTAlert / GridTracker** keep working when they listen on 224.0.0.1:2237 too.
+4. **On the air**: ON AIR comes up with the first transmission (frequency, FT8 / band pages), the banner pulses for
+   10 s; the rotation resumes between transmissions. A station answering shows CALLING YOU for 10 s; logging the
+   QSO shows LOGGED for 6 s. The decodes screen joins the rotation while WSJT-X runs.
+5. Serial `s` prints the listener (`wsjtx: 224.0.0.1:2237 received=N dropped=0 oversize=0`) and the state JSON.
 
 ## What we reused from the Bills Board, and what changed
 
