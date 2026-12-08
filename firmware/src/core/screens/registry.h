@@ -38,9 +38,12 @@ struct ScreenDef {
   void (*render)(Frame &, const ScreenCtx &);
   const char *optionsSchema; // JSON string describing per-screen options for the setup page ("[]" if none)
   int (*pageCount)(const ScreenCtx &);   // pages to show (docs/LEGIBILITY.md: at most 2 per item); nullptr = 1
-  // Alert screens only. true = stays up for as long as it is available (ON AIR while transmitting) instead of for
-  // its dwell, ahead of every other alert. ARCHITECTURE section 9.
+  // Alert screens only. true = stays up for as long as it is available (ON AIR during a QSO) instead of for its
+  // dwell, ahead of every other alert except the preemptsHold ones. ARCHITECTURE section 9.
   bool holds = false;
+  // Alert screens only. true = interrupts a holding alert for its dwell when it becomes available, then the hold
+  // comes back if still available (CALLING YOU, LOGGED: the QSO's own news, shown during the QSO).
+  bool preemptsHold = false;
 };
 
 // Paging (docs/LEGIBILITY.md section 3): a screen's pages split its dwell evenly, at least PAGE_MIN_MS each, so a

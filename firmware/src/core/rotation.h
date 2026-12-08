@@ -2,7 +2,9 @@
 // Which screen is up (ARCHITECTURE sections 2 and 9, SPEC section 6): the power-on greeting, then the playlist
 // (enabled screens from settings, by `order`, each for its `dwell`, skipping unavailable ones), plus "show now".
 //   tier 1 (Alert)   interrupts the playlist. A holding alert (ScreenDef::holds: ON AIR) stays up for as long as it
-//                    is available, ahead of everything else. Any other alert interrupts once when it becomes
+//                    is available, ahead of everything else except a preempting alert (ScreenDef::preemptsHold:
+//                    CALLING YOU, LOGGED, severe), which runs over it for its dwell when it arrives; then the hold returns.
+//                    Any other alert interrupts once when it becomes
 //                    available and stays for its dwell (severe, space weather, CALLING YOU, LOGGED); several at once
 //                    queue in registry order. While available they also come first in the playlist.
 //   tier 2 (Live)    in the playlist, by `order`, only while available (decodes while WSJT-X is active).

@@ -437,9 +437,11 @@ static void renderLoop(bool ansi) {
 //                 them within the screen's dwell like the rotation; the page-1 frame is also "main": true.
 //                 "ms" (boot only) = how long that frame shows (the greeting is a timed sequence, not pages).
 //   pulse frames: the dim half of an alert pulse for a page ("pulse": true), shown 400 ms of each second for 10 s.
+//   rx frames   : ON AIR while receiving between his transmissions ("rx": true, "page"): the mock shows them in its
+//                 fake QSO's receive slots.
 //   variants    : other settings or data, no "page" (for the frame gallery and review).
 typedef void (*DataTweak)(DataStore &);
-enum DumpKind { PAGE, PULSE, VARIANT };
+enum DumpKind { PAGE, PULSE, RX, VARIANT };
 struct DumpCase {
   const char *name;
   const char *screen;
@@ -598,6 +600,9 @@ static int dumpFrames(const std::string &out) {
       {"onair", "onair", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
       {"onair_p2", "onair", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
       {"onair_dim", "onair", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"onair_rx", "onair", nullptr, T, N, 0, 0, RX, [](DataStore &d) { d.wsjtx.clients[0].st.transmitting = false; }, 0},
+      {"onair_rx_p2", "onair", nullptr, T, N, 0, 1, RX, [](DataStore &d) { d.wsjtx.clients[0].st.transmitting = false; },
+       0},
       {"onair_40m", "onair", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wsjtxBand(d, 7074000, "FT4", "40M"); }, 0},
       {"onair_40m_p2", "onair", nullptr, T, N, 0, 1, VARIANT, [](DataStore &d) { wsjtxBand(d, 7074000, "FT4", "40M"); },
        0},
@@ -683,6 +688,7 @@ static int dumpFrames(const std::string &out) {
     o["main"] = c.kind == PAGE && c.page == 0;
     if (c.kind != VARIANT) o["page"] = c.page;
     if (c.kind == PULSE) o["pulse"] = true;
+    if (c.kind == RX) o["rx"] = true;
     if (c.showMs) o["ms"] = c.showMs;
     o["rgb565"] = base64Encode(rgb565, sizeof rgb565);
   }

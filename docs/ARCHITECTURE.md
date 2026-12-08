@@ -45,6 +45,7 @@ struct ScreenDef {
   const char *optionsSchema; // JSON string describing per-screen options for the setup page ("[]" if none)
   int (*pageCount)(const ScreenCtx &);   // nullptr = 1 page
   bool holds = false;        // tier-1 only: stays up for as long as it is available (ON AIR), section 9
+  bool preemptsHold = false; // tier-1 only: interrupts a holding alert for its dwell (CALLING YOU, LOGGED, severe), section 9
 };
 const ScreenDef *const *allScreens(size_t &n);
 ```
@@ -199,7 +200,10 @@ The listener restarts when the wsjtx settings change and when WiFi reconnects (`
 
 **State.** `WsjtxState` (in `DataStore`): up to 4 clients by id (WSJT-X `--rig-name` gives several). A client is
 *active* while a Heartbeat or Status arrived in the last 30 s (WSJT-X sends a Heartbeat every 15 s); Close forgets
-it. The *current* client is a transmitting one, else the latest Status. Band from the dial frequency (160 m to 6 m;
+it. The *current* client is a transmitting one, else one *on the air* between its transmissions (below), else the
+latest Status. *On the air* (`WsjtxState::onAir`, what holds ON AIR): the current client is transmitting (even with
+Enable TX off, e.g. Tune), or it has Enable TX on and its last transmission ended less than 35 s ago
+(`WSJTX_ONAIR_HOLD_MS`: one FT8 receive slot plus a skipped one). Band from the dial frequency (160 m to 6 m;
 outside the table the band is empty). A ring of 40 decodes (oldest dropped; replayed `New = false` decodes and Clear
 handled), each with its parsed FT8 message (`CQ [DX|POTA|NA|...] CALL [GRID]`, `TO FROM [GRID|report|RR73|73|RRR]`,
 compound calls, `<hashed>` calls) and a class: **Me** (to or mentions `station.call` or `wsjtx.highlightCall`,
@@ -209,18 +213,23 @@ station already in WSJT-X's DX call box, the same station at most once per 2 min
 
 **Screens and tiers.** Tier 1 (Alert) interrupts the rotation; the playlist screen it interrupted resumes with the
 time it had already had (same page).
-- `onair` holds (`holds = true`) for as long as the current client is transmitting: frequency + mode word, pages
-  FT8 / 20M every 4 s. The banner pulses for the first 10 s of a transmit session (a new session after 60 s of RX).
-  During FT8 that is 15 s on, 15 s rotation.
+- `onair` holds (`holds = true`) for the whole QSO (owner decision 2026-12-08), i.e. while the client is *on the
+  air*: through his receive slots too, and it drops within 35 s of Halt Tx / the last transmission, at once when
+  Enable TX goes off. Frequency + mode word, pages FT8 / 20M every 4 s. Banner full red while transmitting, steady
+  35 % red while receiving between transmissions (both pages); while transmitting, page 1's banner pulses for the
+  first 10 s of a transmit session (a new session after 60 s without transmitting).
 - `decode_call` (CALLING YOU): available for 10 s (its dwell) after a calling event. `logged`: 6 s after QSO Logged.
-  Alerts that come up together queue in registry order; one whose window ran out while another was up is dropped.
+  Both have `preemptsHold = true`: when one becomes available while ON AIR holds, it runs over ON AIR for its dwell,
+  then ON AIR comes back if still on the air (rotation step 1). `severe` also has `preemptsHold` (a warning never
+  waits behind a long CQ run); space weather waits in the queue until the hold ends. Alerts that come up together queue in registry order; one whose window ran out while
+  another was up is dropped.
   The power-on greeting and "show now" are never interrupted (a holding alert comes up right after them).
 - `decodes` (Tier 2, Live): in the playlist only while a client is active and there is something to show: the
   callsign view (up to three stations heard in the last 90 s on the current band, calling-me first, then watched,
   then CQs), or with `wsjtx.compactDecodes` the last four messages in S5.
 
 `/api/status.wsjtx` = `{enabled, listen ("224.0.0.1:2237" / "unicast IP:port" / ""), active, client, mode, band,
-dialHz, transmitting, lastDecodeAgeS|null, clients, decodes, packets, bad, lastError, lastPacketAgeS|null, logged}`.
+dialHz, transmitting, txEnabled, onAir, lastDecodeAgeS|null, clients, decodes, packets, bad, lastError, lastPacketAgeS|null, logged}`.
 
 Settings (`wsjtx`): enabled, mode (multicast / unicast), addr, port, highlightCall, watchCalls[], watchDxcc[],
 watchGrids[], compactDecodes. Decode colors are fixed in firmware (SPEC's `colors{}` is not on the setup page; the

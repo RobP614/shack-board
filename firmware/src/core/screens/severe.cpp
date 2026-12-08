@@ -147,4 +147,4 @@ static int severePages(const ScreenCtx &c) {
 }
 
 const ScreenDef SCREEN_SEVERE = {"severe", "Severe weather alert", Tier::Alert, 10, severeAvailable, severeRender, "[]",
-                                 severePages};
+                                 severePages, false, true};   // preemptsHold: a warning never waits behind a CQ run

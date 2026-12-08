@@ -360,10 +360,13 @@ ONAIR_BANNER = (0, 0, 63, 19)
 def onair(freq="14.074", mode="FT8", band="20M"):
     """ON AIR at 2x on red; the bottom row is "14.074 FT8 20M" (owner decision 5), which is 75 px in B8 and does not
     fit 62. So the frequency stays put and the word beside it pages: mode (green) on page 1, band (teal) on page 2,
-    4 s each. The banner pulses on page 1 for the first transmit cycle only (rule 10). The banner text keeps at least
+    4 s each. The banner pulses on page 1 for the first transmit cycle only (rule 10). ON AIR holds for the whole QSO
+    (2026-12-08 owner decision): between his transmissions (receiving, Enable TX on) the banner is a steady 35 % red,
+    both pages (_rx, _rx_p2); full red only while he is actually transmitting. The banner text keeps at least
     1 px from every panel edge (asserted below)."""
     pages = []
-    for suf, word, wc, on in (('', mode, GRN, True), ('_dim', mode, GRN, False), ('_p2', band, TEAL, True)):
+    for suf, word, wc, on in (('', mode, GRN, True), ('_dim', mode, GRN, False), ('_p2', band, TEAL, True),
+                              ('_rx', mode, GRN, False), ('_rx_p2', band, TEAL, False)):
         cv = Canvas(); cv.rect(*ONAIR_BANNER, RED if on else RED35)
         ctext(cv, "ON AIR", 2, WHT, B8, scale=2)
         spread(cv, [(freq, AMB), (word, wc)], 23, 4, 59)

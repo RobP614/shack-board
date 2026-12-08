@@ -131,7 +131,9 @@ constexpr int ONAIR_X0 = 4, ONAIR_X1 = 59;   // v2.py spread(..., 4, 59): freque
 struct OnAirView {
   char freq[12] = "", word[2][12] = {"", ""};   // word[0] mode (green, page 1), word[1] band (teal, page 2)
   int pages = 1;                                  // 1 when the dial frequency is outside the band table
+  bool tx = true;                                 // transmitting: full red banner; receiving between slots: 35 %
   bool bright = true;                             // page 1's banner pulses for the first 10 s of a transmit session
+                                                  // (transmitting only)
 };
 bool buildOnAir(const ScreenCtx &c, OnAirView &v);
 void drawOnAir(Frame &f, const OnAirView &v, int page);

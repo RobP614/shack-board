@@ -659,14 +659,26 @@ bool WsjtxState::active(uint32_t nowMs) const {
   return false;
 }
 
+// Transmitting, or Enable TX on and transmitted in the last WSJTX_ONAIR_HOLD_MS (WsjtxState::onAir).
+static bool clientOnAir(const WsjtxClient &c, uint32_t nowMs) {
+  if (!c.haveStatus) return false;
+  if (c.st.transmitting) return true;
+  return c.st.txEnabled && c.everTx && nowMs - c.txEndMs < WSJTX_ONAIR_HOLD_MS;
+}
+
 const WsjtxClient *WsjtxState::current(uint32_t nowMs) const {
   const WsjtxClient *best = nullptr;
+  bool bestOn = false;
   for (const WsjtxClient &c : clients) {
     if (!c.used || !c.heard || nowMs - c.lastMs >= WSJTX_ACTIVE_MS) continue;
     if (c.haveStatus && c.st.transmitting) return &c;
-    if (!best || (c.haveStatus && !best->haveStatus) ||
-        (c.haveStatus == best->haveStatus && nowMs - c.lastMs < nowMs - best->lastMs))
+    const bool on = clientOnAir(c, nowMs);
+    if (!best || (on && !bestOn) ||
+        (on == bestOn && ((c.haveStatus && !best->haveStatus) ||
+                          (c.haveStatus == best->haveStatus && nowMs - c.lastMs < nowMs - best->lastMs)))) {
       best = &c;
+      bestOn = on;
+    }
   }
   return best;
 }
@@ -674,6 +686,11 @@ const WsjtxClient *WsjtxState::current(uint32_t nowMs) const {
 bool WsjtxState::transmitting(uint32_t nowMs) const {
   const WsjtxClient *c = current(nowMs);
   return c && c->haveStatus && c->st.transmitting;
+}
+
+bool WsjtxState::onAir(uint32_t nowMs) const {
+  const WsjtxClient *c = current(nowMs);
+  return c && clientOnAir(*c, nowMs);
 }
 
 int64_t WsjtxState::lastDecodeAgeMs(uint32_t nowMs) const { return anyDecode_ ? (int64_t)(nowMs - lastDecodeMs_) : -1; }
@@ -690,6 +707,8 @@ std::string wsjtxStatusJson(const Settings &s, const WsjtxState &w, uint32_t now
   d["band"] = c && c->haveStatus ? c->band : "";
   d["dialHz"] = c && c->haveStatus ? c->st.dialHz : 0;
   d["transmitting"] = w.transmitting(nowMs);
+  d["txEnabled"] = c && c->haveStatus && c->st.txEnabled;
+  d["onAir"] = w.onAir(nowMs);
   const int64_t age = w.lastDecodeAgeMs(nowMs);
   if (age >= 0) d["lastDecodeAgeS"] = age / 1000;
   else d["lastDecodeAgeS"] = nullptr;

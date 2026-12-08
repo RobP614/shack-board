@@ -1,8 +1,12 @@
 // WSJT-X screens (SPEC sections 4-6, ARCHITECTURE section 9): tools/mockups/v2.py onair(), decodes(),
 // decodes_compact(), decode_call() and logged().
-//   onair        tier 1, holds while WSJT-X transmits. ON AIR at 2x on red; the frequency, then the mode (page 1,
-//                green) or the band (page 2, teal) beside it ("14.074 FT8 20M" does not fit one row, owner decision 5).
-//                Page 1's banner pulses for the first 10 s of a transmit session only (rule 10).
+//   onair        tier 1, holds for the whole QSO (2026-12-08 owner decision): while WSJT-X transmits, and between
+//                transmissions while Enable TX is on and the last transmit ended under 35 s ago (WsjtxState::onAir), so
+//                it drops within 35 s of Halt Tx / the QSO ending. ON AIR at 2x on a red banner, full red while
+//                transmitting and 35 % red while receiving between slots; the frequency, then the mode (page 1, green)
+//                or the band (page 2, teal) beside it ("14.074 FT8 20M" does not fit one row, owner decision 5).
+//                Page 1's banner pulses for the first 10 s of a transmit session only, and only while transmitting
+//                (rule 10). CALLING YOU and LOGGED interrupt it for their dwell (ScreenDef::preemptsHold, rotation.h).
 //   decodes      tier 2, in the rotation while WSJT-X is active and there are fresh decodes to show. Callsign view
 //                (3 stations: calling him / watch list / CQ), or the opt-in compact v1 view (wsjtx.compactDecodes).
 //   decode_call  tier 1, 10 s when a decode addresses his call (wsjtx.h: who raises it). The bar pulses.
@@ -63,15 +67,17 @@ bool buildOnAir(const ScreenCtx &c, OnAirView &v) {
   pickFit(cands, 2, v.word[0], sizeof v.word[0], room);
   snprintf(v.word[1], sizeof v.word[1], "%s", k->band);
   v.pages = k->band[0] ? 2 : 1;
+  v.tx = k->haveStatus && k->st.transmitting;
   const uint32_t sessionAge = c.demo ? c.msInScreen : c.nowMs - c.data.wsjtx.txSessionMs();
-  v.bright = pulseBright(sessionAge);
+  v.bright = !v.tx || pulseBright(sessionAge);
   return true;
 }
 
 void drawOnAir(Frame &f, const OnAirView &v, int page) {
   f.clear();
   const bool p2 = page % 2 == 1 && v.pages > 1;
-  f.rect(0, 0, 63, 19, !p2 && !v.bright ? COLOR_RED35 : COLOR_RED);
+  // receiving between transmissions: steady 35 %; transmitting: full red, page 1 pulsing early in a session
+  f.rect(0, 0, 63, 19, !v.tx || (!p2 && !v.bright) ? COLOR_RED35 : COLOR_RED);
   drawTextCentered(f, "ON AIR", 2, COLOR_WHITE, FONT_B8, 2);
   drawText(f, v.freq, ONAIR_X0, 23, COLOR_AMBER);   // v2.py spread(): first part at x0, last part ending at x1
   const char *word = v.word[p2 ? 1 : 0];
@@ -79,7 +85,7 @@ void drawOnAir(Frame &f, const OnAirView &v, int page) {
 }
 
 static bool onairAvailable(const ScreenCtx &c) {
-  return c.demo || (c.s.wsjtxEnabled && c.data.wsjtx.transmitting(c.nowMs));
+  return c.demo || (c.s.wsjtxEnabled && c.data.wsjtx.onAir(c.nowMs));
 }
 
 static void onairRender(Frame &f, const ScreenCtx &c) {
@@ -93,7 +99,7 @@ static int onairPages(const ScreenCtx &c) {
   return k && k->band[0] ? 2 : 1;
 }
 
-const ScreenDef SCREEN_ONAIR = {"onair", "ON AIR (WSJT-X transmitting)", Tier::Alert, 8, onairAvailable, onairRender,
+const ScreenDef SCREEN_ONAIR = {"onair", "ON AIR (WSJT-X QSO in progress)", Tier::Alert, 8, onairAvailable, onairRender,
                                 "[]", onairPages, true};
 
 // ---------------------------------------------------------------- decodes
@@ -291,7 +297,7 @@ static void callRender(Frame &f, const ScreenCtx &c) {
 }
 
 const ScreenDef SCREEN_DECODE_CALL = {"decode_call", "Calling you (WSJT-X)", Tier::Alert, 10, callAvailable, callRender,
-                                      "[]", nullptr};
+                                      "[]", nullptr, false, true};
 
 static bool loggedAvailable(const ScreenCtx &c) {
   const WsjtxState &w = c.data.wsjtx;
@@ -301,4 +307,4 @@ static bool loggedAvailable(const ScreenCtx &c) {
 static void loggedRender(Frame &f, const ScreenCtx &c) { drawLogged(f, c.data.wsjtx.logged.call); }
 
 const ScreenDef SCREEN_LOGGED = {"logged", "QSO logged (WSJT-X)", Tier::Alert, 6, loggedAvailable, loggedRender, "[]",
-                                 nullptr};
+                                 nullptr, false, true};

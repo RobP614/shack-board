@@ -20,7 +20,7 @@ var framesReady = framesP.then(function (f) {
     var bin = atob(x.rgb565), u = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return { name: x.name, screen: x.screen, main: x.main !== false, page: typeof x.page === 'number' ? x.page : null,
-      pulse: !!x.pulse, ms: x.ms || 0, data: u };
+      pulse: !!x.pulse, rx: !!x.rx, ms: x.ms || 0, data: u };
   }) : null;
   // The registered screens come from the firmware itself (sb-sim --dump-frames), so the mock never drifts.
   if (f && f.screens && f.screens.length) {
@@ -183,7 +183,7 @@ var PAGE_MIN_MS = 4000, DEMO_DWELL_MS = 6000, PULSE_FOR_MS = 10000;
 // The frames a screen shows in turn: its page frames (sb-sim --dump-frames "page"), sorted by page.
 function pageFrames(id) {
   if (!frames) return [];
-  return frames.filter(function (f) { return f.screen === id && f.page !== null && !f.pulse; })
+  return frames.filter(function (f) { return f.screen === id && f.page !== null && !f.pulse && !f.rx; })
     .sort(function (a, b) { return a.page - b.page; });
 }
 function sequenceMs(pf) { return pf.reduce(function (a, f) { return a + f.ms; }, 0); }   // the boot greeting
@@ -280,6 +280,11 @@ function currentFrame() {
       }
       var pageMs = pf.length === 1 ? cur.dwell : Math.max(Math.floor(cur.dwell / pf.length), PAGE_MIN_MS);
       f = pf[Math.floor(cur.ms / pageMs) % pf.length];
+      // ON AIR between his transmissions in the fake QSO: the steady 35 % banner, no pulse
+      if (s === 'onair' && wsjtxReceiving()) {
+        var rx = frames.filter(function (x) { return x.screen === s && x.rx && x.page === f.page; })[0];
+        if (rx) return rx.data;
+      }
       if (cur.ms < PULSE_FOR_MS && cur.ms % 1000 >= 600) {
         var dim = frames.filter(function (x) { return x.screen === s && x.pulse && x.page === f.page; })[0];
         if (dim) return dim.data;
@@ -307,13 +312,20 @@ function feeds() {
   return out;
 }
 
-/* ----- WSJT-X (/api/status "wsjtx", same shape as core wsjtxStatusJson): the demo is mid-QSO on 20 m FT8,
-   transmitting 15 s of every 30 ----- */
+/* ----- WSJT-X (/api/status "wsjtx", same shape as core wsjtxStatusJson): the demo works a QSO on 20 m FT8 for 90 s
+   of every 120: Enable TX on, transmitting 15 s of every 30 (ON AIR holds, dim while receiving); then 30 s idle ----- */
+function wsjtxQso() {
+  var up = Math.floor((Date.now() - t0) / 1000), qso = up % 120 < 90;
+  // on the air from his first transmission (15 s into the window) until Enable TX goes off
+  return { up: up, txEnabled: qso, transmitting: qso && Math.floor(up / 15) % 2 === 1, onAir: qso && up % 120 >= 15 };
+}
+function wsjtxReceiving() { var q = wsjtxQso(); return settings.wsjtx.enabled && q.onAir && !q.transmitting; }
 function wsjtxStatus() {
-  var w = settings.wsjtx, up = Math.floor((Date.now() - t0) / 1000), on = w.enabled;
+  var w = settings.wsjtx, q = wsjtxQso(), up = q.up, on = w.enabled;
   var listen = !on ? '' : w.mode === 'unicast' ? 'unicast 192.168.1.57:' + w.port : w.addr + ':' + w.port;
   return { enabled: on, listen: listen, active: on, client: on ? 'WSJT-X' : '', mode: on ? 'FT8' : '', band: on ? '20M' : '',
-    dialHz: on ? 14074000 : 0, transmitting: on && Math.floor(up / 15) % 2 === 1, lastDecodeAgeS: on ? up % 15 : null,
+    dialHz: on ? 14074000 : 0, transmitting: on && q.transmitting, txEnabled: on && q.txEnabled, onAir: on && q.onAir,
+    lastDecodeAgeS: on ? up % 15 : null,
     clients: on ? 1 : 0, decodes: on ? 23 : 0, packets: on ? 140 + up : 0, bad: 0, lastError: '', lastPacketAgeS: on ? 0 : null, logged: 1 };
 }
 

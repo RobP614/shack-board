@@ -263,6 +263,7 @@ regress.
 5. Dropped items stay dropped, except ON AIR shows the band: "14.074 FT8 20M" (fit it under the rules).
 6. Square zero accepted (no slash).
 Extra: the ON AIR banner text keeps a 1 px margin from the panel edges.
+2026-12-08: ON AIR holds for the whole QSO (Enable TX on and transmitted in the last 35 s); bright while transmitting, 35 % while receiving; LOGGED, CALLING YOU and severe weather still interrupt.
 
 ## Implementation notes (2026-12-08)
 

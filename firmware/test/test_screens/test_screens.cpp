@@ -901,6 +901,15 @@ static void test_wsjtx_mockups() {
   assertFrameEquals(EXPECTED_onair_dim, f, "onair banner dim");
   drawOnAir(f, ov, 1);
   assertFrameEquals(EXPECTED_onair_p2, f, "onair page 2 does not pulse");
+  // receiving between transmissions (ON AIR holding for the QSO): steady 35 % banner on both pages
+  ov.tx = false;
+  for (bool b : {true, false}) {
+    ov.bright = b;
+    drawOnAir(f, ov, 0);
+    assertFrameEquals(EXPECTED_onair_rx, f, "onair receiving");
+    drawOnAir(f, ov, 1);
+    assertFrameEquals(EXPECTED_onair_rx_p2, f, "onair receiving page 2");
+  }
 
   DecodesView dv;
   dv.n = 3;
@@ -1047,8 +1056,17 @@ static void test_wsjtx_full_path() {
   assertFrameEquals(EXPECTED_onair, f, "onair steady after 10 s");
   renderAt(f, SCREEN_DECODES, compact, d, 16000);
   TEST_ASSERT_TRUE(barHasRed(f));   // TX in the compact bar
+  // TX ends with Enable TX still on: ON AIR holds through the receive slot (35 % banner), and drops 35 s after the
+  // last transmission ended
   pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false, "K9ABC"), 27600, s);
-  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 27600));
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 27600));
+  renderAt(f, SCREEN_ONAIR, s, d, 28000);
+  assertFrameEquals(EXPECTED_onair_rx, f, "onair receiving");
+  renderAt(f, SCREEN_ONAIR, s, d, 28000, 1);
+  assertFrameEquals(EXPECTED_onair_rx_p2, f, "onair receiving page 2");
+  pkt(d, hdr(WSJTX_HEARTBEAT), 50000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 27600 + 34999));
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 27600 + 35000));
   // logged
   pkt(d, loggedPkt("K9ABC"), 60000, s);
   TEST_ASSERT_TRUE(availableAt(SCREEN_LOGGED, s, d, 65999));
@@ -1123,6 +1141,62 @@ static void test_wsjtx_full_path() {
   TEST_ASSERT_FALSE(buildDecodes(hp, dv));
 }
 
+// ON AIR holds for the whole QSO (2026-12-08 owner decision): transmitting, or Enable TX on and the last transmit
+// ended under 35 s ago. Full red while transmitting, 35 % while receiving.
+static void test_onair_holds_for_the_qso() {
+  const Settings s = settingsWith(nullptr);
+  DataStore d;
+  Frame f;
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 1000, s);
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 1000));
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false, "", true), 2000, s);   // Enable TX, waiting for his slot
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 2000));
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", true), 15000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 15000));
+  renderAt(f, SCREEN_ONAIR, s, d, 15000);
+  assertFrameEquals(EXPECTED_onair, f, "transmitting: bright");
+  renderAt(f, SCREEN_ONAIR, s, d, 15700);
+  assertFrameEquals(EXPECTED_onair_dim, f, "transmitting: pulses early in the session");
+  // across a receive slot: last transmit ended 10 s ago, Enable TX on -> available, dim
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false), 27600, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 37600));
+  for (uint32_t t : {27700u, 37600u}) {   // steady: no pulse while receiving, even inside the session's first 10 s
+    renderAt(f, SCREEN_ONAIR, s, d, t);
+    assertFrameEquals(EXPECTED_onair_rx, f, "receiving: 35 % banner");
+    renderAt(f, SCREEN_ONAIR, s, d, t, 1);
+    assertFrameEquals(EXPECTED_onair_rx_p2, f, "receiving: 35 % banner page 2");
+  }
+  // his next transmission: bright again (same session: steady, no pulse)
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", true), 45000, s);
+  renderAt(f, SCREEN_ONAIR, s, d, 45700);
+  assertFrameEquals(EXPECTED_onair, f, "transmitting again: bright, steady");
+  // no transmission for 35 s (Enable TX left on): drops
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false), 57600, s);
+  pkt(d, hdr(WSJTX_HEARTBEAT), 80000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 57600 + 34999));
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 57600 + 35000));
+  // Enable TX off between transmissions: drops at once
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", true), 100000, s);
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false), 112600, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 113000));
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 115000, s);
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 115000));
+  // transmitting with Enable TX off (Tune): he is on the air -> available and bright; drops when Tune ends
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", true, "", false), 120000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 120000));
+  renderAt(f, SCREEN_ONAIR, s, d, 120700);
+  assertFrameEquals(EXPECTED_onair, f, "tune: bright");
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 125000, s);
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 125000));
+  // two rigs: the one in a QSO stays current while it receives, though the other sent a Status more recently
+  DataStore e;
+  pkt(e, statusPkt("A", 14074000, "FT8", true), 1000, s);
+  pkt(e, statusPkt("A", 14074000, "FT8", false), 13600, s);
+  pkt(e, statusPkt("B", 7074000, "FT8", false, "", false), 14000, s);
+  TEST_ASSERT_TRUE(e.wsjtx.onAir(15000));
+  TEST_ASSERT_EQUAL_STRING("A", e.wsjtx.current(15000)->id);
+}
+
 // ---------------------------------------------------------------- rotation tiers (Phase 3)
 struct Rig {
   SettingsStore st;
@@ -1157,8 +1231,8 @@ static void test_rotation_onair_holds_and_resumes() {
   TEST_ASSERT_EQUAL(0, g.at(13000).page);
   TEST_ASSERT_EQUAL_STRING("onair", g.at(17500).def->id);
   TEST_ASSERT_TRUE(g.r.interrupted());
-  // TX ends: the clock comes back with the 5 s it had had
-  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 17600);
+  // TX ends with Enable TX off (QSO over / Halt Tx): the clock comes back with the 5 s it had had
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 17600);
   p = g.at(17600);
   TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
   TEST_ASSERT_EQUAL_UINT32(5000, p.msInScreen);
@@ -1169,7 +1243,7 @@ static void test_rotation_onair_holds_and_resumes() {
   TEST_ASSERT_EQUAL(1, g.at(32600 + 5000).page);
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 37600);
   TEST_ASSERT_EQUAL_STRING("onair", g.at(37600).def->id);
-  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 50200);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 50200);
   p = g.at(50200);
   TEST_ASSERT_EQUAL_STRING("weather_now", p.def->id);
   TEST_ASSERT_EQUAL(1, p.page);
@@ -1183,6 +1257,41 @@ static void test_rotation_onair_holds_and_resumes() {
   TEST_ASSERT_TRUE(g.st.post(offj, strlen(offj)).ok);
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 100000);
   TEST_ASSERT_TRUE(strcmp(g.at(100000).def->id, "onair") != 0);
+}
+
+// LOGGED and CALLING YOU interrupt a holding ON AIR for their dwell; ON AIR comes back while the QSO goes on.
+static void test_rotation_alerts_preempt_onair_hold() {
+  Rig g;
+  g.at(0);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 1000);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 5000);   // calls CQ
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(5000).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 17600);   // receive slot, Enable TX on: holds
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(17600).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(29000).def->id);
+  // K9ABC answers: CALLING YOU for its 10 s, over the hold and over his next transmission
+  g.wsjtx(decodePkt("W2MXL K9ABC EN52", -7), 29500);
+  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(29500).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true, "K9ABC"), 30000);
+  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(30000).def->id);
+  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(39499).def->id);
+  ScreenPick p = g.at(39500);
+  TEST_ASSERT_EQUAL_STRING("onair", p.def->id);
+  TEST_ASSERT_EQUAL(0, p.page);   // back from page 1
+  // the QSO completes: LOGGED for its 6 s during the receive slot, then ON AIR again (Enable TX still on)
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "K9ABC"), 42600);
+  g.wsjtx(loggedPkt("K9ABC"), 44000);
+  TEST_ASSERT_EQUAL_STRING("logged", g.at(44000).def->id);
+  TEST_ASSERT_EQUAL_STRING("logged", g.at(49999).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(50000).def->id);
+  TEST_ASSERT_TRUE(g.r.interrupted());
+  // no more transmissions: the hold ends 35 s after the last one, and the clock resumes with the 5 s it had had
+  g.wsjtx(hdr(WSJTX_HEARTBEAT), 60000);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(42600 + 34999).def->id);
+  p = g.at(42600 + 35000);
+  TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
+  TEST_ASSERT_EQUAL_UINT32(5000, p.msInScreen);
+  TEST_ASSERT_FALSE(g.r.interrupted());
 }
 
 static void test_rotation_events_and_live_tier() {
@@ -1214,24 +1323,26 @@ static void test_rotation_queue_and_hold_priority() {
   Rig g;
   g.at(0);
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 1000);
-  // CALLING YOU, then he starts transmitting 2 s later: ON AIR takes over (it holds), CALLING YOU expires under it
+  // CALLING YOU, then he starts transmitting 2 s later: CALLING YOU keeps its 10 s (it preempts the hold), then ON AIR
   g.wsjtx(decodePkt("W2MXL K9ABC EN52", -7), 13000);
   TEST_ASSERT_EQUAL_STRING("decode_call", g.at(13000).def->id);
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true, "K9ABC"), 15000);
-  TEST_ASSERT_EQUAL_STRING("onair", g.at(15000).def->id);
-  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "K9ABC"), 27600);
+  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(15000).def->id);
+  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(22999).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(23000).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "K9ABC", false), 27600);
   ScreenPick p = g.at(27600);
   TEST_ASSERT_EQUAL_STRING("clock", p.def->id);   // the paused clock, not the expired alert
   TEST_ASSERT_EQUAL_UINT32(13000, p.msInScreen);
-  // a short LOGGED that arrives during ON AIR and is still due when TX ends shows then
+  // LOGGED arriving while ON AIR holds interrupts it for its 6 s; then ON AIR again
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true, "K9ABC"), 30000);
   TEST_ASSERT_EQUAL_STRING("onair", g.at(30000).def->id);
   g.wsjtx(loggedPkt("K9ABC"), 31000);
-  TEST_ASSERT_EQUAL_STRING("onair", g.at(31000).def->id);
-  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 33000);
-  TEST_ASSERT_EQUAL_STRING("logged", g.at(33000).def->id);
-  TEST_ASSERT_EQUAL_STRING("logged", g.at(36999).def->id);   // its window: 31 s + 6 s
-  TEST_ASSERT_EQUAL_STRING("clock", g.at(37000).def->id);
+  TEST_ASSERT_EQUAL_STRING("logged", g.at(31000).def->id);
+  TEST_ASSERT_EQUAL_STRING("logged", g.at(36999).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(37000).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 38000);
+  TEST_ASSERT_EQUAL_STRING("clock", g.at(38000).def->id);
   // "show now" is not interrupted; ON AIR comes up after it
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 40000);
   TEST_ASSERT_TRUE(g.r.showNow("bands", 40000, g.st.get()));
@@ -1347,6 +1458,8 @@ static void test_screen_registry_and_demo() {
   TEST_ASSERT_TRUE(SCREEN_SEVERE.tier == Tier::Alert && SCREEN_SPACE.tier == Tier::Alert);
   TEST_ASSERT_TRUE(SCREEN_ONAIR.tier == Tier::Alert && SCREEN_ONAIR.holds);
   TEST_ASSERT_TRUE(SCREEN_DECODE_CALL.tier == Tier::Alert && !SCREEN_DECODE_CALL.holds);
+  TEST_ASSERT_TRUE(SCREEN_DECODE_CALL.preemptsHold && SCREEN_LOGGED.preemptsHold && SCREEN_SEVERE.preemptsHold);
+  TEST_ASSERT_FALSE(SCREEN_SPACE.preemptsHold || SCREEN_ONAIR.preemptsHold);
   TEST_ASSERT_TRUE(SCREEN_LOGGED.tier == Tier::Alert && SCREEN_DECODES.tier == Tier::Live);
   TEST_ASSERT_EQUAL(10, SCREEN_DECODE_CALL.defaultDwellS);
   // demo mode: every screen and every page draws something with the fixture data and no location set
@@ -1417,9 +1530,11 @@ int main() {
   RUN_TEST(test_screen_registry_and_demo);
   RUN_TEST(test_wsjtx_mockups);
   RUN_TEST(test_wsjtx_full_path);
+  RUN_TEST(test_onair_holds_for_the_qso);
   RUN_TEST(test_rotation_onair_holds_and_resumes);
   RUN_TEST(test_rotation_events_and_live_tier);
   RUN_TEST(test_rotation_queue_and_hold_priority);
+  RUN_TEST(test_rotation_alerts_preempt_onair_hold);
   RUN_TEST(test_rotation_live_tier);
   return UNITY_END();
 }

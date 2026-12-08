@@ -678,12 +678,19 @@ static void test_status_json() {
   deserializeJson(d, wsjtxStatusJson(s, st, 14000, "224.0.0.1:2237"));
   TEST_ASSERT_TRUE(d["active"].as<bool>());
   TEST_ASSERT_TRUE(d["transmitting"].as<bool>());
+  TEST_ASSERT_TRUE(d["txEnabled"].as<bool>());
+  TEST_ASSERT_TRUE(d["onAir"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("FT8", d["mode"]);
   TEST_ASSERT_EQUAL_STRING("20M", d["band"]);
   TEST_ASSERT_EQUAL_STRING("224.0.0.1:2237", d["listen"]);
   TEST_ASSERT_EQUAL(14074000, d["dialHz"].as<long>());
   TEST_ASSERT_EQUAL(12, d["lastDecodeAgeS"].as<int>());
   TEST_ASSERT_EQUAL(2, d["packets"].as<int>());
+  feed(st, statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 15000, s);   // Halt Tx: off the air at once
+  deserializeJson(d, wsjtxStatusJson(s, st, 15000, ""));
+  TEST_ASSERT_FALSE(d["transmitting"].as<bool>());
+  TEST_ASSERT_FALSE(d["txEnabled"].as<bool>());
+  TEST_ASSERT_FALSE(d["onAir"].as<bool>());
 }
 
 static void test_wsjtx_settings() {

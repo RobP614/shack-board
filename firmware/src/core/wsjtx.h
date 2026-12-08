@@ -30,6 +30,9 @@ constexpr size_t WSJTX_MAX_PACKET = 1024;            // bigger datagrams are dro
 constexpr uint32_t WSJTX_ACTIVE_MS = 30000;           // "active" = a Status or Heartbeat in the last 30 s
 constexpr uint32_t WSJTX_DECODE_FRESH_MS = 90000;     // decodes older than this are not shown (6 FT8 periods)
 constexpr uint32_t WSJTX_TX_SESSION_GAP_MS = 60000;   // a transmit after this long without one starts a new session
+constexpr uint32_t WSJTX_ONAIR_HOLD_MS = 35000;       // ON AIR holds through receive slots while Enable TX is on and
+                                                      // the last transmit ended less than this ago (one FT8 RX slot
+                                                      // plus a skipped one; 2026-12-08 owner decision)
 constexpr uint32_t WSJTX_REALERT_MS = 120000;         // the same station calling again within this: no new alert
 constexpr int WSJTX_DECODES = 40;                     // decode ring buffer
 constexpr int WSJTX_CLIENTS = 4;                      // WSJT-X instances tracked at once (one per rig)
@@ -211,9 +214,13 @@ class WsjtxState {
   void reset();
 
   bool active(uint32_t nowMs) const;           // any client heard in the last 30 s
-  // The client the screens follow: the one transmitting, else the most recent Status. nullptr = none active.
+  // The client the screens follow: the one transmitting, else one on the air (onAir below) between transmissions,
+  // else the most recent Status. nullptr = none active.
   const WsjtxClient *current(uint32_t nowMs) const;
   bool transmitting(uint32_t nowMs) const;
+  // In a QSO (what holds ON AIR): the current client is transmitting (even with Enable TX off, e.g. Tune), or it has
+  // Enable TX on and its last transmission ended less than WSJTX_ONAIR_HOLD_MS ago (receiving between its slots).
+  bool onAir(uint32_t nowMs) const;
   // Start of the transmit session the current transmission belongs to (ON AIR pulses for its first 10 s).
   uint32_t txSessionMs() const { return txSessionMs_; }
   int64_t lastDecodeAgeMs(uint32_t nowMs) const;   // -1 = none yet
@@ -252,6 +259,6 @@ class WsjtxState {
   int nextAlert_ = 0;
 };
 
-// /api/status "wsjtx": {enabled, active, mode, band, dialHz, transmitting, lastDecodeAgeS, clients, packets, bad,
+// /api/status "wsjtx": {enabled, active, mode, band, dialHz, transmitting, txEnabled, onAir, lastDecodeAgeS, clients, packets, bad,
 // lastError, decodes}. `listen` = what the platform is listening on ("224.0.0.1:2237", "" = not listening).
 std::string wsjtxStatusJson(const Settings &s, const WsjtxState &w, uint32_t nowMs, const std::string &listen);

@@ -124,8 +124,19 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
 
   size_t n;
   const ScreenDef *const *all = allScreens(n);
-  // 1. a holding alert (ON AIR) is up for as long as it is available
+  // 1. a holding alert (ON AIR) is up for as long as it is available, except that a preempting alert (CALLING YOU,
+  //    LOGGED) that becomes available meanwhile runs over it for its time; then the hold comes back. Other alerts
+  //    stay queued until the hold ends.
   if (const ScreenDef *h = holding(probe)) {
+    if (interrupt_ && cur_ != h && cur_->preemptsHold && inPlaylist(cur_, probe) &&
+        nowMs - since_ < screenMs(cur_, probe))
+      return pick(cur_, nowMs - since_, probe);
+    for (size_t i = 0; i < n && i < 32; i++)
+      if ((pending_ & (1u << i)) && all[i]->preemptsHold) {
+        pending_ &= ~(1u << i);
+        startInterrupt(all[i], nowMs);
+        return pick(cur_, 0, probe);
+      }
     if (cur_ != h) startInterrupt(h, nowMs);
     return pick(h, nowMs - since_, probe);
   }

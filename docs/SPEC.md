@@ -48,7 +48,8 @@ Relay endpoints (board passes its location/filters as query params; relay caches
   TX enabled, **transmitting**, decoding, sub-mode), **2 Decode** (new, time, SNR, Δt, Δf, mode,
   message, low-confidence), **5 QSO Logged**, **6 Close**. Strings = uint32 length + UTF-8
   (0xFFFFFFFF = null). Write unit tests against captured packets (capture from Rob's own WSJT-X).
-- "Active" = a Status or Heartbeat in the last 30 s. ON AIR = `transmitting == true`.
+- "Active" = a Status or Heartbeat in the last 30 s. ON AIR = `transmitting == true`, or Enable TX on and the last transmission ended under 35 s ago
+  (holds for the whole QSO; owner decision 2026-12-08, docs/LEGIBILITY.md).
 - Decode coloring: CQ = green; message containing his call = yellow (alert tier); watch-list call,
   DXCC prefix or grid = magenta; everything else gray. Newest at the bottom, 4 lines visible.
 - QSO Logged → brief "LOGGED <call>" flash and bump the local QSO counter until the next QRZ fetch.
@@ -82,7 +83,7 @@ Special: in 2029 show a one-time "60 YEARS LICENSED" screen on his license anniv
 ## 6. Rotation and priority
 | Tier | Screens | Rule |
 |---|---|---|
-| 1 Alerts | ON AIR, severe weather, space weather, decode calling him, watched DX/POTA, net in 5 min, 10K milestone | Interrupt now. ON AIR holds while transmitting; others 10 s, flash, optional chime |
+| 1 Alerts | ON AIR, severe weather, space weather, decode calling him, watched DX/POTA, net in 5 min, 10K milestone | Interrupt now. ON AIR holds for the whole QSO (CALLING YOU, LOGGED and severe weather interrupt it); others 10 s, flash, optional chime |
 | 2 Live | FT8 decodes, POTA, DX | In rotation only while WSJT-X active / fresh spots exist; 2× frequency |
 | 3 Ambient | Clock, weather, forecast, sun & moon, night sky, bands, logbook, net/contest countdowns, custom text | Dad's playlist order and dwell times (default 8 s, clock 20 s) |
 - Quiet hours: dim clock only; alerts allowed or muted (setting).

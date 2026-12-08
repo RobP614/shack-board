@@ -231,8 +231,12 @@ datagrams built from it.
    the board's address in WSJT-X.
 3. **JTAlert / GridTracker** keep working when they listen on 224.0.0.1:2237 too.
 4. **On the air**: ON AIR comes up with the first transmission (frequency, FT8 / band pages), the banner pulses for
-   10 s; the rotation resumes between transmissions. A station answering shows CALLING YOU for 10 s; logging the
-   QSO shows LOGGED for 6 s. The decodes screen joins the rotation while WSJT-X runs.
+   10 s, and it holds for the whole QSO: bright red while transmitting, 35 % red while receiving between
+   transmissions. A station answering shows CALLING YOU for 10 s; logging the QSO shows LOGGED for 6 s; both
+   interrupt ON AIR, which comes back while Enable TX stays on. After Halt Tx (or Enable TX off) the rotation
+   resumes within 35 s (at once for Enable TX off). The decodes screen joins the rotation while WSJT-X runs.
+   **Ask Dad whether the hold feels right**: the 35 % receive banner readable but clearly "not transmitting", and
+   ON AIR not lingering too long after a QSO (`WSJTX_ONAIR_HOLD_MS` = 35 s in `core/wsjtx.h`).
 5. Serial `s` prints the listener (`wsjtx: 224.0.0.1:2237 received=N dropped=0 oversize=0`) and the state JSON.
 
 ## What we reused from the Bills Board, and what changed
