@@ -221,6 +221,7 @@ class WsjtxState {
   int decodeCount() const { return nDecodes_; }
   const WsjtxDecodeRow &decode(int i) const;   // 0 = oldest
   void addDecodeRow(const WsjtxDecodeRow &r);  // demo fixtures and tests
+  void clearDecodes() { head_ = nDecodes_ = 0; }
 
   // Events for the alert screens. Sequence numbers start at 0 = never.
   uint32_t callingSeq = 0, callingMs = 0;

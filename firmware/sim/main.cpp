@@ -13,7 +13,15 @@
 //                                     timestamps moved to "now"; wx files are US units, converted for "si"
 //   --fixtures DIR                    offline from another folder (e.g. firmware/sim/fixtures)
 //   --relay URL                       live relay over libcurl, e.g. http://localhost:8787 (cd relay && npx wrangler dev)
+//
+// WSJT-X (ARCHITECTURE section 9): like the board, the sim listens for WSJT-X's UDP messages per the wsjtx settings
+// (multicast 224.0.0.1:2237 by default, or plain unicast on the port) and feeds them to the same core parser. Test it
+// without a radio: python3 firmware/tools/wsjtx_fake.py --speed 5.   --no-wsjtx turns the listener off.
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
+#include <sys/socket.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +56,7 @@
 #include "core/demo.h"
 #include "core/frame.h"
 #include "core/screens/registry.h"
+#include "core/screens/system.h"
 
 static App app;
 static std::mutex appMu;   // the render thread and the HTTP worker threads share `app`
@@ -56,6 +65,8 @@ static std::atomic<bool> quitting{false};
 static std::atomic<uint32_t> pendingRestartMs{0};
 static std::atomic<bool> pendingFactoryReset{false};
 static const auto t0 = std::chrono::steady_clock::now();
+static std::mutex wsjtxMu;
+static std::string wsjtxListenDesc;   // "" = not listening
 
 static uint32_t millisNow() {
   return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
@@ -119,6 +130,10 @@ class SimPlatform : public Platform {
     st.heapFree = 0;
     st.safeMode = false;
     st.clock = wallClock();
+    {
+      std::lock_guard<std::mutex> lock(wsjtxMu);
+      st.wsjtxListen = wsjtxListenDesc;
+    }
     return st;
   }
   bool saveSettings(const std::string &json) override {
@@ -274,6 +289,100 @@ static void feedLoop() {
   }
 }
 
+// ---------------------------------------------------------------- WSJT-X listener
+// The board's hal/wsjtx_udp.cpp on POSIX sockets: (re)bind when the wsjtx settings change, drop datagrams over
+// WSJTX_MAX_PACKET, parse each one under the app lock. SO_REUSEADDR/SO_REUSEPORT so it shares the port with
+// GridTracker / JTAlert / wsjtx_capture.py on the same Mac (multicast only: unicast delivery goes to one socket).
+struct WsjtxListenCfg {
+  bool on = false, unicast = false;
+  std::string addr;
+  int port = 0;
+  bool operator==(const WsjtxListenCfg &o) const {
+    return on == o.on && unicast == o.unicast && addr == o.addr && port == o.port;
+  }
+};
+
+static int wsjtxOpen(const WsjtxListenCfg &c, std::string &desc) {
+  const int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+  if (fd < 0) return -1;
+  const int one = 1;
+  setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#ifdef SO_REUSEPORT
+  setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
+#endif
+  sockaddr_in a{};
+  a.sin_family = AF_INET;
+  a.sin_port = htons((uint16_t)c.port);
+  a.sin_addr.s_addr = htonl(INADDR_ANY);
+  if (bind(fd, (sockaddr *)&a, sizeof a) != 0) {
+    printf("sim: WSJT-X: cannot bind UDP port %d (%s)\n", c.port, strerror(errno));
+    close(fd);
+    return -1;
+  }
+  char buf[64];
+  if (c.unicast) {
+    snprintf(buf, sizeof buf, "unicast 127.0.0.1:%d", c.port);
+  } else {
+    ip_mreq m{};
+    m.imr_multiaddr.s_addr = inet_addr(c.addr.c_str());
+    m.imr_interface.s_addr = htonl(INADDR_ANY);
+    if (setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &m, sizeof m) != 0) {
+      printf("sim: WSJT-X: cannot join %s (%s)\n", c.addr.c_str(), strerror(errno));
+      close(fd);
+      return -1;
+    }
+    snprintf(buf, sizeof buf, "%s:%d", c.addr.c_str(), c.port);
+  }
+  desc = buf;
+  printf("sim: WSJT-X: listening on %s\n", buf);
+  return fd;
+}
+
+static void wsjtxLoop() {
+  int fd = -1;
+  WsjtxListenCfg cur;
+  uint32_t retryAt = 0;
+  uint8_t buf[2048];
+  while (!quitting) {
+    WsjtxListenCfg want;
+    {
+      std::lock_guard<std::mutex> lock(appMu);
+      const Settings &s = app.settings.get();
+      want.on = s.wsjtxEnabled;
+      want.unicast = s.wsjtxUnicast;
+      want.addr = s.wsjtxAddr;
+      want.port = s.wsjtxPort;
+    }
+    const uint32_t now = millisNow();
+    if (fd >= 0 && !(want == cur)) {
+      close(fd);
+      fd = -1;
+      std::lock_guard<std::mutex> lock(wsjtxMu);
+      wsjtxListenDesc.clear();
+      printf("sim: WSJT-X: settings changed, listener restarted\n");
+    }
+    if (fd < 0 && want.on && (int32_t)(now - retryAt) >= 0) {
+      std::string desc;
+      fd = wsjtxOpen(want, desc);
+      cur = want;
+      retryAt = now + 10000;
+      std::lock_guard<std::mutex> lock(wsjtxMu);
+      wsjtxListenDesc = fd >= 0 ? desc : "";
+    }
+    if (fd < 0) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(250));
+      continue;
+    }
+    pollfd p{fd, POLLIN, 0};
+    if (poll(&p, 1, 250) <= 0) continue;
+    const ssize_t n = recv(fd, buf, sizeof buf, 0);
+    if (n <= 0 || n > (ssize_t)WSJTX_MAX_PACKET) continue;   // the board's queue slots are WSJTX_MAX_PACKET bytes
+    std::lock_guard<std::mutex> lock(appMu);
+    app.wsjtxPacket(buf, (size_t)n, millisNow());
+  }
+  if (fd >= 0) close(fd);
+}
+
 // ---------------------------------------------------------------- terminal preview
 static void drawAnsi(const Frame &f) {
   std::string out = "\x1b[H";   // home; two pixel rows per text line with the upper-half block
@@ -343,6 +452,31 @@ struct DumpCase {
   DataTweak tweak;            // changes to the demo data (nullptr = none)
   uint32_t showMs;            // boot sequence only
 };
+
+static void wsjtxBand(DataStore &d, uint64_t hz, const char *mode, const char *band) {
+  WsjtxClient &c = d.wsjtx.clients[0];
+  c.st.dialHz = hz;
+  snprintf(c.st.mode, sizeof c.st.mode, "%s", mode);
+  snprintf(c.band, sizeof c.band, "%s", band);
+}
+
+// Replaces the demo decode rows (the decodes screen re-reads calls from the parsed message).
+static void wsjtxRows(DataStore &d, std::initializer_list<std::pair<const char *, int>> rows,
+                      std::initializer_list<DecodeClass> kinds) {
+  WsjtxState &w = d.wsjtx;
+  w.clearDecodes();
+  auto k = kinds.begin();
+  for (const auto &x : rows) {
+    WsjtxDecodeRow r;
+    r.snr = (int16_t)x.second;
+    snprintf(r.band, sizeof r.band, "20M");
+    snprintf(r.mode, sizeof r.mode, "~");
+    snprintf(r.text, sizeof r.text, "%s", x.first);
+    parseFtMessage(r.text, r.msg);
+    r.cls = *k++;
+    w.addDecodeRow(r);
+  }
+}
 
 static void wxCode(DataStore &d, int code, bool day) {
   d.wx.cur.code = code;
@@ -460,9 +594,57 @@ static int dumpFrames(const std::string &out) {
          d.space.r = 3;
        },
        0},
+      // WSJT-X (demo: transmitting on 14.074 FT8, K9ABC calling, K9ABC logged)
+      {"onair", "onair", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"onair_p2", "onair", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"onair_dim", "onair", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"onair_40m", "onair", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wsjtxBand(d, 7074000, "FT4", "40M"); }, 0},
+      {"onair_40m_p2", "onair", nullptr, T, N, 0, 1, VARIANT, [](DataStore &d) { wsjtxBand(d, 7074000, "FT4", "40M"); },
+       0},
+      {"onair_msk", "onair", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wsjtxBand(d, 50260000, "MSK144", "6M"); },
+       0},
+      {"decodes", "decodes", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"decodes_compact", "decodes", "{\"wsjtx\":{\"compactDecodes\":true}}", T, N, 0, 0, VARIANT, nullptr, 0},
+      {"decodes_long", "decodes", nullptr, T, N, 0, 0, VARIANT,
+       [](DataStore &d) {
+         wsjtxRows(d, {{"CQ PJ4/K1ABC", -15}, {"CQ KH6/W9XYZ/P", 2}, {"W2MXL 3D2/K1ABCD", -9}},
+                   {DecodeClass::Cq, DecodeClass::Watch, DecodeClass::Me});
+       },
+       0},
+      {"decode_call", "decode_call", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"decode_call_dim", "decode_call", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"decode_call_long", "decode_call", nullptr, T, N, 0, 0, VARIANT,
+       [](DataStore &d) { snprintf(d.wsjtx.callingCall, sizeof d.wsjtx.callingCall, "VE3/K9ABC"); }, 0},
+      {"logged", "logged", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"logged_long", "logged", nullptr, T, N, 0, 0, VARIANT,
+       [](DataStore &d) { snprintf(d.wsjtx.logged.call, sizeof d.wsjtx.logged.call, "KH6/W9XYZ/P"); }, 0},
   };
+  // System screens (not in the rotation): for the frame gallery and review only, "screen": "system".
+  struct SysCase {
+    const char *name;
+    int kind, page;
+    uint32_t value;
+  };
+  static const SysCase sys[] = {{"sys_wifi_setup", 0, 0, 0}, {"sys_wifi_setup_p2", 0, 1, 0},
+                                {"sys_no_wifi", 1, 0, 5 * 60000}, {"sys_safe_mode", 2, 0, 0},
+                                {"sys_updating", 3, 0, 42}};
   JsonDocument doc;
   JsonArray frames = doc["frames"].to<JsonArray>();
+  for (const SysCase &c : sys) {
+    SettingsStore st;
+    Frame f;
+    if (c.kind == 0) renderWifiSetup(f, c.page, WIFI_AP_SSID);
+    else if (c.kind == 1) renderNoWifi(f, c.value);
+    else if (c.kind == 2) renderSafeMode(f, st.get());
+    else renderUpdating(f, (int)c.value);
+    uint8_t rgb565[FRAME_RGB565_BYTES];
+    frameToRgb565(f, rgb565);
+    JsonObject o = frames.add<JsonObject>();
+    o["name"] = c.name;
+    o["screen"] = "system";
+    o["main"] = false;
+    o["rgb565"] = base64Encode(rgb565, sizeof rgb565);
+  }
   size_t nScreens;
   const ScreenDef *const *all = allScreens(nScreens);
   std::vector<bool> covered(nScreens, false);
@@ -560,7 +742,8 @@ static int dumpFrames(const std::string &out) {
     fprintf(stderr, "dump: cannot write %s\n", out.c_str());
     return 1;
   }
-  printf("wrote %zu frames and %zu screens to %s\n", sizeof cases / sizeof cases[0], nScreens, out.c_str());
+  printf("wrote %zu frames and %zu screens to %s\n", sizeof cases / sizeof cases[0] + sizeof sys / sizeof sys[0],
+         nScreens, out.c_str());
   return 0;
 }
 
@@ -578,7 +761,7 @@ static void handleApi(const httplib::Request &req, httplib::Response &res) {
 
 static void usage() {
   printf("usage: sb-sim [--port N] [--data DIR] [--settings FILE] [--ansi] [--fixtures DIR | --relay URL]\n"
-         "              [--dump-frames OUT.json]\n");
+         "              [--no-wsjtx] [--dump-frames OUT.json]\n");
 }
 
 int main(int argc, char **argv) {
@@ -589,7 +772,7 @@ int main(int argc, char **argv) {
   settingsPath = here + "/settings.json";
   fixturesDir = here + "/../../relay/test/fixtures/board";
   std::string dumpOut;
-  bool ansi = false;
+  bool ansi = false, wsjtx = true;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
     const bool more = i + 1 < argc;
@@ -600,6 +783,7 @@ int main(int argc, char **argv) {
     else if (a == "--fixtures" && more) fixturesDir = argv[++i];
     else if (a == "--relay" && more) relayBase = argv[++i];
     else if (a == "--ansi") ansi = true;
+    else if (a == "--no-wsjtx") wsjtx = false;
     else {
       usage();
       return a == "-h" || a == "--help" ? 0 : 2;
@@ -639,6 +823,8 @@ int main(int argc, char **argv) {
   signal(SIGINT, [](int) { quitting = true; });
   std::thread render(renderLoop, ansi);
   std::thread feeder(feedLoop);
+  std::thread wsjtxListener;
+  if (wsjtx) wsjtxListener = std::thread(wsjtxLoop);
   std::thread stopper([&srv] {
     while (!quitting) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     srv.stop();
@@ -658,6 +844,7 @@ int main(int argc, char **argv) {
   quitting = true;
   render.join();
   feeder.join();
+  if (wsjtxListener.joinable()) wsjtxListener.join();
   stopper.join();
   curl_global_cleanup();
   return 0;
