@@ -156,8 +156,15 @@ static bool validateValue(const SchemaKey &k, JsonVariant v, std::string &msg) {
                              k.itemMaxLen > 0 ? k.itemMaxLen : 10),
                    false;
           item.set(s.c_str());
-        } else if (k.itemMaxLen >= 0 && (int)utf8Len(s.c_str()) > k.itemMaxLen) {
-          return msg = fmt("%s: entry %d is longer than %d characters.", label, i, k.itemMaxLen), false;
+        } else {
+          // strings: optional per-entry case and pattern (wsjtx.watchDxcc, watchGrids)
+          if (k.upper) upperInPlace(s);
+          if (k.lower) lowerInPlace(s);
+          if (k.itemMaxLen >= 0 && (int)utf8Len(s.c_str()) > k.itemMaxLen)
+            return msg = fmt("%s: entry %d is longer than %d characters.", label, i, k.itemMaxLen), false;
+          if (k.pattern && !minireMatch(k.pattern, s.c_str()))
+            return msg = fmt("%s: \"%s\" is not in the right form.", label, s.c_str()), false;
+          if (k.upper || k.lower) item.set(s.c_str());
         }
       }
       return true;
@@ -567,6 +574,17 @@ void SettingsStore::rebuild() {
     c.dwell = e["dwell"] | 8;
     s.screens.push_back(c);
   }
+  JsonObjectConst wj = doc_["wsjtx"];
+  s.wsjtxEnabled = wj["enabled"] | true;
+  s.wsjtxUnicast = strcmp(wj["mode"] | "multicast", "unicast") == 0;
+  s.wsjtxAddr = wj["addr"] | "224.0.0.1";
+  s.wsjtxPort = wj["port"] | 2237;
+  s.highlightCall = wj["highlightCall"] | "";
+  for (const char *k : {"watchCalls", "watchDxcc", "watchGrids"}) {
+    std::vector<std::string> &dst = !strcmp(k, "watchCalls") ? s.watchCalls : !strcmp(k, "watchDxcc") ? s.watchDxcc : s.watchGrids;
+    for (JsonVariantConst c : wj[k].as<JsonArrayConst>()) dst.push_back(c.as<const char *>());
+  }
+  s.compactDecodes = wj["compactDecodes"] | false;
   JsonObjectConst dp = doc_["display"];
   s.brightDay = (uint8_t)std::min<int>(dp["brightDay"] | (int)BRIGHTNESS_DAY_DEFAULT, BRIGHTNESS_CAP);
   s.brightNight = (uint8_t)std::min<int>(dp["brightNight"] | (int)BRIGHTNESS_NIGHT_DEFAULT, s.brightDay);

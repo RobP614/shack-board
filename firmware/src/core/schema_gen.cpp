@@ -4,6 +4,7 @@
 static const char *const ENUM_station_tz[] = {"America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Halifax", "Europe/London", "Europe/Berlin", "Australia/Sydney", "UTC"};
 static const char *const ENUM_station_bigTime[] = {"utc", "local"};
 static const char *const ENUM_location_units[] = {"us", "si"};
+static const char *const ENUM_wsjtx_mode[] = {"multicast", "unicast"};
 static const char *const ENUM_display_clockStyle[] = {"callsign", "big"};
 static const char *const ENUM_display_theme[] = {"amber", "green", "white"};
 static const char *const ENUM_alerts_flareClass[] = {"C", "M", "X"};
@@ -24,6 +25,15 @@ const SchemaKey SCHEMA_KEYS[] = {
   {"location", "units", "Units", SType::Enum, "\"us\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_location_units, 2, -1, -1, -1, nullptr},
   {"location", "nwsAlerts", "Severe weather alerts", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
   {"location", "imagingCloudMax", "Clear enough for astrophotography", SType::Int, "30", true, 0, true, 100, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"wsjtx", "enabled", "Show WSJT-X on the board", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"wsjtx", "mode", "How WSJT-X reaches the board", SType::Enum, "\"multicast\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_wsjtx_mode, 2, -1, -1, -1, nullptr},
+  {"wsjtx", "addr", "Shared address", SType::String, "\"224.0.0.1\"", false, 0, false, 0, -1, 15, "^(22[4-9]|23[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$", false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"wsjtx", "port", "UDP port", SType::Int, "2237", true, 1024, true, 65535, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"wsjtx", "highlightCall", "Also alert me for this call", SType::String, "\"\"", false, 0, false, 0, -1, 10, "^[A-Z0-9/]*$", true, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"wsjtx", "watchCalls", "Stations to watch for", SType::Calls, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 20, 10, -1, nullptr},
+  {"wsjtx", "watchDxcc", "Countries to watch for (call prefixes)", SType::Strings, "[]", false, 0, false, 0, -1, -1, "^[A-Z0-9]{1,5}$", true, false, nullptr, 0, 20, 5, -1, nullptr},
+  {"wsjtx", "watchGrids", "Grid squares to watch for", SType::Strings, "[]", false, 0, false, 0, -1, -1, "^[A-R]{2}([0-9]{2})?$", true, false, nullptr, 0, 20, 4, -1, nullptr},
+  {"wsjtx", "compactDecodes", "Small-print decodes", SType::Bool, "false", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
   {"display", "brightDay", "Daytime brightness", SType::Int, "90", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, nullptr},
   {"display", "brightNight", "Night brightness", SType::Int, "38", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, "brightDay"},
   {"display", "quietStart", "Quiet hours start", SType::Time, "\"22:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
@@ -84,38 +94,73 @@ const char SCHEMA_JSON[] =
   "s. United States only.\"},\"imagingCloudMax\":{\"label\":\"Clear enough for astrophotography\",\"type\":\"int\""
   ",\"default\":30,\"min\":0,\"max\":100,\"slider\":true,\"lowLabel\":\"0% (only perfectly clear)\",\"highLabel\":\"10"
   "0%\",\"help\":\"The night sky screen says IMAGING: GO when tonight's cloud cover, during full darkness, "
-  "is at or below this percent. 30 is a good start.\"}},\"screens\":{\"enabled\":{\"label\":\"Show in rotation\""
-  ",\"type\":\"bool\",\"default\":true,\"help\":\"Turn a screen off to skip it. Screens with no fresh data skip "
-  "themselves.\"},\"dwell\":{\"label\":\"Seconds on screen\",\"type\":\"int\",\"default\":8,\"min\":3,\"max\":120,\"help\""
-  ":\"How long the board stays on this screen before moving on. From 3 to 120 seconds.\"}},\"display\":{\"br"
-  "ightDay\":{\"label\":\"Daytime brightness\",\"type\":\"int\",\"default\":90,\"min\":1,\"max\":255,\"cap\":90,\"slider\""
-  ":true,\"help\":\"How bright the board is during the day. The board has a built-in limit to keep it comf"
-  "ortable and cool.\"},\"brightNight\":{\"label\":\"Night brightness\",\"type\":\"int\",\"default\":38,\"min\":1,\"max"
-  "\":255,\"cap\":90,\"slider\":true,\"maxKey\":\"brightDay\",\"help\":\"How bright the board is during quiet hours"
-  ". Cannot be brighter than the daytime setting.\"},\"quietStart\":{\"label\":\"Quiet hours start\",\"type\":\"t"
-  "ime\",\"default\":\"22:00\",\"help\":\"When the board dims for the night.\"},\"quietEnd\":{\"label\":\"Quiet hours"
-  " end\",\"type\":\"time\",\"default\":\"07:00\",\"help\":\"When the board goes back to full daytime brightness.\"}"
-  ",\"clockStyle\":{\"label\":\"Clock style\",\"type\":\"enum\",\"default\":\"callsign\",\"enum\":[{\"v\":\"callsign\",\"l\":"
-  "\"Call sign on top, time below\"},{\"v\":\"big\",\"l\":\"Giant time, no call sign\"}],\"help\":\"Call sign on top"
-  " shows your call in a bar over the time. Giant time drops the call sign so the time can be as large "
-  "as the board allows, easiest to read from across the room.\"},\"theme\":{\"label\":\"Main text color\",\"typ"
-  "e\":\"enum\",\"default\":\"amber\",\"enum\":[{\"v\":\"amber\",\"l\":\"Amber\"},{\"v\":\"green\",\"l\":\"Green\"},{\"v\":\"white\""
-  ",\"l\":\"White\"}],\"help\":\"The color of the main text. Amber is easiest on the eyes at night.\"},\"scrollS"
-  "peed\":{\"label\":\"Scroll speed\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":10,\"slider\":true,\"lowLabel\":\"Sl"
-  "ow\",\"highLabel\":\"Fast\",\"help\":\"How fast long messages scroll. 1 is slowest, 10 is fastest.\"},\"custom"
-  "Text\":{\"label\":\"My own messages\",\"type\":\"strings\",\"default\":[],\"maxItems\":8,\"itemMaxLen\":64,\"help\":\""
-  "Short messages that scroll across the board, such as a club net reminder or a favorite saying. Up to"
-  " 8, each up to 64 characters. Use the Screens tab to turn the messages screen on.\"}},\"alerts\":{\"kThr"
-  "eshold\":{\"label\":\"Geomagnetic storm alert at Kp\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":9,\"help\":\"Th"
-  "e space weather screen comes on when the planetary K index reaches this number. 5 is a minor storm ("
-  "NOAA G1): HF gets noisy and aurora may be seen up north. Lower it to hear about smaller disturbances"
-  ".\"},\"flareClass\":{\"label\":\"Solar flare alert at class\",\"type\":\"enum\",\"default\":\"M\",\"enum\":[{\"v\":\"C\","
-  "\"l\":\"C (small, frequent)\"},{\"v\":\"M\",\"l\":\"M (medium)\"},{\"v\":\"X\",\"l\":\"X (large, rare)\"}],\"help\":\"The s"
-  "pace weather screen comes on when the sun's X-ray output reaches this flare class. M and X flares ca"
-  "n black out HF on the daylight side of the earth for minutes to hours.\"}},\"system\":{\"updateChannel\":"
-  "{\"label\":\"Software updates\",\"type\":\"enum\",\"default\":\"stable\",\"enum\":[{\"v\":\"stable\",\"l\":\"Stable (reco"
-  "mmended)\"},{\"v\":\"beta\",\"l\":\"Beta (test versions first)\"}],\"help\":\"Stable is for everyday use. Beta g"
-  "ets new versions earlier but may have rough edges.\"},\"pagePassword\":{\"label\":\"Password for this page"
-  "\",\"type\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional. If you set one, the board asks for it b"
-  "efore it lets you save anything. The user name is admin. The password is never shown here. Remove it"
-  " to turn the check off.\"}}}";
+  "is at or below this percent. 30 is a good start.\"}},\"wsjtx\":{\"enabled\":{\"label\":\"Show WSJT-X on the "
+  "board\",\"type\":\"bool\",\"default\":true,\"help\":\"On shows ON AIR while you transmit, the stations you can"
+  " work, and a CALLING YOU alert when someone answers you. It needs WSJT-X on your computer to send it"
+  "s UDP messages to the board (the next setting tells you how).\"},\"mode\":{\"label\":\"How WSJT-X reaches "
+  "the board\",\"type\":\"enum\",\"default\":\"multicast\",\"enum\":[{\"v\":\"multicast\",\"l\":\"Shared address 224.0.0."
+  "1 (recommended)\"},{\"v\":\"unicast\",\"l\":\"Straight to this board only\"}],\"help\":\"In WSJT-X open File > S"
+  "ettings > Reporting. Under UDP Server type 224.0.0.1 and set the UDP Server port number to 2237 (or "
+  "the port below). Under Outgoing interfaces tick your home network adapter (Ethernet or Wi-Fi), and l"
+  "eave Multicast TTL at 1. Accept UDP requests is not needed. Click OK. With the shared address, JTAle"
+  "rt and GridTracker keep working: set them to listen on 224.0.0.1, port 2237, too (both have a multic"
+  "ast option). Use Straight to this board only if the shared address does not work on your network: th"
+  "en type this board's address (shown at the top of this page) in the UDP Server box instead, and JTAl"
+  "ert and GridTracker can no longer hear WSJT-X.\"},\"addr\":{\"label\":\"Shared address\",\"type\":\"string\",\"d"
+  "efault\":\"224.0.0.1\",\"maxLen\":15,\"pattern\":\"^(22[4-9]|23[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-"
+  "9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?["
+  "0-9])$\",\"placeholder\":\"224.0.0.1\",\"help\":\"The address you typed in the UDP Server box in WSJT-X. Lea"
+  "ve it at 224.0.0.1 unless you chose a different one there. Only used with the shared address.\"},\"por"
+  "t\":{\"label\":\"UDP port\",\"type\":\"int\",\"default\":2237,\"min\":1024,\"max\":65535,\"help\":\"The UDP Server por"
+  "t number in WSJT-X. 2237 is what WSJT-X uses unless you changed it.\"},\"highlightCall\":{\"label\":\"Also"
+  " alert me for this call\",\"type\":\"string\",\"default\":\"\",\"maxLen\":10,\"upper\":true,\"pattern\":\"^[A-Z0-9/]"
+  "*$\",\"help\":\"Optional. Another call sign that should count as yours, such as a club or special event "
+  "call you operate. Messages to it light up in yellow and bring up the CALLING YOU alert, like your ow"
+  "n call.\"},\"watchCalls\":{\"label\":\"Stations to watch for\",\"type\":\"calls\",\"default\":[],\"maxItems\":20,\"i"
+  "temMaxLen\":10,\"addLabel\":\"+ Add a call sign\",\"help\":\"Friends, nets or DXpeditions you want to see. T"
+  "heir decodes are shown in purple. Up to 20.\"},\"watchDxcc\":{\"label\":\"Countries to watch for (call pre"
+  "fixes)\",\"type\":\"strings\",\"default\":[],\"maxItems\":20,\"itemMaxLen\":5,\"upper\":true,\"pattern\":\"^[A-Z0-9]"
+  "{1,5}$\",\"addLabel\":\"+ Add a prefix\",\"placeholder\":\"JA\",\"help\":\"The start of the call signs from a co"
+  "untry you want, such as JA for Japan, VK for Australia or VP8 for the Falklands. Any decode from a c"
+  "all that starts this way is shown in purple. Up to 20.\"},\"watchGrids\":{\"label\":\"Grid squares to watc"
+  "h for\",\"type\":\"strings\",\"default\":[],\"maxItems\":20,\"itemMaxLen\":4,\"upper\":true,\"pattern\":\"^[A-R]{2}("
+  "[0-9]{2})?$\",\"addLabel\":\"+ Add a grid\",\"placeholder\":\"IL18\",\"help\":\"A grid field (2 letters, like IL"
+  ") or square (4 characters, like IL18). A CQ or reply that gives one of these is shown in purple. Up "
+  "to 20.\"},\"compactDecodes\":{\"label\":\"Small-print decodes\",\"type\":\"bool\",\"default\":false,\"help\":\"Off s"
+  "hows three stations in large letters: the ones calling CQ, the ones you watch for, and anyone callin"
+  "g you. On shows the last four full messages in tiny letters, like the WSJT-X window. The tiny letter"
+  "s are much harder to read from your chair.\"}},\"screens\":{\"enabled\":{\"label\":\"Show in rotation\",\"type"
+  "\":\"bool\",\"default\":true,\"help\":\"Turn a screen off to skip it. Screens with no fresh data skip themse"
+  "lves.\"},\"dwell\":{\"label\":\"Seconds on screen\",\"type\":\"int\",\"default\":8,\"min\":3,\"max\":120,\"help\":\"How "
+  "long the board stays on this screen before moving on. From 3 to 120 seconds.\"}},\"display\":{\"brightDa"
+  "y\":{\"label\":\"Daytime brightness\",\"type\":\"int\",\"default\":90,\"min\":1,\"max\":255,\"cap\":90,\"slider\":true,"
+  "\"help\":\"How bright the board is during the day. The board has a built-in limit to keep it comfortabl"
+  "e and cool.\"},\"brightNight\":{\"label\":\"Night brightness\",\"type\":\"int\",\"default\":38,\"min\":1,\"max\":255,"
+  "\"cap\":90,\"slider\":true,\"maxKey\":\"brightDay\",\"help\":\"How bright the board is during quiet hours. Cann"
+  "ot be brighter than the daytime setting.\"},\"quietStart\":{\"label\":\"Quiet hours start\",\"type\":\"time\",\""
+  "default\":\"22:00\",\"help\":\"When the board dims for the night.\"},\"quietEnd\":{\"label\":\"Quiet hours end\","
+  "\"type\":\"time\",\"default\":\"07:00\",\"help\":\"When the board goes back to full daytime brightness.\"},\"cloc"
+  "kStyle\":{\"label\":\"Clock style\",\"type\":\"enum\",\"default\":\"callsign\",\"enum\":[{\"v\":\"callsign\",\"l\":\"Call "
+  "sign on top, time below\"},{\"v\":\"big\",\"l\":\"Giant time, no call sign\"}],\"help\":\"Call sign on top shows"
+  " your call in a bar over the time. Giant time drops the call sign so the time can be as large as the"
+  " board allows, easiest to read from across the room.\"},\"theme\":{\"label\":\"Main text color\",\"type\":\"en"
+  "um\",\"default\":\"amber\",\"enum\":[{\"v\":\"amber\",\"l\":\"Amber\"},{\"v\":\"green\",\"l\":\"Green\"},{\"v\":\"white\",\"l\":\""
+  "White\"}],\"help\":\"The color of the main text. Amber is easiest on the eyes at night.\"},\"scrollSpeed\":"
+  "{\"label\":\"Scroll speed\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":10,\"slider\":true,\"lowLabel\":\"Slow\",\"h"
+  "ighLabel\":\"Fast\",\"help\":\"How fast long messages scroll. 1 is slowest, 10 is fastest.\"},\"customText\":"
+  "{\"label\":\"My own messages\",\"type\":\"strings\",\"default\":[],\"maxItems\":8,\"itemMaxLen\":64,\"help\":\"Short "
+  "messages that scroll across the board, such as a club net reminder or a favorite saying. Up to 8, ea"
+  "ch up to 64 characters. Use the Screens tab to turn the messages screen on.\"}},\"alerts\":{\"kThreshold"
+  "\":{\"label\":\"Geomagnetic storm alert at Kp\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":9,\"help\":\"The spac"
+  "e weather screen comes on when the planetary K index reaches this number. 5 is a minor storm (NOAA G"
+  "1): HF gets noisy and aurora may be seen up north. Lower it to hear about smaller disturbances.\"},\"f"
+  "lareClass\":{\"label\":\"Solar flare alert at class\",\"type\":\"enum\",\"default\":\"M\",\"enum\":[{\"v\":\"C\",\"l\":\"C"
+  " (small, frequent)\"},{\"v\":\"M\",\"l\":\"M (medium)\"},{\"v\":\"X\",\"l\":\"X (large, rare)\"}],\"help\":\"The space w"
+  "eather screen comes on when the sun's X-ray output reaches this flare class. M and X flares can blac"
+  "k out HF on the daylight side of the earth for minutes to hours.\"}},\"system\":{\"updateChannel\":{\"labe"
+  "l\":\"Software updates\",\"type\":\"enum\",\"default\":\"stable\",\"enum\":[{\"v\":\"stable\",\"l\":\"Stable (recommende"
+  "d)\"},{\"v\":\"beta\",\"l\":\"Beta (test versions first)\"}],\"help\":\"Stable is for everyday use. Beta gets ne"
+  "w versions earlier but may have rough edges.\"},\"pagePassword\":{\"label\":\"Password for this page\",\"typ"
+  "e\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional. If you set one, the board asks for it before "
+  "it lets you save anything. The user name is admin. The password is never shown here. Remove it to tu"
+  "rn the check off.\"}}}";

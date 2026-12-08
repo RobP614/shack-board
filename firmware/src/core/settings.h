@@ -54,6 +54,13 @@ struct Settings {
   // alerts
   int kThreshold = 5;
   char flareClass = 'M';   // 'C' 'M' 'X'
+  // wsjtx (SPEC section 4): UDP from WSJT-X, multicast group addr:port, or unicast to the board on port
+  bool wsjtxEnabled = true, wsjtxUnicast = false;
+  std::string wsjtxAddr = "224.0.0.1";
+  int wsjtxPort = 2237;
+  std::string highlightCall;   // treated like station.call (yellow, CALLING YOU)
+  std::vector<std::string> watchCalls, watchDxcc, watchGrids;   // magenta: call, call prefix, grid field/square
+  bool compactDecodes = false;  // decodes screen: v1 four-line S5 view instead of the callsign view
   std::vector<ScreenCfg> screens;   // document order; unknown ids included (rotation ignores them)
   uint8_t brightDay = 90, brightNight = 38;
   int quietStartMin = 22 * 60, quietEndMin = 7 * 60;

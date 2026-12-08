@@ -19,7 +19,7 @@ TYPES = {"string": "String", "bool": "Bool", "int": "Int", "enum": "Enum", "date
          "calls": "Calls", "strings": "Strings", "secret": "Secret"}
 VALIDATION_FIELDS = {"type", "default", "min", "max", "minLen", "maxLen", "pattern", "upper", "lower", "enum",
                      "maxItems", "itemMaxLen", "cap", "maxKey"}
-UI_FIELDS = {"label", "help", "slider", "placeholder", "lowLabel", "highLabel"}
+UI_FIELDS = {"label", "help", "slider", "placeholder", "lowLabel", "highLabel", "addLabel"}
 REGEX_CHARS = set("^$[]()?*+{}|.\\-,") | set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_ ")
 
 

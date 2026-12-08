@@ -47,6 +47,27 @@
     "imagingCloudMax": {"label": "Clear enough for astrophotography", "type": "int", "default": 30, "min": 0, "max": 100, "slider": true, "lowLabel": "0% (only perfectly clear)", "highLabel": "100%",
       "help": "The night sky screen says IMAGING: GO when tonight's cloud cover, during full darkness, is at or below this percent. 30 is a good start."}
   },
+  "wsjtx": {
+    "enabled": {"label": "Show WSJT-X on the board", "type": "bool", "default": true,
+      "help": "On shows ON AIR while you transmit, the stations you can work, and a CALLING YOU alert when someone answers you. It needs WSJT-X on your computer to send its UDP messages to the board (the next setting tells you how)."},
+    "mode": {"label": "How WSJT-X reaches the board", "type": "enum", "default": "multicast",
+      "enum": [{"v": "multicast", "l": "Shared address 224.0.0.1 (recommended)"}, {"v": "unicast", "l": "Straight to this board only"}],
+      "help": "In WSJT-X open File > Settings > Reporting. Under UDP Server type 224.0.0.1 and set the UDP Server port number to 2237 (or the port below). Under Outgoing interfaces tick your home network adapter (Ethernet or Wi-Fi), and leave Multicast TTL at 1. Accept UDP requests is not needed. Click OK. With the shared address, JTAlert and GridTracker keep working: set them to listen on 224.0.0.1, port 2237, too (both have a multicast option). Use Straight to this board only if the shared address does not work on your network: then type this board's address (shown at the top of this page) in the UDP Server box instead, and JTAlert and GridTracker can no longer hear WSJT-X."},
+    "addr": {"label": "Shared address", "type": "string", "default": "224.0.0.1", "maxLen": 15, "pattern": "^(22[4-9]|23[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$", "placeholder": "224.0.0.1",
+      "help": "The address you typed in the UDP Server box in WSJT-X. Leave it at 224.0.0.1 unless you chose a different one there. Only used with the shared address."},
+    "port": {"label": "UDP port", "type": "int", "default": 2237, "min": 1024, "max": 65535,
+      "help": "The UDP Server port number in WSJT-X. 2237 is what WSJT-X uses unless you changed it."},
+    "highlightCall": {"label": "Also alert me for this call", "type": "string", "default": "", "maxLen": 10, "upper": true, "pattern": "^[A-Z0-9/]*$",
+      "help": "Optional. Another call sign that should count as yours, such as a club or special event call you operate. Messages to it light up in yellow and bring up the CALLING YOU alert, like your own call."},
+    "watchCalls": {"label": "Stations to watch for", "type": "calls", "default": [], "maxItems": 20, "itemMaxLen": 10, "addLabel": "+ Add a call sign",
+      "help": "Friends, nets or DXpeditions you want to see. Their decodes are shown in purple. Up to 20."},
+    "watchDxcc": {"label": "Countries to watch for (call prefixes)", "type": "strings", "default": [], "maxItems": 20, "itemMaxLen": 5, "upper": true, "pattern": "^[A-Z0-9]{1,5}$", "addLabel": "+ Add a prefix", "placeholder": "JA",
+      "help": "The start of the call signs from a country you want, such as JA for Japan, VK for Australia or VP8 for the Falklands. Any decode from a call that starts this way is shown in purple. Up to 20."},
+    "watchGrids": {"label": "Grid squares to watch for", "type": "strings", "default": [], "maxItems": 20, "itemMaxLen": 4, "upper": true, "pattern": "^[A-R]{2}([0-9]{2})?$", "addLabel": "+ Add a grid", "placeholder": "IL18",
+      "help": "A grid field (2 letters, like IL) or square (4 characters, like IL18). A CQ or reply that gives one of these is shown in purple. Up to 20."},
+    "compactDecodes": {"label": "Small-print decodes", "type": "bool", "default": false,
+      "help": "Off shows three stations in large letters: the ones calling CQ, the ones you watch for, and anyone calling you. On shows the last four full messages in tiny letters, like the WSJT-X window. The tiny letters are much harder to read from your chair."}
+  },
   "screens": {
     "enabled": {"label": "Show in rotation", "type": "bool", "default": true,
       "help": "Turn a screen off to skip it. Screens with no fresh data skip themselves."},
