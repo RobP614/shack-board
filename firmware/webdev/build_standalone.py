@@ -26,7 +26,10 @@ scripts = (
     "<script>\n" + safe_js(app) + "\n</script>"
 )
 page = page.replace('<script src="app.js"></script>', scripts)
-page = page.replace("<title>Shack Board Setup</title>", "<title>Shack Board Setup (demo)</title>")
+page = page.replace("<title>Shack Board Setup</title>", "<title>Shack Board Setup (demo)</title>\n"
+    '<meta name="claude:search" content="Demo of the setup page for a 64 by 32 LED ham radio shack display. '
+    'Shows a live LED-dot preview of the board and tabs for station, screens, display and system settings, '
+    'running against sample data with no board connected. Dark, large-print, phone-first settings app.">')
 out.parent.mkdir(exist_ok=True)
 out.write_text(page)
 print(f"wrote {out} ({out.stat().st_size} bytes)")
