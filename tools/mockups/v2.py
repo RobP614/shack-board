@@ -352,8 +352,7 @@ def testcard():
     cv = Canvas(); cv.text("RISE 12%", 1, 0, WHT); cv.text("RISE 12", 1, 10, WHT, F5)
     cv.text("RISE 12% W2MXL", 1, 19, WHT, S5); cv.text("RISE 12% W2MXL", 1, 26, WHT, F3)
     cv2 = Canvas(); cv2.text("80-40 GOOD", 1, ROW[0], GRN); cv2.text("17-15 FAIR", 1, ROW[1], YEL); cv2.text("12-10 POOR", 1, ROW[2], RED)
-    cv3 = Canvas(); cv3.text("R A K 8 B", 1, ROW[0], WHT); cv3.text("0 O D Q 5 S", 1, ROW[1], AMB); cv3.text("TEAL GRAY", 1, ROW[2], TEAL)
-    cv3.rect(42, 23, 63, 30, BLK); cv3.text("GRAY", 38, ROW[2], GRY)
+    cv3 = Canvas(); cv3.text("R A K 8 B", 1, ROW[0], WHT); cv3.text("0 O D Q 5 S", 1, ROW[1], AMB); cv3.text("TEAL", 1, ROW[2], TEAL); rtext(cv3, "GRAY", 62, ROW[2], GRY)
     return [('', cv, 5000), ('_p2', cv2, 5000), ('_p3', cv3, 5000)]
 
 def decodes_compact():

@@ -1,0 +1,247 @@
+# Legibility rules for the W2MXL Shack Board
+
+Status: **proposal for Rob to approve.** Nothing here is in the firmware yet. Everything below was judged
+from pixel-exact mockups, 10x LED previews and a defocus ("squint") simulation, not on the panel. The
+first step after approval is the hardware test card (section 9).
+
+## Summary (one page)
+
+**Viewer and panel.** Bob, 75, at a desk 60 to 100 cm from a 64x32 P3 panel (3 mm pitch, 192 x 96 mm).
+
+**Main problems in the v1 screens**
+
+1. Almost all text is the 3x5 font with 1-px strokes. On an LED matrix a 1-px stroke is a row of separate
+   dots, not a line, and at 3x5 several glyphs differ by a single dot (R / K, 2 / Z, 5 / S, 0 / O / D).
+   The bold checker finds 601 thin-stroke violations in the 13 v1 frames and none in v2.
+2. Too much per screen: four or five lines of up to 16 characters, so nothing is large.
+3. Meaning carried by color alone: forecast blocks (yellow / white / teal squares), band day/night blocks.
+4. Symbols that do not survive at 3x5: `%` (reads as a Z), the `12` in "MOON 12%".
+5. Header titles in the smallest font, dimmer than the body, spending 7 rows to say what the content
+   already says ("FORECAST" above MON TUE WED).
+
+**Rule set**
+
+| # | Rule | Test |
+|---|---|---|
+| 1 | Two text sizes only: **B8** (5x8) for all words, **B12** (7x12) for the one main number. **B16** (10x16) for a single giant value | font used per element |
+| 2 | Every lit stroke is at least 2 px wide. 1-px dark gaps inside glyphs are fine | `check_bold.py` passes |
+| 3 | 1-px strokes (S5) only on a screen Bob has switched to "compact" himself; never by default | setting, default off |
+| 4 | At most 3 text rows, about 10 characters a row, at most 6 items a page | count |
+| 5 | More than that: page it (at most 2 pages, 3 s or more each) or drop it. Never shrink it | count |
+| 6 | Color never carries meaning alone: add a word (GOOD / FAIR / POOR), a shape or a position | read it in grey |
+| 7 | Text is full brightness on black, or white on a bar at 35 % or less. No dark text on a lit bar | palette |
+| 8 | Icons are pictures of the thing, 14x10 or larger, 2-px strokes, recognisable in one color | icon sheet |
+| 9 | No `&` (write AND). `%` and degree only in B8 / B12, where they have real shapes | glyph list |
+| 10 | Alerts pulse between full and 35 %, about 1 Hz, never to black, and settle after 10 s | timing |
+
+**Trade-offs for Rob to decide** (details in section 8)
+
+- **D1. Paging.** Eight screens now show two pages (weather, sun and moon, night sky, severe, bands,
+  space, POTA, logbook). The alternative is to drop the second page's content. OK to page?
+- **D2. Decodes.** v2 shows three stations (callsign + signal report), CQs / watch list / calls to him
+  only. Lost: full message text, grids, other people's QSOs, the fourth line, the band header. Keep the
+  v1 four-line view as an opt-in "compact" mode?
+- **D3. Clock.** `clock` keeps the callsign bar with a 12-px time; `clock_big` has a 16-px time and no
+  callsign. Which is the default?
+- **D4. Bands.** v2 shows the rating for now (day or night, the board knows which) as a word. Lost:
+  seeing day and night side by side.
+- **D5. Dropped items.** Screen titles (FORECAST, NIGHT SKY, WX NOW, LOGBOOK), the weather observation
+  time, the grayline end time, "20M TX" on ON AIR, the moon picture on Night sky. Any of these wanted back?
+- **D6. Zero.** A slashed zero does not fit B8 (it reads as an 8), so 0 is square and O is round. Accept?
+
+**Look at first:** `assets/mockups/v2/compare/overall.png`, then `forecast.png`, `sun_moon.png` and
+`decodes.png` in the same folder, and `assets/mockups/led/font_sheet.png`.
+
+---
+
+## 1. Why: the reasoning
+
+- **Size is not the problem, structure is.** At 80 cm one LED is 3 mm, about 13 arcminutes (17 at 60 cm,
+  10 at 100 cm). A 5-px letter is 15 mm tall, far above the acuity limit. It still reads badly because
+  each LED is a small bright point with dark space around it, so a 1-px stroke is a dotted line and the
+  eye has to join the dots.
+- **Too few pixels to tell glyphs apart.** In 3x5, R and K differ by one dot, as do 2 and Z. One dot
+  lost to glare or blur changes the letter. That is the "R is hard to read" complaint.
+- **Bloom and glare.** Bright LEDs on black spread into a halo, and scatter inside the eye increases
+  with age. Halos from single dots overlap into a blur of the same weight as the letter. Thick strokes
+  give a solid shape that the halo surrounds instead of replaces.
+- **Focus at arm's length.** 60 to 100 cm is the gap between reading glasses and distance glasses. A
+  dioptre of defocus is roughly one LED of blur at this distance. The "squint" row in every comparison
+  sheet simulates that; it is a rough stand-in, not a measurement.
+- **Color fringing.** Each LED is three emitters side by side, so the red, green and blue of a white
+  dot are not in the same place. A 1-px white stroke shows colored edges; a 2-px stroke has a white
+  middle. I did not find the Bills P4 photo in either repo, so this is the mechanism, not a reading of
+  that photo.
+- **Precedent.** The Bills Board went through this on its P4 panel and ended at "nothing single-pixel,
+  B8 / B12". This panel has the same grid at a smaller pitch and a closer viewer, so the angular size per
+  LED is similar or smaller. The same rule should hold; the test card confirms it.
+
+One caution from the squint sheets: bold glyphs have 1-px counters, and under heavy blur 8, B and 0
+close up. B8 is still better than the alternatives at this size, but it is the reason for rule 4 (short
+lines, known words) and for the test card.
+
+## 2. Fonts
+
+All in `tools/mockups/fonts.py`; sheet at `assets/mockups/led/font_sheet.png`.
+
+| Font | Cell | Stroke | Use | Capacity |
+|---|---|---|---|---|
+| B16 | 10x16 | 3 px | one giant value (big clock, temperature) | 4 digits and a colon |
+| B12 | 7x12 | 2 px | the main number on a screen | 7 digits |
+| B8 | 5x8 | 2 px | every word, label and secondary number | about 10 characters (64 px) |
+| S5 | 3x5 | 1 px | opt-in compact screens only | about 15 characters |
+| F3, F5 | | 1 px | v1 only, kept so the old mockups and firmware goldens still build | |
+
+- B8 is the Bills B8 with changes: **R** is 6 wide with a kicked leg (the Bills R is an A with a square
+  corner), **1** has no foot so it is not an I, **8** has a waist so it is not a B or a 0, and `. , ' % ?`
+  and a degree block (`*` in the tables) are added. B8 at 2x (10x16) is used for ON AIR and the boot call.
+- B8 widths vary (I 4, 1 3, R N Q T Y 6, M W % 7). Lay out by pixel width, never by character count.
+- Spacing: 1 px between letters, 4 px between words, at least 3 rows between text rows.
+- S5 is F3 with R, K, N, O, D at 4 wide, M and W at 5, and a real `%`. It is more distinct than F3 and
+  still a single-pixel font.
+- Problem pairs to keep apart in any new glyph: R/A/K, 0/O/D/Q, 8/B, 1/I, 2/Z, 5/S, M/N/W.
+
+## 3. Layout
+
+Two grids, so screens line up as the rotation moves:
+
+- **Text grid:** three B8 rows at y = 1, 12, 23. Row 1 may sit on a header bar (y 0 to 9).
+- **Value grid:** header bar y 0 to 9, B12 value at y 11 to 22 (a B8 unit beside it, bottom-aligned),
+  B8 line at y 24 to 31.
+
+Rules:
+
+- A header bar is used only when the content does not identify itself. It costs a third of the screen.
+- The most important item is the largest or the top row. Labels left, values right-aligned.
+- Density: at most 3 rows, 6 items (a label and its value count as one), 2 pages. Pages hold 3 s or
+  more, and a screen's dwell must cover all its pages (two 4 s pages fit the default 8 s).
+- Keep 1 px clear of the left and right edges, except bars and rails.
+- If a value does not fit, drop the least important item on that row. Never switch to a smaller font.
+
+## 4. Color and contrast
+
+- Text colors on black, all at full value: white, amber, yellow, green, teal, magenta. Red text only for
+  alert words. Grey (140) is the dimmest text allowed and is for secondary items only.
+- Dark grey (40) and the 35 % colors are for bars, unlit moon and progress tracks, never text.
+- Pure blue is not a text color: it is the dimmest LED and the eye focuses it worst. Teal replaces it.
+- Header bars are at 35 % of their color or less (navy is already there) with full white text on top.
+- No dark text on a lit bar. Tried for the "calling you" decode row: the 1-px gaps between dark letters
+  become 1-px lit lines. Use bright text on a 35 % bar instead.
+- Color-only meaning is not allowed (about 1 in 12 men is red-green color-blind, and yellow / amber and
+  white / grey are close on LEDs). Pair color with a word, an icon shape, or a fixed position
+  (high temperature left, low right).
+- Brightness cap and night dimming stay as in CLAUDE.md. At the night level grey text gets very dim:
+  check it on the panel at 38/255.
+
+## 5. Symbols and numbers
+
+- `&`: never. Write AND.
+- `%`: B8 and B12 have a 7-px-wide percent. Where there is no room, drop it if the label makes it
+  obvious ("CLOUD 12"), do not squeeze it.
+- Degree: a 2x2 block at cap height, then the unit in B8 grey ("34" then small "F").
+- Times: `7:15A`, `4:33P` on tight rows; `4:34 PM` where there is room. No leading zero in 12-hour time.
+  UTC is always labelled.
+- Frequencies in MHz with three decimals (`14.074`). Mode in B8 beside it.
+- Thousands separator in counts (`9,842`). Signed signal reports keep their sign (`-07`, `+03`).
+- Zero is square, O is round, D is flat on the left. Not slashed (decision D6).
+- NWS event names wrap by pixel width into at most three rows, with a fixed abbreviation table
+  (THUNDERSTORM to T-STORM) for words wider than the screen.
+
+## 6. Icons
+
+- An icon is a picture of the thing: sun, cloud, rain streaks, snow dots, lightning bolt, fog bars, moon.
+  A colored square is not an icon.
+- Minimum 14x10, 2-px strokes, and it must be recognisable with the color removed. Color is a second cue
+  (yellow sun, teal rain).
+- One set, defined once in `tools/mockups/v2.py` (`ICONS`): clear, partly, cloudy, fog, drizzle, rain,
+  snow, thunder, clear_night, partly_night. Weather now draws the same icons at 2x (28x20).
+- The moon is a full disc, 14 px or more, with the unlit part in dark grey and a crescent never thinner
+  than 2 px.
+- Bars and progress tracks are at least 2 px thick (the logbook bar is 4).
+- Sheet: `assets/mockups/v2/led/icons.png`.
+
+## 7. Motion and flashing
+
+- Ambient screens do not move. Pages cut, they do not scroll. Scrolling is only for Bob's custom text.
+- Alerts pulse between full and 35 % brightness at about 1 Hz (600 / 400 ms). Never flash to black and
+  never above 2 Hz.
+- Pulse a bar or rails, not the text being read.
+- An alert pulses for its first 10 s, then holds steady. ON AIR in particular is steady after the first
+  transmit cycle; it would otherwise flash for half of every operating minute.
+- No animation on a screen whose job is a number.
+
+## 8. The screens (v1 to v2)
+
+Mockups: `assets/mockups/v2/raw/` (64x32) and `v2/led/` (previews); comparisons in `v2/compare/`.
+
+| Screen | v2 | Lost or changed |
+|---|---|---|
+| clock | Callsign bar, B12 time with UTC label, local time row | Nothing |
+| clock_big (option) | B16 time, UTC and local time on one row | Callsign |
+| boot | Three calls in B8 lighting in turn, then W2MXL at 2x over SINCE 1969 | "LICENSED" becomes "SINCE" |
+| weather_now | 28x20 icon, B16 temperature; bottom row pages wind / humidity | Title, observation time; "RH" becomes "HUMID" |
+| forecast | One row per day: day, icon, high, low | Title. Columns become rows |
+| sun_moon | Page 1 RISE / SET / GRAY; page 2 moon disc, percent, WAXING | Grayline end time |
+| night_sky | Verdict bar (IMAGING GO green, NO IMAGING red); pages cloud + dark / moon + aurora | Moon picture, title |
+| severe | Event in three B8 rows between pulsing rails; page 2 UNTIL / time / day | "WEATHER ALERT" title |
+| bands | SFI and K in the bar; two band groups a page with GOOD / FAIR / POOR for now | Day and night side by side |
+| space | SPACE WX bar; page 1 Kp, G level, word; page 2 flare, aurora | "STORM", the R level |
+| onair | ON AIR at 2x on red, frequency and mode | Band, "TX" |
+| decodes | Three rows: callsign + report. Calls to him: pointer and bar | See D2 |
+| decode_call (new) | CALLING YOU bar, callsign at 2x | New tier-1 alert from SPEC section 6 |
+| pota | POTA bar with state; row 2 pages activator / park; frequency and mode | Nothing (paged) |
+| logbook | B12 total with QSOS; row pages "158 TO 10K" / "5,544 CFM"; 4-px bar | Title |
+
+**Decodes, the hard case.** Four lines of 16 characters need a 3-px-wide font; there is no bold font
+that narrow. Options considered:
+
+1. **Callsign view (proposed).** One station a row, three rows, newest at the bottom. Shows only what
+   Bob might act on: CQs (green), watch-list stations (magenta), stations calling him (yellow, pointer,
+   bar, and the separate CALLING YOU alert). WSJT-X on the PC next to it still has the full text.
+2. Two rows of full message under a header: no better than WSJT-X and slower to read.
+3. Scrolling full messages: FT8 delivers a batch every 15 s; scrolling text is never where you look.
+4. Compact mode: the v1 screen in S5. Offered as an opt-in setting, with the warning that it is the
+   style Rob found hard to read.
+
+**Screens not drawn yet** follow the same patterns:
+
+- DX spot: as POTA. Bar "DX" with the band; row 2 callsign; row 3 frequency and mode. Entity pages with
+  the callsign.
+- Net reminder: bar "NET"; row 2 the net's name (10 characters, set on the setup page); row 3 pages
+  the countdown ("IN 12 MIN") and the frequency.
+- Contest: bar "CONTEST"; row 2 name; row 3 countdown or "LIVE".
+- Custom text: B8, one row, scrolling at 20 px/s or slower, or up to three static rows.
+- Setup page: tell Bob the limits where he types (10 characters a row for names).
+
+## 9. Review checklist
+
+Run for every new or changed screen:
+
+1. `check_bold.py` passes (no 1-px strokes or lone pixels).
+2. Only B8, B12, B16 (S5 only on a compact screen).
+3. Three rows or fewer, six items or fewer, two pages or fewer.
+4. Every row fits with its longest real value (widest callsign, three-digit temperature, longest NWS
+   event). Decide what drops when it does not.
+5. Read the frame in greyscale: is anything now ambiguous?
+6. Read the squint image in its comparison sheet: can the main item still be read?
+7. Icons: named correctly by someone who has not seen the screen.
+8. No `&`; `%` and degree only in bold fonts; UTC labelled.
+9. Nothing flashes to black, faster than 2 Hz, or for longer than 10 s.
+10. On the panel, from the chair, at day and night brightness.
+
+**Hardware test card.** `assets/mockups/v2/raw/testcard_raw.png`, `testcard_p2_raw.png` and
+`testcard_p3_raw.png` put the same words in B8, F5, S5 and F3, the color words, and the confusable
+glyphs on the panel. Show them on Rob's bench board and read them from 60 and 100 cm before
+implementing the rest; if S5 turns out readable there, compact mode is a safer offer than it looks.
+
+## 10. Rendering
+
+```
+tools/.venv/bin/python tools/mockups/v2.py          # all v2 mockups, sheets, font sheet, bold check
+tools/.venv/bin/python tools/mockups/check_bold.py  # the bold check alone
+```
+
+`v2.py` rewrites `assets/mockups/v2/` and `assets/mockups/led/font_sheet.png`. It does not touch
+`ham.py`, `assets/mockups/raw` or `assets/mockups/led`, which the firmware's fonts, icons and golden
+frames are still generated from. When v2 is approved, the implementation step moves the generators
+(`firmware/tools/gen_fonts.py`, `gen_icons.py`, `gen_expected.py`) over to it.

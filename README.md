@@ -9,6 +9,7 @@ logbook milestone counter. Configured from a setup page served by the board itse
   `/v1/bands`, `/v1/space`, `/v1/firmware/:channel.json`); dev, test and deploy steps in `relay/README.md`
 - `assets/mockups/` – pixel-exact 64×32 screen mockups
 - `tools/mockups/` – Python that renders the mockups (fonts + layouts)
+- `docs/LEGIBILITY.md` – legibility rules and the proposed v2 screens (`tools/.venv/bin/python tools/mockups/v2.py` renders `assets/mockups/v2/`)
 - `docs/SPEC.md` – full specification
 
 Sister project of the Bills Board. Uses free public data (Open-Meteo, NWS, HamQSL/N0NBH, NOAA SWPC,
