@@ -46,7 +46,7 @@ var settings = {
     { id: 'clock', enabled: true, order: 0, dwell: 20, options: {} },
     { id: 'boot', enabled: false, order: 1, dwell: 8, options: {} }
   ],
-  wsjtx: { enabled: true, mode: 'multicast', addr: '224.0.0.1', port: 2237 },
+  wsjtx: { enabled: true, mode: 'multicast', addr: '224.0.0.1', port: 2237, highlightCall: '', watchCalls: [], watchDxcc: [], watchGrids: [], compactDecodes: false },
   logbook: { qrzKey: '', milestone: 10000, showConfirmed: true },
   spots: {}, events: {},
   display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', clockStyle: 'callsign', theme: 'amber', scrollSpeed: 5, customText: [] },
@@ -75,6 +75,17 @@ function schemaVal(d, v) {
       if (!isInt(v)) return L + ' must be a whole number.';
       return v >= d.min && v <= d.max ? '' : L + ' must be from ' + d.min + ' to ' + d.max + '.';
     case 'enum': return (d.enum || []).some(function (o) { return (o.v || o) === v; }) ? '' : L + ': pick one of the choices in the list.';
+    case 'calls': case 'strings':
+      if (!Array.isArray(v)) return L + ' must be a list.';
+      if (d.maxItems != null && v.length > d.maxItems) return L + ': no more than ' + d.maxItems + ' entries.';
+      for (var i = 0; i < v.length; i++) {
+        if (typeof v[i] !== 'string') return L + ': entry ' + (i + 1) + ' must be text.';
+        var e = d.upper || d.type === 'calls' ? v[i].toUpperCase() : v[i];
+        if (d.type === 'calls' && !/^[A-Z0-9\/]{3,10}$/.test(e)) return L + ': "' + e + '" is not a call sign (3 to ' + (d.itemMaxLen || 10) + ' letters, numbers or /).';
+        if (d.type === 'strings' && d.itemMaxLen != null && e.length > d.itemMaxLen) return L + ': entry ' + (i + 1) + ' is longer than ' + d.itemMaxLen + ' characters.';
+        if (d.type === 'strings' && d.pattern && !new RegExp(d.pattern).test(e)) return L + ': "' + e + '" is not in the right form.';
+      }
+      return '';
   }
   return '';
 }
@@ -109,7 +120,11 @@ function ctxVal(section, key, v, cur, schema) {
       if (typeof v !== 'string' || v.length > 32) return bad('The password can be up to 32 characters.');
       return { value: v === 'set' ? cur : v };
   }
-  if ((section === 'location' || section === 'alerts') && d) { var m = schemaVal(d, v); return m ? bad(m) : { value: v }; }
+  if ((section === 'location' || section === 'alerts' || section === 'wsjtx') && d) {
+    if (d.upper && typeof v === 'string') v = v.toUpperCase();
+    if (d.upper && Array.isArray(v)) v = v.map(function (x) { return typeof x === 'string' ? x.toUpperCase() : x; });
+    var m = schemaVal(d, v); return m ? bad(m) : { value: v };
+  }
   return { value: v }; // later-phase keys: accepted as is
 }
 function validateScreens(arr) {
@@ -292,6 +307,16 @@ function feeds() {
   return out;
 }
 
+/* ----- WSJT-X (/api/status "wsjtx", same shape as core wsjtxStatusJson): the demo is mid-QSO on 20 m FT8,
+   transmitting 15 s of every 30 ----- */
+function wsjtxStatus() {
+  var w = settings.wsjtx, up = Math.floor((Date.now() - t0) / 1000), on = w.enabled;
+  var listen = !on ? '' : w.mode === 'unicast' ? 'unicast 192.168.1.57:' + w.port : w.addr + ':' + w.port;
+  return { enabled: on, listen: listen, active: on, client: on ? 'WSJT-X' : '', mode: on ? 'FT8' : '', band: on ? '20M' : '',
+    dialHz: on ? 14074000 : 0, transmitting: on && Math.floor(up / 15) % 2 === 1, lastDecodeAgeS: on ? up % 15 : null,
+    clients: on ? 1 : 0, decodes: on ? 23 : 0, packets: on ? 140 + up : 0, bad: 0, lastError: '', lastPacketAgeS: on ? 0 : null, logged: 1 };
+}
+
 /* ----- router ----- */
 function json(obj, status) { return new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json' } }); }
 function route(method, path, body, schema) {
@@ -303,7 +328,7 @@ function route(method, path, body, schema) {
     if (path === '/api/status') return json({
       fw: FW, channel: settings.system.updateChannel, uptimeS: Math.floor((Date.now() - t0) / 1000),
       wifi: { ssid: 'HomeNetwork', rssi: -58, ip: '192.168.1.57' }, time: { source: 'ntp', epoch: Math.floor(Date.now() / 1000) },
-      screen: currentScreen().id, demo: demo, testPattern: !!testPattern, safeMode: false, feeds: feeds(), heapFree: 142000
+      screen: currentScreen().id, demo: demo, testPattern: !!testPattern, safeMode: false, feeds: feeds(), wsjtx: wsjtxStatus(), heapFree: 142000
     });
     if (path === '/api/frame') return new Response(currentFrame().slice().buffer, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
     if (path === '/api/backup') { var b = clone(settings); delete b.system.pagePassword; delete b.logbook.qrzKey; return new Response(JSON.stringify(b, null, 2), { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename=shack-board-settings.json' } }); }

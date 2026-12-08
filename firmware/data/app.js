@@ -102,6 +102,8 @@ function renderStatusLine() {
   bits.push(h('span', null, 'Software: ', h('b', null, 'v' + st.fw + (st.channel === 'beta' ? ' beta' : ''))));
   bits.push(h('span', null, 'Showing: ', h('b', null, screenTitle(st.screen))));
   feedBits(st.feeds).forEach(function (b) { bits.push(b); });
+  var wj = st.wsjtx;
+  if (wj && wj.active) bits.push(h('span', null, 'WSJT-X: ', h('b', null, wsjtxWords(wj))));
   if (st.demo) bits.push(h('span', { class: 'warn' }, 'Demo mode is on'));
   if (st.safeMode) bits.push(h('span', { class: 'warn' }, 'Safe mode (the board had trouble starting)'));
   el.textContent = '';
@@ -135,18 +137,18 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 // A control gets ctx {def, key, value, set(v), err(msg)} and returns a DOM node.
 function listEditor(ctx) {
   var def = ctx.def, items = (ctx.value || []).slice(), box = h('div', { class: 'list' });
-  var upper = def.type === 'calls';
+  var upper = def.type === 'calls' || def.upper, keep = def.type === 'calls' ? /[^A-Z0-9\/]/g : /[^A-Z0-9]/g;
   function commit() { ctx.set(items.filter(function (x) { return x !== ''; }).slice()); }
   function draw() {
     box.textContent = '';
     items.forEach(function (v, i) {
-      var inp = h('input', { type: 'text', value: v, maxlength: def.itemMaxLen, autocapitalize: upper ? 'characters' : 'sentences', autocomplete: 'off', 'aria-label': def.label + ' ' + (i + 1) });
-      inp.addEventListener('input', function () { if (upper) { var p = inp.selectionStart; inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9\/]/g, ''); try { inp.setSelectionRange(p, p); } catch (e) {} } items[i] = inp.value; commit(); });
+      var inp = h('input', { type: 'text', value: v, maxlength: def.itemMaxLen, placeholder: def.placeholder, autocapitalize: upper ? 'characters' : 'sentences', autocomplete: 'off', 'aria-label': def.label + ' ' + (i + 1) });
+      inp.addEventListener('input', function () { if (upper) { var p = inp.selectionStart; inp.value = inp.value.toUpperCase().replace(keep, ''); try { inp.setSelectionRange(p, p); } catch (e) {} } items[i] = inp.value; commit(); });
       box.appendChild(h('div', { class: 'item' }, inp,
         h('button', { class: 'btn small danger', type: 'button', 'aria-label': 'Remove', onclick: function () { items.splice(i, 1); commit(); draw(); } }, 'Remove')));
     });
     if (items.length < (def.maxItems || 99))
-      box.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { items.push(''); draw(); var l = box.querySelectorAll('input'); l[l.length - 1].focus(); } }, upper ? '+ Add a call sign' : '+ Add a message'));
+      box.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { items.push(''); draw(); var l = box.querySelectorAll('input'); l[l.length - 1].focus(); } }, def.addLabel || (upper ? '+ Add a call sign' : '+ Add a message')));
     else box.appendChild(h('p', { class: 'note' }, 'That is the most you can have (' + def.maxItems + ').'));
   }
   draw();
@@ -510,10 +512,46 @@ function locationLayout(L) {
   ];
 }
 
+/* ---------- WSJT-X tab ---------- */
+function wsjtxWords(w) {
+  var mhz = w.dialHz ? (w.dialHz / 1e6).toFixed(3) + ' MHz ' : '';
+  return [w.mode, w.band].filter(Boolean).join(' ') + (mhz ? ' (' + mhz.trim() + ')' : '') + (w.transmitting ? ', on the air' : '');
+}
+// Live: is WSJT-X reaching the board, and what is it doing (GET /api/status "wsjtx", polled every 5 s).
+function wsjtxLayout(L) {
+  var heard = h('dd'), doing = h('dd'), dec = h('dd'), lis = h('dd'), ip = h('dd'), tip = h('p', { class: 'help' });
+  function paint(s) {
+    var w = s.wsjtx || {};
+    ip.textContent = (s.wifi && s.wifi.ip) || '?';
+    lis.textContent = w.enabled === false ? 'off' : w.listen ? (w.listen.indexOf('unicast') === 0 ? 'port ' + w.listen.split(':').pop() + ' (straight to this board)' : w.listen) : 'not listening yet (waiting for Wi-Fi)';
+    heard.textContent = w.active ? 'Yes' + (w.client && w.client !== 'WSJT-X' ? ' (' + w.client + ')' : '') : typeof w.lastPacketAgeS === 'number' ? 'Not for ' + ageWords(w.lastPacketAgeS).replace(' old', '') : 'Not yet';
+    heard.className = w.active ? '' : 'warn';
+    doing.textContent = w.active ? wsjtxWords(w) || 'running' : '—';
+    dec.textContent = typeof w.lastDecodeAgeS === 'number' ? 'Last one ' + ageWords(w.lastDecodeAgeS).replace(' old', ' ago') : 'None yet';
+    tip.textContent = w.active || w.enabled === false ? '' : 'Nothing heard from WSJT-X yet. Check the Reporting settings below in WSJT-X, and that the computer is on the same home network as the board.';
+  }
+  paint(S.status || {});
+  var cb = function (s) { if (heard.isConnected) paint(s); else statusListeners.splice(statusListeners.indexOf(cb), 1); };
+  statusListeners.push(cb);
+  return [
+    h('h2', null, 'Right now'),
+    h('div', { class: 'field' }, h('dl', { class: 'kv' }, h('dt', null, 'Hearing WSJT-X'), heard, h('dt', null, 'Mode and band'), doing,
+      h('dt', null, 'Decodes'), dec, h('dt', null, 'Listening on'), lis, h('dt', null, "This board's address"), ip), tip),
+    h('h2', null, 'Connection'),
+    L.field('enabled'), L.field('mode'), L.field('addr'), L.field('port'),
+    h('h2', null, 'What to point out'),
+    L.field('highlightCall'), L.field('watchCalls'), L.field('watchDxcc'), L.field('watchGrids'),
+    h('h2', null, 'Decodes screen'),
+    L.field('compactDecodes'),
+    L.general, L.bar
+  ];
+}
+
 /* ---------- tab list: add a tab by adding one entry ---------- */
 var TABS = [
   { id: 'station', title: 'Station', kind: 'form', section: 'station' },
   { id: 'location', title: 'Location', kind: 'form', section: 'location', layout: locationLayout },
+  { id: 'wsjtx', title: 'WSJT-X', kind: 'form', section: 'wsjtx', layout: wsjtxLayout },
   { id: 'screens', title: 'Screens', kind: 'screens' },
   { id: 'display', title: 'Display', kind: 'form', section: 'display' },
   { id: 'alerts', title: 'Alerts', kind: 'form', section: 'alerts' },
