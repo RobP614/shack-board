@@ -92,7 +92,7 @@ Keys for later phases exist with their defaults now so the file never needs a br
 |---|---|---|
 | GET | /api/settings | settings JSON, secrets masked |
 | POST | /api/settings | full or partial settings JSON (deep-merged); reply `{ok, errors:[{key,msg}], settings}`; applied live |
-| GET | /api/schema | per-key type, default, min/max/enum, help text: the setup page builds forms from this |
+| GET | /api/schema | `{section:{key:{label,type,default,help,...}}}` (shape below): the setup page builds forms from this |
 | GET | /api/screens | `[{id,title,tier,defaultDwell,optionsSchema,available}]` |
 | GET | /api/status | `{fw, channel, uptimeS, wifi:{ssid,rssi,ip}, time:{source:"ntp"/"rtc"/"none", epoch}, screen, demo, safeMode, feeds:{}, heapFree}` |
 | GET | /api/frame | 4096 bytes: 64x32 RGB565 little-endian, row-major |
@@ -105,7 +105,19 @@ Keys for later phases exist with their defaults now so the file never needs a br
 | POST | /api/reboot | `{ok:true}` |
 | POST | /api/factory-reset | `{confirm:"RESET"}` -> erase settings + WiFi, reboot |
 
-If `pagePassword` is set, POSTs require HTTP Basic auth (user `admin`).
+If `pagePassword` is set, POSTs require HTTP Basic auth (user `admin`); a 401 must carry
+`WWW-Authenticate: Basic realm="W2MXL"` so the browser prompts.
+
+**POST /api/settings is all-or-nothing**: if any key fails validation nothing is applied and the reply is
+`{ok:false, errors:[{key,msg}], settings:<current>}`. Error keys are dotted paths (`station.call`,
+`screens[3].dwell`). **POST /api/restore** applies the valid keys and reports the rest in `errors`.
+
+**Schema shape** (single source: `firmware/webdev/schema.json`; the firmware generates its C++ schema
+and validation table from it at build time, so help text and limits never drift). Field types:
+`string bool int enum date time calls strings secret`. Optional fields: `min max minLen maxLen pattern
+upper lower enum:[{v,l}] maxItems itemMaxLen slider cap placeholder`. `cap` = hardware ceiling for a
+slider (brightness: 90); values above it are clamped silently. A `screens` entry holds the
+`enabled`/`dwell` rules. The `station.tz` enum is the timezone list; timeutil must cover every entry.
 
 ## 5. OTA (Phase 1 skeleton)
 Manifest `{"version","url","sha256","now":bool}` per channel, read from the GitHub "channels" release
