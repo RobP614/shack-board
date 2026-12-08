@@ -5,7 +5,9 @@ PlatformIO project (Arduino framework, pioarduino platform) for the Waveshare ES
 NTP + RTC clock, settings on LittleFS, the setup page and its API, OTA skeleton, crash guard, and the
 clock / boot / test-pattern screens. Phase 2: relay feeds (weather, NWS alerts, band conditions, space weather),
 sun / moon / grayline / aurora math, and the weather_now, forecast, sun_moon, night_sky, bands, severe and space
-screens. The source of truth is `docs/SPEC.md` and `docs/ARCHITECTURE.md`.
+screens. Every screen is drawn under the v2 legibility rules (`docs/LEGIBILITY.md`): bold B8 / B12 / B16 fonts,
+at most three rows, two pages per item. The source of truth is `docs/SPEC.md`, `docs/ARCHITECTURE.md` and, for
+pixels, `tools/mockups/v2.py`.
 
 ```
 include/        config.h (every tunable), pins.h (HUB75 + I2C pin map)
@@ -19,7 +21,8 @@ data/           the setup web app (compiled into the app image at build time; ow
 webdev/         schema.json (the ONE settings schema), mock API, frames.json (preview frames from the simulator)
 sim/            Mac simulator (plain Makefile, clang, libcurl); sim/fixtures = hand-written relay payloads
 test/           native Unity tests (+ generated golden frames, tz / astro cases, fixtures in test/gen)
-tools/          version.py, gen_schema.py (+ pre-script), gen_fonts.py, gen_icons.py, gen_expected.py, gen_tz_cases.py,
+tools/          version.py, gen_schema.py (+ pre-script), gen_fonts.py, gen_icons.py, gen_expected.py (all three from
+                tools/mockups/v2.py), gen_tz_cases.py,
                 gen_astro_cases.py, gen_fixtures.py, serial_cmd.py
 ```
 
@@ -30,7 +33,7 @@ cd firmware
 pio run -e dev                 # bench board: beta channel, dev tools (serial P / H fault injection)
 pio run -e gift                # Dad's board: stable channel, no dev tools
 pio run -e demo                # like dev, boots straight into demo mode
-pio test -e native             # host tests (golden frames, settings, time zones, API, OTA policy, astro, feeds, ...)
+pio test -e native             # host tests (v2 golden frames, bold check, paging, settings, time zones, API, OTA, astro, feeds)
 
 cd sim && make run             # simulator: http://localhost:8064 (setup page + full API + live preview)
 ./sb-sim --ansi                # also draws the panel in the terminal
@@ -45,10 +48,11 @@ files are US units and are converted when the Location tab says Celsius. Set a g
 latitude/longitude (Location tab) first: weather and alerts need a location. `--relay` accepts plain http (for
 `wrangler dev`); the board itself only ever uses HTTPS.
 
-`make frames` writes every registered screen with the demo data (`main: true`, what the web mock shows), variants
-(weather icons, other settings, flash on/off, no-go, unknown data) and a `screens` list with the same fields as
-`GET /api/screens`. `webdev/mock-api.js` takes its screen list from there, so the mock never drifts from the
-firmware. Rebuild the one-file demo with `python3 webdev/build_standalone.py` (writes `webdev/dist/setup-demo.html`).
+`make frames` writes every page of every registered screen with the demo data (`"page"`; page 1 is also
+`main: true`), the dim half of each alert pulse (`"pulse"`), the boot sequence with its timings (`"ms"`), variants
+(weather icons, other settings, clock_big, day bands, no-go, unknown data) and a `screens` list with the same fields
+as `GET /api/screens` plus `pages`. It fails if a page has no frame. `webdev/mock-api.js` takes its screen list from
+there and cycles each screen's pages within its dwell like the board, so the mock never drifts from the firmware. Rebuild the one-file demo with `python3 webdev/build_standalone.py` (writes `webdev/dist/setup-demo.html`).
 
 Every build also runs `tools/gen_webassets.py`: it gzips each file in `data/` into `src/hal/webassets_gen.*`
 (gitignored; rewritten only when `data/` changes, and checked byte-for-byte against `data/` after every run).
@@ -57,21 +61,35 @@ Every build also runs `tools/gen_webassets.py`: it gzips each file in `data/` in
 Every build runs `tools/gen_schema.py` first: it turns `webdev/schema.json` into `src/core/schema_gen.*` (the
 validation table and the `/api/schema` payload). Change settings in schema.json, never in C++.
 
-Golden frames and font tables are generated from the Python mockup code in `tools/mockups/` (needs Pillow:
-`python3 -m venv tools/.venv && tools/.venv/bin/pip install -r tools/requirements.txt` at the repo root):
+Golden frames, font and icon tables are generated from `tools/mockups/v2.py` and `fonts.py` (needs Pillow:
+`python3 -m venv tools/.venv && tools/.venv/bin/pip install -r tools/requirements.txt` at the repo root). `ham.py`
+is v1 history; nothing is generated from it any more.
 
 ```sh
-tools/.venv/bin/python firmware/tools/gen_fonts.py       # src/core/fonts_gen.* from fonts.py + ham.py overrides
-tools/.venv/bin/python firmware/tools/gen_icons.py      # src/core/icons_gen.* (weather, forecast, moon icons)
-tools/.venv/bin/python firmware/tools/gen_expected.py    # test/gen/expected_frames.h from the mockups
+tools/.venv/bin/python tools/mockups/v2.py               # assets/mockups/v2 (frames, LED previews, compare sheets) + bold check
+tools/.venv/bin/python firmware/tools/gen_fonts.py       # src/core/fonts_gen.*: B8, B12, B16, S5 (+ F3, F5 for the test card)
+tools/.venv/bin/python firmware/tools/gen_icons.py       # src/core/icons_gen.* from v2.py ICONS
+tools/.venv/bin/python firmware/tools/gen_expected.py    # test/gen/expected_frames.h from v2.py (asserts it matches v2/raw)
 python3 firmware/tools/gen_tz_cases.py                   # test/gen/tz_cases.h from the Mac's tz database
 python3 firmware/tools/gen_astro_cases.py                # test/gen/astro_cases.h from USNO tables (network, once)
 python3 firmware/tools/gen_fixtures.py                   # test/gen/fixtures.h from relay + sim fixtures
 ```
 
-Mockups for the Phase 2 screens are in `assets/mockups/raw/` (`weather_now`, `forecast`, `night_sky`, `bands`, and
-the new designs `sun_moon_raw.png`, `severe_raw.png` + `severe.gif`, `space_raw.png` + `space.gif`), with LED
-previews in `assets/mockups/led/`. Regenerate with `tools/.venv/bin/python tools/mockups/ham.py`.
+Mockups: `assets/mockups/v2/raw/` (64x32, one PNG per page, `_dim` = the dim half of a pulse), LED previews in
+`v2/led/`, old-vs-new and squint sheets in `v2/compare/`. Glyph rows in `fonts_gen` are 16-bit (B16 is 10 px wide).
+
+### Screens and pages
+
+A screen declares a page count (`ScreenDef::pageCount`). The pages split its dwell evenly, at least 4 s each (so a
+screen stays `max(dwell, pages x 4 s)`); "show now" and every new turn start at page 1. Two pages: weather_now,
+sun_moon, night_sky, bands, space; severe has two per active alert (up to 3 alerts). The test screen is the hardware
+test card (4 pages). Text that depends on data is measured: it falls back to a fixed short form (for example
+`DARK TIL 5:41A` to `UNTIL 5:41A`, `AURORA HIGH` to `AURORA HI`, a 3-digit wind drops `MPH`, the NWS abbreviation
+table), and as a last resort drops whole glyphs; it never overflows or clips mid-glyph. The native tests run
+`check_bold.py`'s rule and an edge check over every rendered frame. `display.clockStyle` picks the callsign clock
+(default) or `clock_big`. The decodes "compact" setting (v1 four-line view in S5) comes with Phase 3.
+
+The system screens (WiFi setup, safe mode, updating) have no v2 design yet and keep the v1 layout, in S5.
 
 ## Flash over USB
 
@@ -105,7 +123,7 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 
 ## Serial commands
 
-`h` help, `s` status (includes one feeds line: relay URL, polls, failures, each feed's age and last error), `S` health, `d` demo on/off, `t` test pattern on/off, `w` full-white calibration,
+`h` help, `s` status (includes one feeds line: relay URL, polls, failures, each feed's age and last error), `S` health, `d` demo on/off, `t` test card (each press: next page, then off), `w` full-white calibration,
 `+` / `-` brightness (never above the cap), `c` cap and levels, `x` back to normal, `i` I2C scan + RTC,
 `v` version / partition / OTA state, `u` + Enter check for an update (`u!` forces), `W` forget WiFi,
 `R` reboot. Dev builds only: `P` panic reset, `H` hang the loop 40 s (watchdog test).
@@ -147,13 +165,16 @@ Everything below is **UNVERIFIED** on the P3 panel and this exact board until ch
    16 MB PSRAM, and no "display init failed".
 2. **Driver chip** (`src/hal/display.cpp`, FM6126A): if the panel stays dark or shows noise, try
    `HUB75_I2S_CFG::SHIFTREG`, then `ICN2038S`.
-3. **Color order**: press `t`. The bottom color bars must read RED, GREEN, BLUE, WHITE, AMBER, YELLOW, TEAL, NAVY
+3. **Color order**: press `t` (test card page 1). The bottom color bars must read RED, GREEN, BLUE, WHITE, AMBER, YELLOW, TEAL, NAVY
    from the left. Swapped colors = swap the R/G/B pins in `include/pins.h`.
 4. **Row addressing / scan**: in the test pattern, the green corner mark must be top-left, the blue one top-right,
    and the text rows must not be doubled or interleaved. Doubled rows = wrong scan or driver.
 5. **Orientation**: upside down = set `ROTATE_180 = true` in `include/config.h`.
-6. **Strokes**: compare the 1PX and 2PX shapes and "2ND AND 7" vs "2ND & 7" at desk distance (decides whether
-   single-pixel strokes are readable on the 3 mm pitch).
+6. **Fonts and strokes** (`docs/LEGIBILITY.md` section 9): on test card page 1 compare the 1PX and 2PX shapes.
+   Press `t` again for page 2: "RISE 12%" in B8 (bold, what every screen uses), F5, S5 and F3 (the 1-px fonts);
+   page 3: GOOD / FAIR / POOR in their colors; page 4: the confusable glyphs `R A K 8 B`, `0 O D Q 5 S`, TEAL and GRAY.
+   Read each from the chair at 60 and 100 cm, at day brightness and at night level 38 (`-` to dim). Note which S5 line
+   is readable: it decides whether the Phase 3 compact decodes view is a safe offer. A fifth `t` turns the card off.
 7. **Brightness cap 90**: `w` for full white, then `+` / `-`; only raise `BRIGHTNESS_CAP` with a USB meter
    reading (panel max 2.5 A) or a comfort check. Night level defaults to 38.
 8. **RTC**: press `i`. Expect `0x51` in the I2C scan (PCF85063A on SDA 47 / SCL 48) and `rtc=PCF85063A`.
@@ -164,8 +185,9 @@ Everything below is **UNVERIFIED** on the P3 panel and this exact board until ch
 11. **Relay over TLS** (needs the relay deployed): set the grid square, then press `s`. The feeds line should show
     `polls` rising, `fails=0` and `wx=ok`, `bands=ok`, `space=ok` within a minute. `fails` rising with `-1` errors =
     TLS / CA bundle or DNS problem; `404` = wrong `SB_RELAY_BASE`. The setup page status line shows the same ages.
-12. **Weather screens**: weather_now, forecast, sun_moon and night_sky show up in the rotation; check sunrise and
-    sunset against a published table for the location (they should agree within a minute).
+12. **Weather screens**: weather_now, forecast, sun_moon and night_sky show up in the rotation, each two-page one
+    flipping halfway through its dwell; check sunrise and sunset against a published table for the location (they
+    should agree within a minute). The bands bar shows a sun by day and a moon after sunset.
 
 ## What we reused from the Bills Board, and what changed
 

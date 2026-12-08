@@ -31,7 +31,8 @@ Rule: anything that decides *what* to show or *whether* to act lives in `core/` 
 
 ```cpp
 enum class Tier : uint8_t { Alert = 1, Live = 2, Ambient = 3 };
-struct ScreenCtx { const Settings &s; const Clock &now; const DataStore &data; uint32_t msInScreen; bool demo; };
+struct ScreenCtx { const Settings &s; const Clock &now; const DataStore &data; uint32_t msInScreen; bool demo;
+                   int page = 0; };   // 0-based page
 struct ScreenDef {
   const char *id;            // "clock", "boot", ... stable, used in settings and the API
   const char *title;         // shown on the setup page
@@ -40,9 +41,13 @@ struct ScreenDef {
   bool (*available)(const ScreenCtx &);   // false = drops out of rotation (stale/missing data)
   void (*render)(Frame &, const ScreenCtx &);
   const char *optionsSchema; // JSON string describing per-screen options for the setup page ("[]" if none)
+  int (*pageCount)(const ScreenCtx &);   // nullptr = 1 page
 };
 const ScreenDef *const *allScreens(size_t &n);
 ```
+
+Pages (docs/LEGIBILITY.md): a screen's pages split its dwell evenly, at least 4 s each, so it stays
+`max(dwell, pages x 4 s)`; a one-page screen keeps its dwell. "Show now" and every new turn start at page 1.
 
 Phase 1 registers `clock` and `boot` (boot is shown once at power-up and is also selectable for
 "show now"; it is not in the default rotation). Later phases add files only. The setup page's Screens

@@ -1,8 +1,11 @@
 # Legibility rules for the W2MXL Shack Board
 
-Status: **proposal for Rob to approve.** Nothing here is in the firmware yet. Everything below was judged
-from pixel-exact mockups, 10x LED previews and a defocus ("squint") simulation, not on the panel. The
-first step after approval is the hardware test card (section 9).
+Status: **approved 2026-12-08 and implemented in the firmware** for every screen that exists so far (clock,
+clock_big, boot, weather_now, forecast, sun_moon, night_sky, severe, bands, space, and the test card). ON AIR,
+decodes, CALLING YOU, POTA and logbook are designed in `tools/mockups/v2.py` and arrive with their phases. The
+owner decisions are at the end; what the implementation added or changed is in "Implementation notes". Everything
+was judged from pixel-exact mockups, LED previews and a defocus simulation, not yet on the panel: the hardware
+test card (section 9) is the next check.
 
 ## Summary (one page)
 
@@ -20,6 +23,9 @@ first step after approval is the hardware test card (section 9).
    already says ("FORECAST" above MON TUE WED).
 
 **Rule set**
+
+Every rule below is implemented. Rules 1, 2 and 9 are enforced by native tests over every rendered frame (the bold
+checker and an edge check); 4 and 5 by the screens' build functions and their tests; 10 in the severe and space screens.
 
 | # | Rule | Test |
 |---|---|---|
@@ -90,7 +96,7 @@ All in `tools/mockups/fonts.py`; sheet at `assets/mockups/led/font_sheet.png`.
 | B12 | 7x12 | 2 px | the main number on a screen | 7 digits |
 | B8 | 5x8 | 2 px | every word, label and secondary number | about 10 characters (64 px) |
 | S5 | 3x5 | 1 px | opt-in compact screens only | about 15 characters |
-| F3, F5 | | 1 px | v1 only, kept so the old mockups and firmware goldens still build | |
+| F3, F5 | | 1 px | v1; the firmware keeps them only for the hardware test card (font comparison) | |
 
 - B8 is the Bills B8 with changes: **R** is 6 wide with a kicked leg (the Bills R is an A with a square
   corner), **1** has no foot so it is not an I, **8** has a waist so it is not a B or a 0, and `. , ' % ?`
@@ -184,9 +190,9 @@ Mockups: `assets/mockups/v2/raw/` (64x32) and `v2/led/` (previews); comparisons 
 | sun_moon | Page 1 RISE / SET / GRAY; page 2 moon disc, percent, WAXING | Grayline end time |
 | night_sky | Verdict bar (IMAGING GO green, NO IMAGING red); pages cloud + dark / moon + aurora | Moon picture, title |
 | severe | Event in three B8 rows between pulsing rails; page 2 UNTIL / time / day | "WEATHER ALERT" title |
-| bands | SFI and K in the bar; two band groups a page with GOOD / FAIR / POOR for now | Day and night side by side |
+| bands | SFI, sun or moon, K in the bar; two band groups a page with GOOD / FAIR / POOR for now | Day and night side by side |
 | space | SPACE WX bar; page 1 Kp, G level, word; page 2 flare, aurora | "STORM", the R level |
-| onair | ON AIR at 2x on red, frequency and mode | Band, "TX" |
+| onair | ON AIR at 2x on red, frequency; mode and band page beside it | "TX" |
 | decodes | Three rows: callsign + report. Calls to him: pointer and bar | See D2 |
 | decode_call (new) | CALLING YOU bar, callsign at 2x | New tier-1 alert from SPEC section 6 |
 | pota | POTA bar with state; row 2 pages activator / park; frequency and mode | Nothing (paged) |
@@ -231,8 +237,9 @@ Run for every new or changed screen:
 
 **Hardware test card.** `assets/mockups/v2/raw/testcard_raw.png`, `testcard_p2_raw.png` and
 `testcard_p3_raw.png` put the same words in B8, F5, S5 and F3, the color words, and the confusable
-glyphs on the panel. Show them on Rob's bench board and read them from 60 and 100 cm before
-implementing the rest; if S5 turns out readable there, compact mode is a safer offer than it looks.
+glyphs on the panel. They are pages 2 to 4 of the firmware's "test" screen (serial `t` steps through them; see
+first-light item 6 in `firmware/README.md`). Read them from 60 and 100 cm; if S5 turns out readable there, compact
+mode is a safer offer than it looks.
 
 ## 10. Rendering
 
@@ -241,10 +248,12 @@ tools/.venv/bin/python tools/mockups/v2.py          # all v2 mockups, sheets, fo
 tools/.venv/bin/python tools/mockups/check_bold.py  # the bold check alone
 ```
 
-`v2.py` rewrites `assets/mockups/v2/` and `assets/mockups/led/font_sheet.png`. It does not touch
-`ham.py`, `assets/mockups/raw` or `assets/mockups/led`, which the firmware's fonts, icons and golden
-frames are still generated from. When v2 is approved, the implementation step moves the generators
-(`firmware/tools/gen_fonts.py`, `gen_icons.py`, `gen_expected.py`) over to it.
+`v2.py` rewrites `assets/mockups/v2/` and `assets/mockups/led/font_sheet.png`, and is the design source for the
+firmware: `firmware/tools/gen_fonts.py` (B8, B12, B16, S5, plus F3 / F5 for the test card), `gen_icons.py` (ICONS)
+and `gen_expected.py` (every golden frame; it asserts the PNGs in `v2/raw` still match) import it. `ham.py`,
+`assets/mockups/raw` and `assets/mockups/led` are v1 history. The firmware's native tests port `check_bold.py`
+and run it over every page of every screen with several data and settings variants, so a new screen cannot
+regress.
 
 ## Owner decisions (2026-12-08)
 1. Paging: accepted. The eight two-page screens alternate pages within their dwell.
@@ -254,3 +263,45 @@ frames are still generated from. When v2 is approved, the implementation step mo
 5. Dropped items stay dropped, except ON AIR shows the band: "14.074 FT8 20M" (fit it under the rules).
 6. Square zero accepted (no slash).
 Extra: the ON AIR banner text keeps a 1 px margin from the panel edges.
+
+## Implementation notes (2026-12-08)
+
+What the implementation chose where the mockups left a gap, and the few changes to v2.py itself.
+
+- **ON AIR band (decision 5).** "14.074 FT8 20M" is 75 px in B8, wider than the 62 px a row has, and the 2x
+  banner leaves room for one B8 row. So the frequency stays put and the word beside it pages: FT8 (green) on
+  page 1, 20M (teal) on page 2, 4 s each. The banner text is asserted to keep at least 1 px from every edge
+  (x 2 to 62, y 2 to 17 inside a 20-row banner). Mockup only; the screen comes with Phase 3.
+- **Bands (decision 4).** Day ratings while the sun is above the horizon at the station, night ratings after;
+  without a location, 06:00 to 17:59 local is day. The bar shows which with a picture between SFI and K: the sun
+  or the moon (dropped if SFI and K leave less than 16 px). `bands_night` is in the mockups.
+- **Clock (decision 3).** `display.clockStyle`: "callsign" (default) or "big". With `station.bigTime` = local,
+  the big digits are local time labelled PM / AM (12 h) or the zone (24 h), and the line below is "21:34 UTC"
+  ("21:34Z" on clock_big, where "21:34 UTC" does not fit beside the label). The local line falls back
+  "4:34 PM EST" to "4:34P EST" to "4:34 PM" to "4:34P" ("12:34 PM EDT" is 63 px). A call too wide for the bar
+  loses its /suffix, then whole glyphs.
+- **Forecast.** v2 drew the day at x 0 and the low ending at x 63; both moved 1 px in to keep the edge rule. A high
+  wider than 12 px ("104", "-12") would touch the icon, so that row drops its icon.
+- **Weather now.** Three-digit and negative temperatures use B12 (as designed); when even that is too wide with
+  the unit ("-128"), the degree and unit drop. Wind "WNW 12 MPH" (KPH in Celsius mode) drops the unit when it does
+  not fit; no wind data is "WIND --", no humidity "HUMID --". The temperature unit and humidity "100%" fit.
+- **Sun and moon.** GRAY shows the start of the next grayline window, or NOW while one is in progress. The moon
+  word is WAXING / WANING, NEW at 0 % and FULL at 100 %.
+- **Night sky.** No cloud data shows a dark grey bar with "IMAGING ?" (never GO). Long lines use fixed short
+  forms: "DARK TIL 5:41A" (73 px) becomes "UNTIL 5:41A", "NO FULL DARK" becomes "NO DARK", "DARK ALL NIGHT"
+  becomes "ALL NIGHT". Aurora: "AURORA HIGH" is 63 px, so "AURORA HI"; "AURORA MED"; "NO AURORA" for unlikely.
+- **Severe.** Page 2 is UNTIL / FROM, the time ("6:00 PM") and TODAY or the weekday; an alert without an end
+  time reads UNTIL / FURTHER / NOTICE. Up to three alerts take turns, two pages each, so the screen can stay longer
+  than its dwell (pages never go under 4 s). The NWS abbreviation table now covers every word in the NWS event
+  list wider than 58 px (ADMINISTRATIVE, ENFORCEMENT, RADIOLOGICAL, STAGNATION, EARTHQUAKE, EVACUATION, HYDROLOGIC,
+  DEPRESSION, STATEMENT besides THUNDERSTORM); anything else too wide is cut at a glyph. More than three rows keep
+  the first two and the row with the event type (WARNING, WATCH, ADVISORY, ...), so the alert color still marks
+  it. The rails pulse for the first 10 s each time the screen comes up, then hold.
+- **Space.** The word under Kp follows the G level (MINOR to EXTREME; ACTIVE or QUIET at G0); red bar and text from
+  G3. Only page 1's bar pulses. "FLARE X10.5" fits; a wider class drops its decimals.
+- **Paging.** Pages split a screen's dwell evenly, at least 4 s each; a one-page screen keeps its dwell exactly.
+  "Show now" and every new turn start at page 1.
+- **Test card.** The "test" screen is now the hardware test card: page 1 the first-light pattern, pages 2 to 4
+  `testcard*` from v2.py. Serial `t` steps through the pages, then turns it off.
+- **Not yet v2.** The WiFi setup, safe mode and updating screens have no v2 design (the AP name W2MXL-BOARD is
+  74 px in B8). They keep the v1 layout, now in S5 instead of F3. The decodes compact setting arrives with Phase 3.
