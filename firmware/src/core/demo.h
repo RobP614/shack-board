@@ -9,6 +9,12 @@ constexpr int64_t DEMO_EPOCH = 1796679240;     // 2026-12-07 21:34:00 UTC
 constexpr uint32_t DEMO_DWELL_MS = 6000;       // per screen (the greeting: its full sequence + 1 s)
 constexpr int DEMO_CLOCK_SPEED = 60;           // fake seconds per real second
 
+// Fixture feed data for every screen (weather, forecast, alerts, bands, space), fresh at `epoch`. Matches the mockup
+// inputs: 34 F rain, WNW 12, RH 71; MON/TUE/WED 38/27 clear, 33/22 cloudy, 41/30 rain; SFI 152 K2; Kp 6.3 G2,
+// M1.2 R1; a Winter Storm Warning until 6 PM Tuesday.
+void demoFeedData(DataStore &d, int64_t epoch);
+void demoRefresh(DataStore &d, int64_t epoch);   // keeps the fixture "fresh" as the fake clock runs
+
 class DemoMode {
  public:
   void begin(uint32_t nowMs) { start_ = stepStart_ = nowMs; idx_ = 0; }

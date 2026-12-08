@@ -1,6 +1,7 @@
 #pragma once
 // Build-time constants (portable: used by src/core, src/hal, the native tests and the simulator).
 // Adapted from the Bills Board config.h; game/relay constants removed, SB_ macro prefix.
+#include <stddef.h>
 #include <stdint.h>
 
 // Set by tools/version.py (env SB_VERSION). Fallback only for builds that skip the script (simulator).
@@ -43,9 +44,16 @@ constexpr uint32_t BACKOFF_MAX_S = 60;        // ... capped at 1 min, so a recov
 constexpr uint32_t BOOT_HOLD_MS = 5000;       // hold BOOT this long: erase WiFi + reboot into the portal
 constexpr uint16_t WEB_PORT = 80;
 
-// OTA manifest per channel (ARCHITECTURE section 5): GitHub "channels" release until the relay serves
-// /v1/firmware/:channel.json. The channel comes from settings system.updateChannel at run time.
+// OTA manifest per channel (ARCHITECTURE sections 5 and 7): the relay's copy at SB_RELAY_BASE/v1/firmware/<ch>.json
+// first, the GitHub "channels" release directly as the fallback. The channel comes from system.updateChannel.
 #define OTA_MANIFEST_BASE "https://github.com/RobP614/shack-board/releases/download/channels/"
+
+// Relay (ARCHITECTURE section 7). Override per build with -DSB_RELAY_BASE=\"https://...\" (no trailing slash).
+#ifndef SB_RELAY_BASE
+#define SB_RELAY_BASE "https://shack-relay.robp614.workers.dev"
+#endif
+constexpr uint32_t FEED_HTTP_TIMEOUT_MS = 8000;   // one relay GET (connect + reply)
+constexpr size_t FEED_MAX_BODY = 8192;            // relay replies are ~1 KB
 
 // ---- WiFi recovery (Bills rules) ----
 // Saved credentials that have never connected (wrong password): reopen the portal after this long.

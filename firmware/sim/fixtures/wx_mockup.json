@@ -1,0 +1,7 @@
+{"v": 1, "ts": 1796689800, "poll": 600, "stale": false,
+ "cur": {"t": 34.4, "feels": 27, "rh": 71, "wind": 12.2, "gust": 20, "dir": "WNW", "code": 61, "day": false},
+ "daily": [{"dow": "MON", "hi": 38, "lo": 27, "code": 0, "pop": 0},
+           {"dow": "TUE", "hi": 33.4, "lo": 21.6, "code": 3, "pop": 10},
+           {"dow": "WED", "hi": 41, "lo": 30, "code": 61, "pop": 80}],
+ "night": {"cloud": [20, 15, 12, 10, 12, 12, 10, 12, 14, 12, 10, 15, 20], "cloudAvg": 13},
+ "utcOffset": -18000}

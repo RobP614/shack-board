@@ -4,7 +4,7 @@
 // hal/ota.cpp wires these to WiFi, Update.h and the real clock.
 //
 // Changes from Bills: no game/kickoff guards; the nightly window is in station.tz (a TzRule) instead of a
-// hard-coded Eastern time; "one good poll" is one successful manifest fetch until the relay exists (ARCH section 5).
+// hard-coded Eastern time; "one good poll" is one good relay poll (a feed or the relay's manifest copy).
 #include <stddef.h>
 #include <stdint.h>
 
@@ -25,6 +25,12 @@ ManifestError parseOtaManifest(const char *json, size_t len, OtaManifest &out);
 const char *manifestErrorName(ManifestError e);
 // OTA_MANIFEST_BASE + channel + ".json"; channel must be "stable" or "beta" (anything else -> "stable").
 void otaManifestUrl(const char *channel, char *out, size_t n);
+// Phase 2: the relay proxies the manifest. relayBase + "/v1/firmware/" + channel + ".json" (same channel rule).
+void otaRelayManifestUrl(const char *relayBase, const char *channel, char *out, size_t n);
+// The relay copy is used only when it answered 2xx with a manifest that parses; anything else (non-2xx such as the
+// 503 it gives before the channels release exists, a transport error, bad JSON) -> fetch GitHub directly.
+// A relay 2xx with any JSON body also counts as this cycle's good relay poll (for the rollback gate).
+bool otaUseGithubFallback(int relayStatus, ManifestError relayParse);
 
 // ---- Should we update now? --------------------------------------------------------------------------
 enum class OtaVerdict : uint8_t {

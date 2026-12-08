@@ -34,6 +34,19 @@
     "hostname": {"label": "Board name on my network", "type": "string", "default": "w2mxl", "minLen": 1, "maxLen": 24, "pattern": "^[a-z0-9-]+$", "lower": true,
       "help": "Lets you reach this page at http://NAME.local. Small letters, numbers and dashes only. Takes effect after a restart."}
   },
+  "location": {
+    "lat": {"label": "Latitude", "type": "string", "default": "", "maxLen": 11, "pattern": "^(-?(90(\\.0{1,6})?|[0-8]?[0-9](\\.[0-9]{1,6})?))?$", "placeholder": "From my grid square",
+      "help": "Leave empty and the board uses the middle of your grid square, which is close enough for weather and sunrise times. To be exact, type it in degrees, like 43.16. South is a minus sign."},
+    "lon": {"label": "Longitude", "type": "string", "default": "", "maxLen": 11, "pattern": "^(-?(180(\\.0{1,6})?|(1[0-7][0-9]|[0-9]?[0-9])(\\.[0-9]{1,6})?))?$", "placeholder": "From my grid square",
+      "help": "Leave empty to use your grid square. West of Greenwich is a minus sign, so the United States is negative, like -77.61. Fill in both or neither."},
+    "units": {"label": "Units", "type": "enum", "default": "us",
+      "enum": [{"v": "us", "l": "Fahrenheit, mph"}, {"v": "si", "l": "Celsius, km/h"}],
+      "help": "How temperatures and wind speeds are shown on the weather screens."},
+    "nwsAlerts": {"label": "Severe weather alerts", "type": "bool", "default": true,
+      "help": "On shows National Weather Service warnings and watches for your location, flashing, ahead of the other screens. United States only."},
+    "imagingCloudMax": {"label": "Clear enough for astrophotography", "type": "int", "default": 30, "min": 0, "max": 100, "slider": true, "lowLabel": "0% (only perfectly clear)", "highLabel": "100%",
+      "help": "The night sky screen says IMAGING: GO when tonight's cloud cover, during full darkness, is at or below this percent. 30 is a good start."}
+  },
   "screens": {
     "enabled": {"label": "Show in rotation", "type": "bool", "default": true,
       "help": "Turn a screen off to skip it. Screens with no fresh data skip themselves."},
@@ -56,6 +69,13 @@
       "help": "How fast long messages scroll. 1 is slowest, 10 is fastest."},
     "customText": {"label": "My own messages", "type": "strings", "default": [], "maxItems": 8, "itemMaxLen": 64,
       "help": "Short messages that scroll across the board, such as a club net reminder or a favorite saying. Up to 8, each up to 64 characters. Use the Screens tab to turn the messages screen on."}
+  },
+  "alerts": {
+    "kThreshold": {"label": "Geomagnetic storm alert at Kp", "type": "int", "default": 5, "min": 1, "max": 9,
+      "help": "The space weather screen comes on when the planetary K index reaches this number. 5 is a minor storm (NOAA G1): HF gets noisy and aurora may be seen up north. Lower it to hear about smaller disturbances."},
+    "flareClass": {"label": "Solar flare alert at class", "type": "enum", "default": "M",
+      "enum": [{"v": "C", "l": "C (small, frequent)"}, {"v": "M", "l": "M (medium)"}, {"v": "X", "l": "X (large, rare)"}],
+      "help": "The space weather screen comes on when the sun's X-ray output reaches this flare class. M and X flares can black out HF on the daylight side of the earth for minutes to hours."}
   },
   "system": {
     "updateChannel": {"label": "Software updates", "type": "enum", "default": "stable",

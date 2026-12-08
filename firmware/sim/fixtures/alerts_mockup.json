@@ -1,0 +1,5 @@
+{"v": 1, "ts": 1796689800, "poll": 180, "stale": false,
+ "alerts": [{"event": "Winter Storm Warning", "sev": "Severe", "urg": "Expected", "onset": 1796675640, "ends": 1796770800},
+            {"event": "WIND CHILL ADVISORY", "sev": "Moderate", "urg": "Expected", "onset": 1796675640, "ends": 0},
+            {"event": "EXPIRED TEST WARNING", "sev": "Extreme", "urg": "Past", "onset": 1796600000, "ends": 1796680000},
+            {"event": "A FOURTH ONE IS IGNORED", "sev": "Minor", "urg": "Future", "onset": 0, "ends": 0}]}

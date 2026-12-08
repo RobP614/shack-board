@@ -1,7 +1,8 @@
 #pragma once
-// Which screen is up (ARCHITECTURE section 2). Phase 1: power-on greeting, then the ambient playlist (enabled screens
-// from settings, by `order`, each for its `dwell`, skipping unavailable ones), plus "show now". Portable; the caller
-// passes millis().
+// Which screen is up (ARCHITECTURE section 2): power-on greeting, then the playlist (enabled screens from settings,
+// by `order`, each for its `dwell`, skipping unavailable ones), plus "show now". Alert-tier screens (severe weather,
+// space weather) come first in the playlist while they are available, and one that becomes available interrupts the
+// current screen at once (SPEC section 6; the full tier rules are Phase 5). Portable; the caller passes millis().
 #include <stdint.h>
 
 #include <string>
@@ -26,6 +27,8 @@ class Rotation {
   const ScreenDef *next(const ScreenCtx &probe, const ScreenDef *after) const;
   bool inPlaylist(const ScreenDef *d, const ScreenCtx &probe) const;
   uint32_t dwellMs(const ScreenDef *d, const Settings &s) const;
+  uint32_t alertMask(const ScreenCtx &probe) const;   // bit i = registry screen i is an available alert screen
+  uint32_t alertMask_ = 0;
   const ScreenDef *cur_ = nullptr;
   const ScreenDef *resumeAfter_ = nullptr;   // playlist position to continue from after boot / show-now
   uint32_t since_ = 0;

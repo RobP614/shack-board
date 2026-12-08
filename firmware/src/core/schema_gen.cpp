@@ -3,7 +3,9 @@
 
 static const char *const ENUM_station_tz[] = {"America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Halifax", "Europe/London", "Europe/Berlin", "Australia/Sydney", "UTC"};
 static const char *const ENUM_station_bigTime[] = {"utc", "local"};
+static const char *const ENUM_location_units[] = {"us", "si"};
 static const char *const ENUM_display_theme[] = {"amber", "green", "white"};
+static const char *const ENUM_alerts_flareClass[] = {"C", "M", "X"};
 static const char *const ENUM_system_updateChannel[] = {"stable", "beta"};
 
 const SchemaKey SCHEMA_KEYS[] = {
@@ -16,6 +18,11 @@ const SchemaKey SCHEMA_KEYS[] = {
   {"station", "clock24", "24-hour local time", SType::Bool, "false", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
   {"station", "bigTime", "Big clock shows", SType::Enum, "\"utc\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_station_bigTime, 2, -1, -1, -1, nullptr},
   {"station", "hostname", "Board name on my network", SType::String, "\"w2mxl\"", false, 0, false, 0, 1, 24, "^[a-z0-9-]+$", false, true, nullptr, 0, -1, -1, -1, nullptr},
+  {"location", "lat", "Latitude", SType::String, "\"\"", false, 0, false, 0, -1, 11, "^(-?(90(\\.0{1,6})?|[0-8]?[0-9](\\.[0-9]{1,6})?))?$", false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"location", "lon", "Longitude", SType::String, "\"\"", false, 0, false, 0, -1, 11, "^(-?(180(\\.0{1,6})?|(1[0-7][0-9]|[0-9]?[0-9])(\\.[0-9]{1,6})?))?$", false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"location", "units", "Units", SType::Enum, "\"us\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_location_units, 2, -1, -1, -1, nullptr},
+  {"location", "nwsAlerts", "Severe weather alerts", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"location", "imagingCloudMax", "Clear enough for astrophotography", SType::Int, "30", true, 0, true, 100, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
   {"display", "brightDay", "Daytime brightness", SType::Int, "90", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, nullptr},
   {"display", "brightNight", "Night brightness", SType::Int, "38", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, "brightDay"},
   {"display", "quietStart", "Quiet hours start", SType::Time, "\"22:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
@@ -23,6 +30,8 @@ const SchemaKey SCHEMA_KEYS[] = {
   {"display", "theme", "Main text color", SType::Enum, "\"amber\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_display_theme, 3, -1, -1, -1, nullptr},
   {"display", "scrollSpeed", "Scroll speed", SType::Int, "5", true, 1, true, 10, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
   {"display", "customText", "My own messages", SType::Strings, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 8, 64, -1, nullptr},
+  {"alerts", "kThreshold", "Geomagnetic storm alert at Kp", SType::Int, "5", true, 1, true, 9, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"alerts", "flareClass", "Solar flare alert at class", SType::Enum, "\"M\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_alerts_flareClass, 3, -1, -1, -1, nullptr},
   {"system", "updateChannel", "Software updates", SType::Enum, "\"stable\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_system_updateChannel, 2, -1, -1, -1, nullptr},
   {"system", "pagePassword", "Password for this page", SType::Secret, "\"\"", false, 0, false, 0, -1, 32, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
 };
@@ -58,28 +67,49 @@ const char SCHEMA_JSON[] =
   "l\",\"l\":\"Local time\"}],\"help\":\"Which time is shown in the large digits on the clock screen. The other"
   " one is shown smaller.\"},\"hostname\":{\"label\":\"Board name on my network\",\"type\":\"string\",\"default\":\"w"
   "2mxl\",\"minLen\":1,\"maxLen\":24,\"pattern\":\"^[a-z0-9-]+$\",\"lower\":true,\"help\":\"Lets you reach this page "
-  "at http://NAME.local. Small letters, numbers and dashes only. Takes effect after a restart.\"}},\"scre"
-  "ens\":{\"enabled\":{\"label\":\"Show in rotation\",\"type\":\"bool\",\"default\":true,\"help\":\"Turn a screen off t"
-  "o skip it. Screens with no fresh data skip themselves.\"},\"dwell\":{\"label\":\"Seconds on screen\",\"type\""
-  ":\"int\",\"default\":8,\"min\":3,\"max\":120,\"help\":\"How long the board stays on this screen before moving o"
-  "n. From 3 to 120 seconds.\"}},\"display\":{\"brightDay\":{\"label\":\"Daytime brightness\",\"type\":\"int\",\"defa"
-  "ult\":90,\"min\":1,\"max\":255,\"cap\":90,\"slider\":true,\"help\":\"How bright the board is during the day. The"
-  " board has a built-in limit to keep it comfortable and cool.\"},\"brightNight\":{\"label\":\"Night brightn"
-  "ess\",\"type\":\"int\",\"default\":38,\"min\":1,\"max\":255,\"cap\":90,\"slider\":true,\"maxKey\":\"brightDay\",\"help\":"
-  "\"How bright the board is during quiet hours. Cannot be brighter than the daytime setting.\"},\"quietSt"
-  "art\":{\"label\":\"Quiet hours start\",\"type\":\"time\",\"default\":\"22:00\",\"help\":\"When the board dims for th"
-  "e night.\"},\"quietEnd\":{\"label\":\"Quiet hours end\",\"type\":\"time\",\"default\":\"07:00\",\"help\":\"When the bo"
-  "ard goes back to full daytime brightness.\"},\"theme\":{\"label\":\"Main text color\",\"type\":\"enum\",\"defaul"
-  "t\":\"amber\",\"enum\":[{\"v\":\"amber\",\"l\":\"Amber\"},{\"v\":\"green\",\"l\":\"Green\"},{\"v\":\"white\",\"l\":\"White\"}],\"h"
-  "elp\":\"The color of the main text. Amber is easiest on the eyes at night.\"},\"scrollSpeed\":{\"label\":\"S"
-  "croll speed\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":10,\"slider\":true,\"lowLabel\":\"Slow\",\"highLabel\":\""
-  "Fast\",\"help\":\"How fast long messages scroll. 1 is slowest, 10 is fastest.\"},\"customText\":{\"label\":\"M"
-  "y own messages\",\"type\":\"strings\",\"default\":[],\"maxItems\":8,\"itemMaxLen\":64,\"help\":\"Short messages th"
-  "at scroll across the board, such as a club net reminder or a favorite saying. Up to 8, each up to 64"
-  " characters. Use the Screens tab to turn the messages screen on.\"}},\"system\":{\"updateChannel\":{\"labe"
-  "l\":\"Software updates\",\"type\":\"enum\",\"default\":\"stable\",\"enum\":[{\"v\":\"stable\",\"l\":\"Stable (recommende"
-  "d)\"},{\"v\":\"beta\",\"l\":\"Beta (test versions first)\"}],\"help\":\"Stable is for everyday use. Beta gets ne"
-  "w versions earlier but may have rough edges.\"},\"pagePassword\":{\"label\":\"Password for this page\",\"typ"
-  "e\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional. If you set one, the board asks for it before "
-  "it lets you save anything. The user name is admin. The password is never shown here. Remove it to tu"
-  "rn the check off.\"}}}";
+  "at http://NAME.local. Small letters, numbers and dashes only. Takes effect after a restart.\"}},\"loca"
+  "tion\":{\"lat\":{\"label\":\"Latitude\",\"type\":\"string\",\"default\":\"\",\"maxLen\":11,\"pattern\":\"^(-?(90(\\\\.0{1,"
+  "6})?|[0-8]?[0-9](\\\\.[0-9]{1,6})?))?$\",\"placeholder\":\"From my grid square\",\"help\":\"Leave empty and th"
+  "e board uses the middle of your grid square, which is close enough for weather and sunrise times. To"
+  " be exact, type it in degrees, like 43.16. South is a minus sign.\"},\"lon\":{\"label\":\"Longitude\",\"type"
+  "\":\"string\",\"default\":\"\",\"maxLen\":11,\"pattern\":\"^(-?(180(\\\\.0{1,6})?|(1[0-7][0-9]|[0-9]?[0-9])(\\\\.[0-"
+  "9]{1,6})?))?$\",\"placeholder\":\"From my grid square\",\"help\":\"Leave empty to use your grid square. West"
+  " of Greenwich is a minus sign, so the United States is negative, like -77.61. Fill in both or neithe"
+  "r.\"},\"units\":{\"label\":\"Units\",\"type\":\"enum\",\"default\":\"us\",\"enum\":[{\"v\":\"us\",\"l\":\"Fahrenheit, mph\"},"
+  "{\"v\":\"si\",\"l\":\"Celsius, km/h\"}],\"help\":\"How temperatures and wind speeds are shown on the weather sc"
+  "reens.\"},\"nwsAlerts\":{\"label\":\"Severe weather alerts\",\"type\":\"bool\",\"default\":true,\"help\":\"On shows "
+  "National Weather Service warnings and watches for your location, flashing, ahead of the other screen"
+  "s. United States only.\"},\"imagingCloudMax\":{\"label\":\"Clear enough for astrophotography\",\"type\":\"int\""
+  ",\"default\":30,\"min\":0,\"max\":100,\"slider\":true,\"lowLabel\":\"0% (only perfectly clear)\",\"highLabel\":\"10"
+  "0%\",\"help\":\"The night sky screen says IMAGING: GO when tonight's cloud cover, during full darkness, "
+  "is at or below this percent. 30 is a good start.\"}},\"screens\":{\"enabled\":{\"label\":\"Show in rotation\""
+  ",\"type\":\"bool\",\"default\":true,\"help\":\"Turn a screen off to skip it. Screens with no fresh data skip "
+  "themselves.\"},\"dwell\":{\"label\":\"Seconds on screen\",\"type\":\"int\",\"default\":8,\"min\":3,\"max\":120,\"help\""
+  ":\"How long the board stays on this screen before moving on. From 3 to 120 seconds.\"}},\"display\":{\"br"
+  "ightDay\":{\"label\":\"Daytime brightness\",\"type\":\"int\",\"default\":90,\"min\":1,\"max\":255,\"cap\":90,\"slider\""
+  ":true,\"help\":\"How bright the board is during the day. The board has a built-in limit to keep it comf"
+  "ortable and cool.\"},\"brightNight\":{\"label\":\"Night brightness\",\"type\":\"int\",\"default\":38,\"min\":1,\"max"
+  "\":255,\"cap\":90,\"slider\":true,\"maxKey\":\"brightDay\",\"help\":\"How bright the board is during quiet hours"
+  ". Cannot be brighter than the daytime setting.\"},\"quietStart\":{\"label\":\"Quiet hours start\",\"type\":\"t"
+  "ime\",\"default\":\"22:00\",\"help\":\"When the board dims for the night.\"},\"quietEnd\":{\"label\":\"Quiet hours"
+  " end\",\"type\":\"time\",\"default\":\"07:00\",\"help\":\"When the board goes back to full daytime brightness.\"}"
+  ",\"theme\":{\"label\":\"Main text color\",\"type\":\"enum\",\"default\":\"amber\",\"enum\":[{\"v\":\"amber\",\"l\":\"Amber\""
+  "},{\"v\":\"green\",\"l\":\"Green\"},{\"v\":\"white\",\"l\":\"White\"}],\"help\":\"The color of the main text. Amber is "
+  "easiest on the eyes at night.\"},\"scrollSpeed\":{\"label\":\"Scroll speed\",\"type\":\"int\",\"default\":5,\"min\""
+  ":1,\"max\":10,\"slider\":true,\"lowLabel\":\"Slow\",\"highLabel\":\"Fast\",\"help\":\"How fast long messages scroll"
+  ". 1 is slowest, 10 is fastest.\"},\"customText\":{\"label\":\"My own messages\",\"type\":\"strings\",\"default\":"
+  "[],\"maxItems\":8,\"itemMaxLen\":64,\"help\":\"Short messages that scroll across the board, such as a club "
+  "net reminder or a favorite saying. Up to 8, each up to 64 characters. Use the Screens tab to turn th"
+  "e messages screen on.\"}},\"alerts\":{\"kThreshold\":{\"label\":\"Geomagnetic storm alert at Kp\",\"type\":\"int"
+  "\",\"default\":5,\"min\":1,\"max\":9,\"help\":\"The space weather screen comes on when the planetary K index r"
+  "eaches this number. 5 is a minor storm (NOAA G1): HF gets noisy and aurora may be seen up north. Low"
+  "er it to hear about smaller disturbances.\"},\"flareClass\":{\"label\":\"Solar flare alert at class\",\"type"
+  "\":\"enum\",\"default\":\"M\",\"enum\":[{\"v\":\"C\",\"l\":\"C (small, frequent)\"},{\"v\":\"M\",\"l\":\"M (medium)\"},{\"v\":\""
+  "X\",\"l\":\"X (large, rare)\"}],\"help\":\"The space weather screen comes on when the sun's X-ray output rea"
+  "ches this flare class. M and X flares can black out HF on the daylight side of the earth for minutes"
+  " to hours.\"}},\"system\":{\"updateChannel\":{\"label\":\"Software updates\",\"type\":\"enum\",\"default\":\"stable\""
+  ",\"enum\":[{\"v\":\"stable\",\"l\":\"Stable (recommended)\"},{\"v\":\"beta\",\"l\":\"Beta (test versions first)\"}],\"h"
+  "elp\":\"Stable is for everyday use. Beta gets new versions earlier but may have rough edges.\"},\"pagePa"
+  "ssword\":{\"label\":\"Password for this page\",\"type\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional."
+  " If you set one, the board asks for it before it lets you save anything. The user name is admin. The"
+  " password is never shown here. Remove it to turn the check off.\"}}}";

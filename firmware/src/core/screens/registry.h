@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../feeds.h"
 #include "../frame.h"
 #include "../settings.h"
 
@@ -17,9 +18,6 @@ struct Clock {
   TimeSource source = TimeSource::None;
   bool valid() const { return source != TimeSource::None && epochPlausible(epoch); }
 };
-
-// Feed data for the screens (filled from Phase 2: weather, bands, WSJT-X ...). Empty in Phase 1.
-struct DataStore {};
 
 struct ScreenCtx {
   const Settings &s;
@@ -49,6 +47,13 @@ bool screenEnabledByDefault(const char *id);
 extern const ScreenDef SCREEN_CLOCK;
 extern const ScreenDef SCREEN_BOOT;
 extern const ScreenDef SCREEN_TEST;
+extern const ScreenDef SCREEN_WEATHER_NOW;
+extern const ScreenDef SCREEN_FORECAST;
+extern const ScreenDef SCREEN_SUN_MOON;
+extern const ScreenDef SCREEN_NIGHT_SKY;
+extern const ScreenDef SCREEN_BANDS;
+extern const ScreenDef SCREEN_SEVERE;
+extern const ScreenDef SCREEN_SPACE;
 
 // Boot sequence timing (ham.py boot.gif: 900 ms per earlier call, 1800 ms for the current one).
 int bootStageCount(const Settings &s);                    // prevCalls + call

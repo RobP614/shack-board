@@ -24,7 +24,6 @@ struct PlatformStatus {
   uint32_t heapFree = 0;
   bool safeMode = false;
   Clock clock;
-  std::string feedsJson = "{}";   // ARCHITECTURE: feeds:{} (filled from Phase 2)
 };
 
 // What only the platform can do. Reboot / factory reset / update check are requests: the platform acts after the

@@ -18,20 +18,30 @@ uint32_t Rotation::dwellMs(const ScreenDef *d, const Settings &s) const {
 
 bool Rotation::inPlaylist(const ScreenDef *d, const ScreenCtx &probe) const {
   const ScreenCfg *c = probe.s.screen(d->id);
-  return c && c->enabled && d->tier == Tier::Ambient && d->available(probe);
+  return c && c->enabled && (d->tier == Tier::Ambient || d->tier == Tier::Alert) && d->available(probe);
 }
 
-// Playlist = settings.screens entries that are enabled, registered, ambient and available, by `order`.
-// Empty playlist -> the clock (the board never goes blank).
+uint32_t Rotation::alertMask(const ScreenCtx &probe) const {
+  size_t n;
+  const ScreenDef *const *all = allScreens(n);
+  uint32_t m = 0;
+  for (size_t i = 0; i < n && i < 32; i++)
+    if (all[i]->tier == Tier::Alert && inPlaylist(all[i], probe)) m |= 1u << i;
+  return m;
+}
+
+// Playlist = settings.screens entries that are enabled, registered, available alert screens (first) and ambient
+// screens, each group by `order`. Empty playlist -> the clock (the board never goes blank).
 const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) const {
   std::vector<const ScreenCfg *> cfgs;
   for (const ScreenCfg &c : probe.s.screens) cfgs.push_back(&c);
   std::stable_sort(cfgs.begin(), cfgs.end(), [](const ScreenCfg *a, const ScreenCfg *b) { return a->order < b->order; });
   std::vector<const ScreenDef *> list;
-  for (const ScreenCfg *c : cfgs) {
-    const ScreenDef *d = findScreen(c->id.c_str());
-    if (d && inPlaylist(d, probe)) list.push_back(d);
-  }
+  for (int pass = 0; pass < 2; pass++)
+    for (const ScreenCfg *c : cfgs) {
+      const ScreenDef *d = findScreen(c->id.c_str());
+      if (d && (d->tier == Tier::Alert) == (pass == 0) && inPlaylist(d, probe)) list.push_back(d);
+    }
   if (list.empty()) return &SCREEN_CLOCK;
   for (size_t i = 0; i < list.size(); i++)
     if (list[i] == after) return list[(i + 1) % list.size()];
@@ -46,6 +56,20 @@ const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) 
 
 ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   const Settings &s = probe.s;
+  // An alert screen that just became available interrupts whatever is showing (not the greeting or "show now").
+  const uint32_t mask = alertMask(probe), fresh = mask & ~alertMask_;
+  alertMask_ = mask;
+  if (fresh && !booting_ && !showing_) {
+    size_t n;
+    const ScreenDef *const *all = allScreens(n);
+    for (size_t i = 0; i < n && i < 32; i++)
+      if (fresh & (1u << i)) {
+        cur_ = all[i];
+        since_ = nowMs;
+        resumeAfter_ = cur_;
+        return {cur_, 0};
+      }
+  }
   const uint32_t el = nowMs - since_;
   if (booting_) {
     if (el < bootDurationMs(s)) return {&SCREEN_BOOT, el};

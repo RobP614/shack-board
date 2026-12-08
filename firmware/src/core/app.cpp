@@ -6,7 +6,10 @@
 void App::begin(uint32_t nowMs, bool playBoot) { rotation_.begin(nowMs, playBoot); }
 
 void App::setDemo(bool on, uint32_t nowMs) {
-  if (on && !demo_) demoMode_.begin(nowMs);
+  if (on && !demo_) {
+    demoMode_.begin(nowMs);
+    demoFeedData(demoData_, demoMode_.fakeEpoch(nowMs));
+  }
   demo_ = on;
   if (on) test_ = false;
 }
@@ -32,7 +35,7 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
     return;
   }
   if (test_) {
-    const ScreenCtx ctx{s, clock, data_, 0, false};
+    const ScreenCtx ctx{s, clock, data, 0, false};
     SCREEN_TEST.render(frame, ctx);
     screenId_ = SCREEN_TEST.id;
     return;
@@ -45,14 +48,15 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
   if (demo_) {
     Clock fake;
     const ScreenPick p = demoMode_.update(nowMs, s, fake);
-    const ScreenCtx ctx{s, fake, data_, p.msInScreen, true};
+    demoRefresh(demoData_, fake.epoch);
+    const ScreenCtx ctx{s, fake, demoData_, p.msInScreen, true};
     p.def->render(frame, ctx);
     screenId_ = p.def->id;
     return;
   }
-  const ScreenCtx probe{s, clock, data_, 0, false};
+  const ScreenCtx probe{s, clock, data, 0, false};
   const ScreenPick p = rotation_.update(nowMs, probe);
-  const ScreenCtx ctx{s, clock, data_, p.msInScreen, false};
+  const ScreenCtx ctx{s, clock, data, p.msInScreen, false};
   p.def->render(frame, ctx);
   screenId_ = p.def->id;
 }

@@ -384,7 +384,9 @@ static void test_settings_defaults() {
   TEST_ASSERT_TRUE(s.bigTime == BigTime::Utc);
   TEST_ASSERT_EQUAL_STRING(SB_CHANNEL, s.updateChannel.c_str());   // build default
   // every registered screen once; boot and test off by default; clock dwell 20
-  TEST_ASSERT_EQUAL(3, (int)s.screens.size());
+  size_t nReg;
+  allScreens(nReg);
+  TEST_ASSERT_EQUAL((int)nReg, (int)s.screens.size());
   TEST_ASSERT_TRUE(s.screen("clock")->enabled);
   TEST_ASSERT_EQUAL(20, s.screen("clock")->dwell);
   TEST_ASSERT_FALSE(s.screen("boot")->enabled);
@@ -625,7 +627,7 @@ static void test_settings_screens() {
   TEST_ASSERT_EQUAL(10, st.get().screen("boot")->dwell);
   TEST_ASSERT_EQUAL(30, st.get().screen("clock")->dwell);
   // the list is kept sorted by order
-  TEST_ASSERT_TRUE(postS(st, "{\"screens\":[{\"id\":\"clock\",\"order\":9},{\"id\":\"boot\",\"order\":1}]}").ok);
+  TEST_ASSERT_TRUE(postS(st, "{\"screens\":[{\"id\":\"clock\",\"order\":99},{\"id\":\"boot\",\"order\":-1}]}").ok);
   TEST_ASSERT_EQUAL_STRING("boot", st.get().screens[0].id.c_str());
   TEST_ASSERT_EQUAL_STRING("clock", st.get().screens.back().id.c_str());
   // the whole list the setup page sends (all rows) works
@@ -633,7 +635,9 @@ static void test_settings_screens() {
                      "{\"id\":\"boot\",\"enabled\":false,\"order\":1,\"dwell\":8,\"options\":{}},"
                      "{\"id\":\"test\",\"enabled\":false,\"order\":2,\"dwell\":8,\"options\":{}}]}";
   TEST_ASSERT_TRUE(st.post(full, strlen(full)).ok);
-  TEST_ASSERT_EQUAL(3, (int)st.get().screens.size());
+  size_t nReg;
+  allScreens(nReg);
+  TEST_ASSERT_EQUAL((int)nReg, (int)st.get().screens.size());
   // load: missing screens array / broken entries fall back
   SettingsStore st2;
   const char *file = "{\"v\":1,\"screens\":[{\"id\":\"clock\",\"dwell\":500,\"enabled\":true,\"order\":0,\"options\":{}}]}";
@@ -991,7 +995,9 @@ static void test_api_status_frame_screens_and_actions() {
   TEST_ASSERT_EQUAL_MEMORY(want, r.body.data(), sizeof want);
   // screens
   d = parse(call(app, pf, "GET", "/api/screens").body);
-  TEST_ASSERT_EQUAL(3, (int)d.size());
+  size_t nReg;
+  allScreens(nReg);
+  TEST_ASSERT_EQUAL((int)nReg, (int)d.size());
   TEST_ASSERT_EQUAL_STRING("clock", d[0]["id"]);
   TEST_ASSERT_EQUAL_STRING("Clock", d[0]["title"]);
   TEST_ASSERT_EQUAL(3, d[0]["tier"].as<int>());

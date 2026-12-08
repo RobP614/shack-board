@@ -16,6 +16,10 @@ class App {
  public:
   SettingsStore settings;
   Frame frame;
+  // Relay feed data and the poll schedule. On the board the fetch task (core 0) writes these under the data lock
+  // (hal/fetch.h); everything else reads them on the loop task under the same lock.
+  DataStore data;
+  FeedRunner feeds;
 
   void begin(uint32_t nowMs, bool playBoot);
   // Renders `frame` for this moment. `clock` is the real wall clock (ignored while demo mode runs).
@@ -38,7 +42,7 @@ class App {
  private:
   Rotation rotation_;
   DemoMode demoMode_;
-  DataStore data_;
+  DataStore demoData_;   // fixture data for demo mode (demoFeedData)
   bool demo_ = false, test_ = false;
   Overlay overlay_ = Overlay::None;
   int pct_ = 0;

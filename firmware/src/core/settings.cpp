@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "astro.h"
 #include "colors.h"
 #include "config.h"
 #include "minire.h"
@@ -370,6 +371,20 @@ void normalizeSettings(JsonDocument &cand, const JsonDocument &fallback, Setting
     JsonVariantConst fb = fallbackFor(fallback, k.section, k.key);
     sec[k.key] = (fb.as<long>() <= lim) ? fb.as<long>() : lim;   // previous value if it fits, else the limit
   }
+  // location: latitude and longitude come as a pair (both empty = use the grid square)
+  {
+    JsonObject loc = root["location"].as<JsonObject>();
+    const bool la = *(loc["lat"] | ""), lo = *(loc["lon"] | "");
+    if (la != lo) {
+      errs.push_back({la ? "location.lon" : "location.lat", "Fill in both latitude and longitude, or leave both empty to use your grid square."});
+      loc["lat"] = fallbackFor(fallback, "location", "lat");
+      loc["lon"] = fallbackFor(fallback, "location", "lon");
+      if ((*(loc["lat"] | "")) != (*(loc["lon"] | ""))) {
+        loc["lat"] = "";
+        loc["lon"] = "";
+      }
+    }
+  }
   normalizeScreens(root, fallback, errs);
 }
 
@@ -523,6 +538,24 @@ void SettingsStore::rebuild() {
   s.clock24 = st["clock24"] | false;
   s.bigTime = strcmp(st["bigTime"] | "utc", "local") == 0 ? BigTime::Local : BigTime::Utc;
   s.hostname = st["hostname"] | "w2mxl";
+  JsonObjectConst lc = doc_["location"];
+  double la, lo;
+  if (parseDegrees(lc["lat"] | "", -90, 90, la) && parseDegrees(lc["lon"] | "", -180, 180, lo)) {
+    s.haveLocation = true;
+    s.lat = la;
+    s.lon = lo;
+  } else if (gridToLatLon(s.grid.c_str(), la, lo)) {
+    s.haveLocation = s.locationFromGrid = true;
+    s.lat = la;
+    s.lon = lo;
+  }
+  s.units = strcmp(lc["units"] | "us", "si") == 0 ? Units::Si : Units::Us;
+  s.nwsAlerts = lc["nwsAlerts"] | true;
+  s.imagingCloudMax = lc["imagingCloudMax"] | 30;
+  JsonObjectConst al = doc_["alerts"];
+  s.kThreshold = al["kThreshold"] | 5;
+  const char *fc = al["flareClass"] | "M";
+  s.flareClass = (fc[0] == 'C' || fc[0] == 'X') ? fc[0] : 'M';
   for (JsonVariantConst e : doc_["screens"].as<JsonArrayConst>()) {
     ScreenCfg c;
     c.id = e["id"] | "";

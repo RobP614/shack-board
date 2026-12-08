@@ -106,8 +106,7 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
   }
   if (get && path == "/api/screens") {
     const PlatformStatus st = pf.status();
-    DataStore data;
-    const ScreenCtx ctx{app.settings.get(), st.clock, data, 0, false};
+    const ScreenCtx ctx{app.settings.get(), st.clock, app.data, 0, false};
     JsonDocument d;
     JsonArray a = d.to<JsonArray>();
     size_t n;
@@ -141,7 +140,9 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     d["testPattern"] = app.testPattern();
     d["safeMode"] = st.safeMode;
     JsonDocument feeds;
-    if (deserializeJson(feeds, st.feedsJson) || !feeds.is<JsonObject>()) feeds.to<JsonObject>();
+    if (deserializeJson(feeds, feedsStatusJson(app.settings.get(), app.data, st.clock.valid() ? st.clock.epoch : 0)) ||
+        !feeds.is<JsonObject>())
+      feeds.to<JsonObject>();
     d["feeds"] = feeds.as<JsonVariantConst>();
     d["heapFree"] = st.heapFree;
     return jsonReply(d);

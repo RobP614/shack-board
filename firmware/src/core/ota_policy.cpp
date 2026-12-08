@@ -109,6 +109,15 @@ void otaManifestUrl(const char *channel, char *out, size_t n) {
   snprintf(out, n, "%s%s.json", OTA_MANIFEST_BASE, beta ? "beta" : "stable");
 }
 
+void otaRelayManifestUrl(const char *relayBase, const char *channel, char *out, size_t n) {
+  const bool beta = channel && !strcmp(channel, "beta");
+  snprintf(out, n, "%s/v1/firmware/%s.json", relayBase ? relayBase : "", beta ? "beta" : "stable");
+}
+
+bool otaUseGithubFallback(int relayStatus, ManifestError relayParse) {
+  return !(relayStatus >= 200 && relayStatus < 300 && relayParse == ManifestError::None);
+}
+
 int otaAttemptCount(const OtaAttempts &a, const char *version) {
   return (version && a.version[0] && !strcmp(a.version, version)) ? a.count : 0;
 }

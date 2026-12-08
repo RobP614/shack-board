@@ -22,6 +22,7 @@ constexpr int SETTINGS_VERSION = 1;
 
 enum class Theme : uint8_t { Amber, Green, White };
 enum class BigTime : uint8_t { Utc, Local };
+enum class Units : uint8_t { Us, Si };   // location.units: Fahrenheit + mph / Celsius + km/h
 uint32_t themeColor(Theme t);   // primary text color: amber 255,150,0 / green 0,210,70 / white 230,230,230
 
 struct ScreenCfg {
@@ -43,6 +44,15 @@ struct Settings {
   bool clock24 = false;
   BigTime bigTime = BigTime::Utc;
   std::string hostname = "w2mxl";
+  // location: lat/lon typed in, else the center of station.grid. haveLocation = false when neither is set.
+  bool haveLocation = false, locationFromGrid = false;
+  double lat = 0, lon = 0;
+  Units units = Units::Us;
+  bool nwsAlerts = true;
+  int imagingCloudMax = 30;
+  // alerts
+  int kThreshold = 5;
+  char flareClass = 'M';   // 'C' 'M' 'X'
   std::vector<ScreenCfg> screens;   // document order; unknown ids included (rotation ignores them)
   uint8_t brightDay = 90, brightNight = 38;
   int quietStartMin = 22 * 60, quietEndMin = 7 * 60;

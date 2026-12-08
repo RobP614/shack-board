@@ -1,0 +1,6 @@
+{"v": 1, "ts": 1796689800, "poll": 600, "stale": true,
+ "cur": {"t": -12.3, "feels": null, "wind": 30, "gust": null, "dir": "N", "code": 73, "day": true},
+ "daily": [{"dow": "SUN", "hi": 50, "lo": null, "code": 45, "pop": null},
+           {"dow": "MON", "hi": 52, "lo": 41, "code": 53}],
+ "night": {"cloud": [null, null, 80, null, 60, null, null, null, null, null, null, null, null], "cloudAvg": null},
+ "utcOffset": -18000}
