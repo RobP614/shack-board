@@ -388,7 +388,8 @@ def decodes(lines=(("JA1XYZ", "-12", 'cq'), ("K9ABC", "-07", 'me'), ("EA8AB", "+
     return [('', cv, 0)]
 
 def decode_call(call="K9ABC", snr="-07"):
-    """Tier-1 alert: a station is calling him."""
+    """Tier-1 alert: a station is calling him. The bar pulses (full <-> 35 %) for the 10 s it is up (rule 10); the call
+    is at 2x, or B8 when 2x is wider than 62 px (compound calls). The report is left out: the call is the news."""
     pages = []
     for suf, on in (('', True), ('_dim', False)):
         cv = Canvas(); bar(cv, YEL35 if on else pct35(YEL35)); ctext(cv, "CALLING YOU", ROW[0], WHT)
@@ -405,13 +406,87 @@ def testcard():
     cv3 = Canvas(); cv3.text("R A K 8 B", 1, ROW[0], WHT); cv3.text("0 O D Q 5 S", 1, ROW[1], AMB); cv3.text("TEAL", 1, ROW[2], TEAL); rtext(cv3, "GRAY", 62, ROW[2], GRY)
     return [('', cv, 5000), ('_p2', cv2, 5000), ('_p3', cv3, 5000)]
 
-def decodes_compact():
-    """Opt-in compact view: the v1 layout (4 lines of full message text) in S5. Single-pixel strokes."""
-    cv = Canvas(); cv.rect(0, 0, 63, 6, NAVY); cv.text("FT8 20M", 1, 1, AMB, S5)
-    cv.text("RX", 62 - tw("RX", S5) + 1, 1, GRN, S5)
-    for i, (t, c) in enumerate([("CQ JA1XYZ PM95", GRN), ("W2MXL K9ABC -12", YEL), ("CQ DX EA8AB IL18", MAG), ("K1ABC W9XYZ R-07", GRY)]):
-        cv.text(t, 0, 8 + i * 6, c, S5)
+COMPACT_LINES = (("CQ JA1XYZ PM95", 'cq'), ("W2MXL K9ABC -12", 'me'), ("CQ DX EA8AB IL18", 'watch'),
+                 ("K1ABC W9XYZ R-07", 'other'))
+def decodes_compact(head="FT8 20M", tx=False, lines=COMPACT_LINES):
+    """Opt-in compact view (wsjtx.compactDecodes): the v1 layout, 4 lines of full message text in S5, newest at the
+    bottom, single-pixel strokes. RX (green) or TX (red) in the bar. As in v1 the lines use the full 64 px (rule 3:
+    the opt-in screen is exempt from the bold and edge rules); a longer message drops whole words from the end."""
+    cv = Canvas(); cv.rect(0, 0, 63, 6, NAVY); cv.text(head, 1, 1, AMB, S5)
+    st = "TX" if tx else "RX"
+    cv.text(st, 62 - tw(st, S5) + 1, 1, RED if tx else GRN, S5)
+    for i, (t, kind) in enumerate(lines[-4:]):
+        cv.text(t, 0, 8 + i * 6, {'cq': GRN, 'me': YEL, 'watch': MAG, 'other': GRY}[kind], S5)
     return [('', cv, 0)]
+
+def logged(call="K9ABC"):
+    """Brief confirmation when WSJT-X logs a QSO (SPEC section 4): the decode_call pattern (bar word + call at 2x) in
+    green, so the two read alike: the bar word says which one it is (rule 6). Steady: a confirmation, not an alert."""
+    cv = Canvas(); bar(cv, GRN35); ctext(cv, "LOGGED", ROW[0], WHT)
+    if tw(call, B8, 2) <= 62: ctext(cv, call, 13, GRN, B8, scale=2)
+    else: ctext(cv, call, 17, GRN)
+    return [('', cv, 0)]
+
+
+# ---------------------------------------------------------------------------------------- system screens
+# Not in the rotation: the board shows them over everything else (WiFi setup portal, no WiFi, safe mode, update).
+def split_word(s, maxw=62):
+    """A name wider than a row splits after its last '-' that leaves a fitting first part (W2MXL-BOARD is 69 px)."""
+    if tw(s) <= maxw: return [s]
+    for i in range(len(s) - 1, 0, -1):
+        if s[i] == '-' and tw(s[:i + 1]) <= maxw: return [s[:i + 1], s[i + 1:]]
+    return [s]
+
+def wifi_setup(ssid="W2MXL-BOARD"):
+    """Portal open. Page 1 says what to do, page 2 the network name (in yellow, split at the dash: it is 69 px).
+    Two pages, 4 s each, for as long as the portal is open."""
+    cv = Canvas(); bar(cv); ctext(cv, "WIFI SETUP", ROW[0], WHT)
+    ctext(cv, "ON A PHONE", ROW[1], WHT); ctext(cv, "JOIN WIFI", ROW[2], WHT)
+    cv2 = Canvas(); bar(cv2); ctext(cv2, "JOIN WIFI", ROW[0], WHT)
+    parts = split_word(ssid)
+    if len(parts) == 1: ctext(cv2, parts[0], ROW[1] + 5, YEL)
+    else: ctext(cv2, parts[0], ROW[1], YEL); ctext(cv2, parts[1], ROW[2], YEL)
+    return [('', cv, 4000), ('_p2', cv2, 4000)]
+
+def no_wifi(down="DOWN 5 MIN"):
+    """The saved network has been down a while: shown for 4 s once a minute between the screens (the clock and the
+    last good data keep going), so an old forecast is explained. Amber bar: a warning, not an alarm."""
+    cv = Canvas(); bar(cv, AMB35); ctext(cv, "NO WIFI", ROW[0], WHT)
+    ctext(cv, "RETRYING", ROW[1], WHT); ctext(cv, down, ROW[2], GRY)
+    return [('', cv, 0)]
+
+def safe_mode(call="W2MXL", primary=AMB):
+    cv = Canvas(); bar(cv); ctext(cv, call, ROW[0], primary)
+    ctext(cv, "SAFE MODE", ROW[1], YEL); ctext(cv, "RECOVERING", ROW[2], GRY)
+    return [('', cv, 0)]
+
+UPD_TRACK = (2, 25, 36, 28)   # x0, y0, x1, y1 of the progress track; the percent is right-aligned beside it
+def updating(pct=42):
+    """OTA download: what is happening, what not to do, and how far. "DON'T UNPLUG" is 68 px: LEAVE IT ON (60).
+    A non-zero fill is at least 2 px wide (rule 2)."""
+    cv = Canvas(); bar(cv); ctext(cv, "UPDATING", ROW[0], WHT)
+    ctext(cv, "LEAVE IT ON", ROW[1], WHT)
+    x0, y0, x1, y1 = UPD_TRACK
+    cv.rect(x0, y0, x1, y1, DGRY)
+    if pct > 0: cv.rect(x0, y0, max(x0 + 1, x0 + (x1 - x0) * pct // 100), y1, GRN)
+    rtext(cv, f"{pct}%", 62, ROW[2], WHT)
+    return [('', cv, 0)]
+
+# The S5 versions they replace (system.cpp before Phase 3), for the comparison sheets only.
+def _old_wifi():
+    cv = Canvas(); cv.rect(0, 0, 63, 6, NAVY)
+    for t, y, c in (("WIFI SETUP", 1, WHT), ("ON PHONE JOIN", 9, GRY), ("W2MXL-BOARD", 15, YEL), ("SETUP PAGE", 21, GRY),
+                    ("OPENS BY ITSELF", 27, GRY)):
+        ctext(cv, t, y, c, S5)
+    return cv
+def _old_safe():
+    cv = Canvas(); cv.rect(0, 0, 63, 8, NAVY); ctext(cv, "W2MXL", 1, AMB, F5)
+    ctext(cv, "SAFE MODE", 13, YEL, S5); ctext(cv, "RECOVERING", 21, GRY, S5)
+    return cv
+def _old_updating():
+    cv = Canvas(); cv.rect(0, 0, 63, 6, NAVY); ctext(cv, "UPDATING", 1, WHT, S5); ctext(cv, "DO NOT UNPLUG", 10, GRY, S5)
+    cv.rect(2, 18, 61, 21, DGRY); cv.rect(2, 18, 2 + 59 * 42 // 100, 21, GRN); ctext(cv, "42%", 25, WHT, S5)
+    return cv
 
 def pota(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW"):
     pages = []
@@ -455,9 +530,14 @@ def all_screens():
         ('decodes', decodes(), 'decodes', 'callsign view'),
         ('decodes_compact', decodes_compact(), 'decodes', 'opt-in compact (S5, 1-px strokes)'),
         ('decode_call', decode_call(), None, 'new alert'),
+        ('logged', logged(), None, 'new: QSO logged in WSJT-X'),
         ('pota', pota(), 'pota', ''),
         ('testcard', testcard(), None, 'hardware test card: B8 / F5 / S5 / F3, color words, confusable glyphs'),
         ('logbook', logbook(), 'logbook', ''),
+        ('wifi_setup', wifi_setup(), _old_wifi, 'system: WiFi setup portal open'),
+        ('no_wifi', no_wifi(), None, 'system: new, WiFi down (4 s a minute)'),
+        ('safe_mode', safe_mode(), _old_safe, 'system'),
+        ('updating', updating(), _old_updating, 'system: OTA download'),
     ]
 GIF_ORDER = {'boot': ['_f0', '_f1', '', '_end']}
 NO_BOLD_CHECK = {'decodes_compact', 'testcard'}
@@ -560,7 +640,8 @@ def main():
             save_gif(f"{V2}/raw/{name}.gif", [by[s][0].img for s in order], durs)
             save_gif(f"{V2}/led/{name}.gif", [led(by[s][0].img) for s in order], durs)
         show = [(s, cv) for s, cv, _ in pages if 'dim' not in s and s not in ('_f0', '_f1')]
-        oldimg = Image.open(f"{ASSETS}/raw/{old}_raw.png").convert("RGB") if old else None
+        oldimg = (old().img if callable(old) else Image.open(f"{ASSETS}/raw/{old}_raw.png").convert("RGB")) if old else None
+        old = old if isinstance(old, str) or not old else "S5"
         blank = Image.new("RGB", (PW, PH), BG)
         r1 = [("v1 (today)", led(oldimg) if oldimg else blank)] + [(f"v2 {name}{s or ''}", led(cv.img)) for s, cv in show]
         r2 = [("v1 squint", squint(oldimg) if oldimg else blank)] + [(f"v2 squint", squint(cv.img)) for s, cv in show]
