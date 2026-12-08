@@ -35,7 +35,8 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
     return;
   }
   if (test_) {
-    const ScreenCtx ctx{s, clock, data, 0, false};
+    ScreenCtx ctx{s, clock, data, 0, false};
+    ctx.page = testPage_;
     SCREEN_TEST.render(frame, ctx);
     screenId_ = SCREEN_TEST.id;
     return;
@@ -47,16 +48,18 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
   }
   if (demo_) {
     Clock fake;
-    const ScreenPick p = demoMode_.update(nowMs, s, fake);
+    const ScreenPick p = demoMode_.update(nowMs, s, demoData_, fake);
     demoRefresh(demoData_, fake.epoch);
-    const ScreenCtx ctx{s, fake, demoData_, p.msInScreen, true};
+    ScreenCtx ctx{s, fake, demoData_, p.msInScreen, true};
+    ctx.page = p.page;
     p.def->render(frame, ctx);
     screenId_ = p.def->id;
     return;
   }
   const ScreenCtx probe{s, clock, data, 0, false};
   const ScreenPick p = rotation_.update(nowMs, probe);
-  const ScreenCtx ctx{s, clock, data, p.msInScreen, false};
+  ScreenCtx ctx{s, clock, data, p.msInScreen, false};
+  ctx.page = p.page;
   p.def->render(frame, ctx);
   screenId_ = p.def->id;
 }

@@ -118,8 +118,8 @@ bool parseFeed(FeedId id, const char *body, size_t len, DataStore &d, bool siUni
 
 // ---- helpers for screens ----
 int xrayRank(const char *cls);      // "C1.0" -> 2 (A0 B1 C2 M3 X4), -1 if unknown
-const char *wmoKind(int code, bool day);   // ham.py WX_KINDS name for a WMO code ("rain", "clear_night", ...)
-const char *wmoForecastKind(int code);      // ham.py FC_KINDS name
+const char *wmoKind(int code, bool day);   // v2.py ICON_KINDS name for a WMO code ("rain", "clear_night", ...)
+const char *wmoForecastKind(int code);      // the daytime picture (forecast rows are days)
 bool feedEnabled(FeedId id, const Settings &s);
 // Relay path with query, e.g. "/v1/wx?lat=43.16&lon=-77.61&units=us". false if the feed is off.
 bool feedPath(FeedId id, const Settings &s, char *out, size_t n);

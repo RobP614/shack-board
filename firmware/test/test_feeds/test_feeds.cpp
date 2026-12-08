@@ -334,7 +334,7 @@ static void test_xray_and_wmo() {
   TEST_ASSERT_EQUAL(0, xrayRank("A9.9"));
   TEST_ASSERT_EQUAL(-1, xrayRank(""));
   TEST_ASSERT_EQUAL(-1, xrayRank("Q1"));
-  TEST_ASSERT_EQUAL_STRING("clear_day", wmoKind(0, true));
+  TEST_ASSERT_EQUAL_STRING("clear", wmoKind(0, true));
   TEST_ASSERT_EQUAL_STRING("clear_night", wmoKind(1, false));
   TEST_ASSERT_EQUAL_STRING("partly_night", wmoKind(2, false));
   TEST_ASSERT_EQUAL_STRING("cloudy", wmoKind(3, true));
@@ -353,7 +353,7 @@ static void test_xray_and_wmo() {
   for (int c : {0, 1, 2, 3, 45, 51, 61, 71, 95, -1}) {
     TEST_ASSERT_NOT_NULL(findIcon(WX_ICONS, WX_ICON_COUNT, wmoKind(c, true)));
     TEST_ASSERT_NOT_NULL(findIcon(WX_ICONS, WX_ICON_COUNT, wmoKind(c, false)));
-    TEST_ASSERT_NOT_NULL(findIcon(FC_ICONS, FC_ICON_COUNT, wmoForecastKind(c)));
+    TEST_ASSERT_NOT_NULL(findIcon(WX_ICONS, WX_ICON_COUNT, wmoForecastKind(c)));
   }
 }
 

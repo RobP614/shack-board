@@ -118,7 +118,7 @@ static void printHelp() {
   Serial.println("  s          status: screen, WiFi, time, brightness, storage");
   Serial.println("  S          health: uptime, reset reason, heap, loop gap, crash counters, safe mode");
   Serial.println("  d          toggle demo mode: every screen, fake clock, no network needed");
-  Serial.println("  t          toggle the test pattern (pixel strokes, fonts, color bars: first light)");
+  Serial.println("  t          test card: 1st press first-light pattern, then 3 font pages, then off");
   Serial.println("  w          calibration: full-screen white, up to BRIGHTNESS_CAP");
   Serial.println("  + / -      brightness up / down (step 8, max = cap); pauses night dimming until x");
   Serial.println("  c          show the cap and the day/night levels");
@@ -241,10 +241,14 @@ static void handleChar(char c) {
       break;
     case 't':
       if (calibrating) leaveOverrides();
-      app.setTestPattern(!app.testPattern());
+      app.nextTestPage();
       haveShown = false;
-      Serial.println(app.testPattern() ? "test pattern on (t again or x to stop): first three bars must be RED GREEN BLUE"
-                                       : "test pattern off");
+      if (!app.testPattern()) Serial.println("test card off");
+      else if (app.testPage() == 0)
+        Serial.println("test card 1/4: first-light pattern; first three bars must be RED GREEN BLUE (t = next page, x = stop)");
+      else
+        Serial.printf("test card %d/4: font comparison, read it from the chair (B8 / F5 / S5 / F3, colors, R A K 8 B)\n",
+                      app.testPage() + 1);
       break;
     case 'w':
       if (!calibrating) {

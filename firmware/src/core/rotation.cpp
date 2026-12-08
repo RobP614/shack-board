@@ -16,6 +16,14 @@ uint32_t Rotation::dwellMs(const ScreenDef *d, const Settings &s) const {
   return (uint32_t)(c ? c->dwell : d->defaultDwellS) * 1000;
 }
 
+uint32_t Rotation::screenMs(const ScreenDef *d, const ScreenCtx &probe) const {
+  return screenMsFor(dwellMs(d, probe.s), screenPages(d, probe));
+}
+
+ScreenPick Rotation::pick(const ScreenDef *d, uint32_t el, const ScreenCtx &probe) const {
+  return {d, el, pageAt(el, dwellMs(d, probe.s), screenPages(d, probe))};
+}
+
 bool Rotation::inPlaylist(const ScreenDef *d, const ScreenCtx &probe) const {
   const ScreenCfg *c = probe.s.screen(d->id);
   return c && c->enabled && (d->tier == Tier::Ambient || d->tier == Tier::Alert) && d->available(probe);
@@ -67,17 +75,17 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
         cur_ = all[i];
         since_ = nowMs;
         resumeAfter_ = cur_;
-        return {cur_, 0};
+        return {cur_, 0, 0};
       }
   }
   const uint32_t el = nowMs - since_;
   if (booting_) {
-    if (el < bootDurationMs(s)) return {&SCREEN_BOOT, el};
+    if (el < bootDurationMs(s)) return {&SCREEN_BOOT, el, 0};
     booting_ = false;
     cur_ = next(probe, nullptr);
     since_ = nowMs;
   } else if (showing_) {
-    if (el < dwellMs(cur_, s)) return {cur_, el};
+    if (el < screenMs(cur_, probe)) return pick(cur_, el, probe);
     showing_ = false;
     cur_ = next(probe, resumeAfter_);
     since_ = nowMs;
@@ -86,12 +94,12 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
       cur_ = next(probe, cur_);
       since_ = nowMs;
     }
-  } else if (el >= dwellMs(cur_, s)) {
+  } else if (el >= screenMs(cur_, probe)) {
     cur_ = next(probe, cur_);
     since_ = nowMs;
   }
   resumeAfter_ = cur_;
-  return {cur_, nowMs - since_};
+  return pick(cur_, nowMs - since_, probe);
 }
 
 bool Rotation::showNow(const char *id, uint32_t nowMs, const Settings &) {

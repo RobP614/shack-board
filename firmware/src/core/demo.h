@@ -6,7 +6,8 @@
 #include "rotation.h"
 
 constexpr int64_t DEMO_EPOCH = 1796679240;     // 2026-12-07 21:34:00 UTC
-constexpr uint32_t DEMO_DWELL_MS = 6000;       // per screen (the greeting: its full sequence + 1 s)
+constexpr uint32_t DEMO_DWELL_MS = 6000;       // per screen, split between its pages like the rotation (2 pages: 2 x 4 s);
+                                               // the greeting: its full sequence + 1 s
 constexpr int DEMO_CLOCK_SPEED = 60;           // fake seconds per real second
 
 // Fixture feed data for every screen (weather, forecast, alerts, bands, space), fresh at `epoch`. Matches the mockup
@@ -18,8 +19,10 @@ void demoRefresh(DataStore &d, int64_t epoch);   // keeps the fixture "fresh" as
 class DemoMode {
  public:
   void begin(uint32_t nowMs) { start_ = stepStart_ = nowMs; idx_ = 0; }
-  // Screen to show now; `clockOut` gets the fake clock.
-  ScreenPick update(uint32_t nowMs, const Settings &s, Clock &clockOut);
+  // Screen to show now; `clockOut` gets the fake clock. `data` = the demo fixture (page counts may depend on it).
+  ScreenPick update(uint32_t nowMs, const Settings &s, const DataStore &data, Clock &clockOut);
+  // How long demo mode shows `d` (exposed for tests and the simulator).
+  static uint32_t stepMs(const ScreenDef *d, const ScreenCtx &c);
   int64_t fakeEpoch(uint32_t nowMs) const { return DEMO_EPOCH + (int64_t)(nowMs - start_) * DEMO_CLOCK_SPEED / 1000; }
 
  private:

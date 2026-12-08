@@ -25,6 +25,7 @@ struct ScreenCtx {
   const DataStore &data;
   uint32_t msInScreen;
   bool demo;
+  int page = 0;   // 0-based; rotation splits the dwell between a screen's pages (screenPages)
 };
 
 struct ScreenDef {
@@ -35,7 +36,18 @@ struct ScreenDef {
   bool (*available)(const ScreenCtx &);   // false = drops out of rotation (stale/missing data)
   void (*render)(Frame &, const ScreenCtx &);
   const char *optionsSchema; // JSON string describing per-screen options for the setup page ("[]" if none)
+  int (*pageCount)(const ScreenCtx &);   // pages to show (docs/LEGIBILITY.md: at most 2 per item); nullptr = 1
 };
+
+// Paging (docs/LEGIBILITY.md section 3): a screen's pages split its dwell evenly, at least PAGE_MIN_MS each, so a
+// screen stays max(dwell, pages * PAGE_MIN_MS). "Show now" and every new turn in the rotation start at page 1.
+constexpr uint32_t PAGE_MIN_MS = 4000;
+int screenPages(const ScreenDef *d, const ScreenCtx &c);     // >= 1
+uint32_t pageMsFor(uint32_t dwellMs, int pages);              // max(dwellMs / pages, PAGE_MIN_MS); 1 page: dwellMs
+inline uint32_t screenMsFor(uint32_t dwellMs, int pages) { return pageMsFor(dwellMs, pages) * (uint32_t)pages; }
+inline int pageAt(uint32_t msInScreen, uint32_t dwellMs, int pages) {
+  return (int)((msInScreen / pageMsFor(dwellMs, pages)) % (uint32_t)pages);
+}
 
 const ScreenDef *const *allScreens(size_t &n);
 const ScreenDef *findScreen(const char *id);
@@ -55,7 +67,10 @@ extern const ScreenDef SCREEN_BANDS;
 extern const ScreenDef SCREEN_SEVERE;
 extern const ScreenDef SCREEN_SPACE;
 
-// Boot sequence timing (ham.py boot.gif: 900 ms per earlier call, 1800 ms for the current one).
+// Boot sequence timing (v2.py boot(): 900 ms per call, then boot_end for 2.5 s).
 int bootStageCount(const Settings &s);                    // prevCalls + call
-int bootStageAt(const Settings &s, uint32_t msInScreen);  // stage shown at that time (stays on the last)
+int bootStageAt(const Settings &s, uint32_t msInScreen);  // stage shown at that time; bootStageCount = boot_end
 uint32_t bootDurationMs(const Settings &s);
+
+// The hardware test card: page 1 the first-light pattern, pages 2-4 v2.py testcard() (font comparison).
+constexpr int TEST_PAGES = 4;

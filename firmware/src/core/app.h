@@ -27,8 +27,18 @@ class App {
 
   void setDemo(bool on, uint32_t nowMs);
   bool demo() const { return demo_; }
-  void setTestPattern(bool on) { test_ = on; }
+  // The hardware test card (TEST_PAGES pages). Turning it on starts at page 1 (the first-light pattern);
+  // nextTestPage() steps through the pages and turns the card off after the last one (serial `t`).
+  void setTestPattern(bool on) {
+    test_ = on;
+    testPage_ = 0;
+  }
   bool testPattern() const { return test_; }
+  int testPage() const { return testPage_; }
+  void nextTestPage() {
+    if (!test_) setTestPattern(true);
+    else if (++testPage_ >= TEST_PAGES) setTestPattern(false);
+  }
   // Shows a registered screen now (ends demo / test pattern). false = unknown id.
   bool showNow(const char *id, uint32_t nowMs);
   void setOverlay(Overlay o, int pct = 0) { overlay_ = o; pct_ = pct; }
@@ -44,6 +54,7 @@ class App {
   DemoMode demoMode_;
   DataStore demoData_;   // fixture data for demo mode (demoFeedData)
   bool demo_ = false, test_ = false;
+  int testPage_ = 0;
   Overlay overlay_ = Overlay::None;
   int pct_ = 0;
   std::string screenId_ = "boot";

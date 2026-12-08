@@ -22,6 +22,7 @@ constexpr int SETTINGS_VERSION = 1;
 
 enum class Theme : uint8_t { Amber, Green, White };
 enum class BigTime : uint8_t { Utc, Local };
+enum class ClockStyle : uint8_t { Callsign, Big };   // display.clockStyle: v2 clock / clock_big
 enum class Units : uint8_t { Us, Si };   // location.units: Fahrenheit + mph / Celsius + km/h
 uint32_t themeColor(Theme t);   // primary text color: amber 255,150,0 / green 0,210,70 / white 230,230,230
 
@@ -57,6 +58,7 @@ struct Settings {
   uint8_t brightDay = 90, brightNight = 38;
   int quietStartMin = 22 * 60, quietEndMin = 7 * 60;
   Theme theme = Theme::Amber;
+  ClockStyle clockStyle = ClockStyle::Callsign;
   int scrollSpeed = 5;
   std::vector<std::string> customText;
   std::string updateChannel = "stable";

@@ -1,5 +1,8 @@
-// Weather now + forecast: tools/mockups/ham.py weather_now() / forecast() (assets/mockups/raw/weather_now_raw.png,
-// forecast_raw.png). Data: /v1/wx (cur, daily). Units follow the request the data came from (location.units).
+// Weather now + forecast: tools/mockups/v2.py weather_now() / forecast(). Data: /v1/wx (cur, daily). Units follow
+// the request the data came from (location.units).
+//   weather_now: 28x20 icon (2x), temperature in B16 (B12 when wider than 23 px), degree + unit in grey (dropped
+//                when the number is too wide); bottom row page 1 wind, page 2 humidity.
+//   forecast   : one row per day: day, icon, high, low (a row whose high is wider than 12 px drops its icon).
 #include <math.h>
 #include <stdio.h>
 
@@ -7,6 +10,13 @@
 #include "views.h"
 
 static void fmtTemp(float t, char *out, size_t n) { snprintf(out, n, "%d", (int)lroundf(t)); }
+static int floorDiv2(int v) { return v >= 0 ? v / 2 : -((-v + 1) / 2); }   // Python v // 2
+
+void drawNotice(Frame &f, const char *l1, const char *l2) {   // "NO WEATHER" / "YET": data not there yet
+  f.clear();
+  drawTextCentered(f, l1, l2 ? 7 : 12, COLOR_GRAY);
+  if (l2) drawTextCentered(f, l2, 18, COLOR_GRAY);
+}
 
 // ---------------------------------------------------------------- weather_now
 bool buildWeatherNow(const ScreenCtx &c, WeatherNowView &v) {
@@ -15,26 +25,40 @@ bool buildWeatherNow(const ScreenCtx &c, WeatherNowView &v) {
   v.icon = wmoKind(w.cur.code, w.cur.day);
   fmtTemp(w.cur.t, v.temp, sizeof v.temp);
   snprintf(v.unit, sizeof v.unit, "%s", w.siUnits ? "C" : "F");
-  if (c.now.valid()) fmtLocal(c.s, c.now.epoch, v.time, sizeof v.time);
-  else snprintf(v.time, sizeof v.time, "--:--");
-  if (!w.cur.haveWind) snprintf(v.wind, sizeof v.wind, "WIND --");
-  else if (w.cur.dir[0]) snprintf(v.wind, sizeof v.wind, "%s %d", w.cur.dir, (int)lroundf(w.cur.wind));
-  else snprintf(v.wind, sizeof v.wind, "WIND %d", (int)lroundf(w.cur.wind));
-  if (w.cur.haveRh) snprintf(v.rh, sizeof v.rh, "RH %d", (int)lroundf(w.cur.rh));
-  else snprintf(v.rh, sizeof v.rh, "RH --");
+  // "WNW 12 MPH" -> "WNW 12" (a 3-digit speed); no direction: "WIND 12 MPH"; no wind: "WIND --"
+  char a[24], b[24];
+  const int spd = (int)lroundf(w.cur.wind);
+  const char *dir = w.cur.dir[0] ? w.cur.dir : "WIND";
+  if (!w.cur.haveWind) {
+    snprintf(v.wind, sizeof v.wind, "WIND --");
+  } else {
+    snprintf(a, sizeof a, "%s %d %s", dir, spd, w.siUnits ? "KPH" : "MPH");
+    snprintf(b, sizeof b, "%s %d", dir, spd);
+    const char *cands[] = {a, b};
+    pickFit(cands, 2, v.wind, sizeof v.wind);
+  }
+  if (w.cur.haveRh) snprintf(v.rh, sizeof v.rh, "HUMID %d%%", (int)lroundf(w.cur.rh));
+  else snprintf(v.rh, sizeof v.rh, "HUMID --");
   return true;
 }
 
-void drawWeatherNow(Frame &f, const WeatherNowView &v) {
+void drawWeatherNow(Frame &f, const WeatherNowView &v, int page) {
   f.clear();
-  f.rect(0, 0, 63, 6, COLOR_NAVY);
-  drawText(f, "WX NOW", 1, 1, COLOR_WHITE);
-  drawTextRight(f, v.time, 62, 1, COLOR_GRAY);
-  drawIcon(f, findIcon(WX_ICONS, WX_ICON_COUNT, v.icon), 3, 10);
-  const int x = drawText(f, v.temp, 22, 9, COLOR_WHITE, FONT_F5, 2);
-  drawText(f, v.unit, x + 1, 9, COLOR_GRAY);
-  drawText(f, v.wind, 1, 27, COLOR_GRAY);
-  drawTextRight(f, v.rh, 62, 27, COLOR_GRAY);
+  drawIcon(f, findIcon(WX_ICONS, WX_ICON_COUNT, v.icon), 1, 1, 2);
+  const bool b16 = textWidth(v.temp, FONT_B16, 1, 2) <= 23;
+  const Font &font = b16 ? FONT_B16 : FONT_B12;
+  const int sp = b16 ? 2 : 1;
+  int wt = textWidth(v.temp, font, 1, sp) + 2 + 2 + 1 + 5;
+  const bool withUnit = wt <= 34;
+  if (!withUnit) wt = textWidth(v.temp, font, 1, sp);
+  int x = 30 + floorDiv2(34 - wt);
+  x = drawText(f, v.temp, x, 2, COLOR_WHITE, font, 1, sp);
+  if (withUnit) {
+    char u[4];
+    snprintf(u, sizeof u, "*%s", v.unit);
+    drawText(f, u, x, 2, COLOR_GRAY);
+  }
+  drawTextCentered(f, page == 0 ? v.wind : v.rh, 23, COLOR_WHITE);
 }
 
 static bool weatherAvailable(const ScreenCtx &c) {
@@ -45,20 +69,21 @@ static bool weatherAvailable(const ScreenCtx &c) {
 
 static void weatherRender(Frame &f, const ScreenCtx &c) {
   WeatherNowView v;
-  if (!buildWeatherNow(c, v)) {
-    f.clear();
-    drawTextCentered(f, "NO WEATHER YET", 13, COLOR_GRAY);
-    return;
-  }
-  drawWeatherNow(f, v);
+  if (!buildWeatherNow(c, v)) return drawNotice(f, "NO WEATHER", "YET");
+  drawWeatherNow(f, v, c.page);
 }
 
-const ScreenDef SCREEN_WEATHER_NOW = {"weather_now", "Weather now", Tier::Ambient, 8, weatherAvailable, weatherRender, "[]"};
+static int twoPages(const ScreenCtx &) { return 2; }
+
+const ScreenDef SCREEN_WEATHER_NOW = {"weather_now", "Weather now", Tier::Ambient, 8, weatherAvailable, weatherRender,
+                                      "[]", twoPages};
 
 // ---------------------------------------------------------------- forecast
+constexpr int FC_ICON_X = 22, FC_HI_R = 48, FC_LO_R = 62;   // v2.py
+
 bool buildForecast(const ScreenCtx &c, ForecastView &v) {
   const WxData &w = c.data.wx;
-  v.n = w.nDaily;
+  v.n = w.nDaily < 3 ? w.nDaily : 3;
   for (int i = 0; i < v.n; i++) {
     const WxDaily &d = w.daily[i];
     ForecastDay &o = v.day[i];
@@ -74,14 +99,14 @@ bool buildForecast(const ScreenCtx &c, ForecastView &v) {
 
 void drawForecast(Frame &f, const ForecastView &v) {
   f.clear();
-  f.rect(0, 0, 63, 6, COLOR_NAVY);
-  drawTextCentered(f, "FORECAST", 1, COLOR_WHITE);
   for (int i = 0; i < v.n && i < 3; i++) {
-    const int cx = 11 + i * 21;
-    drawTextCentered(f, v.day[i].dow, 9, COLOR_GRAY, FONT_F3, 1, cx);
-    drawIcon(f, findIcon(FC_ICONS, FC_ICON_COUNT, v.day[i].kind), cx, 15);
-    drawTextCentered(f, v.day[i].hi, 21, COLOR_WHITE, FONT_F3, 1, cx);
-    drawTextCentered(f, v.day[i].lo, 27, COLOR_TEAL, FONT_F3, 1, cx);
+    const ForecastDay &d = v.day[i];
+    const int y = 1 + i * 11;
+    drawText(f, d.dow, 1, y, COLOR_GRAY);
+    if (FC_HI_R + 1 - textWidth(d.hi) >= FC_ICON_X + ICON_W + 1)
+      drawIcon(f, findIcon(WX_ICONS, WX_ICON_COUNT, d.kind), FC_ICON_X, y - 1);
+    drawTextRight(f, d.hi, FC_HI_R, y, COLOR_WHITE);
+    drawTextRight(f, d.lo, FC_LO_R, y, COLOR_TEAL);
   }
 }
 
@@ -97,4 +122,5 @@ static void forecastRender(Frame &f, const ScreenCtx &c) {
   drawForecast(f, v);
 }
 
-const ScreenDef SCREEN_FORECAST = {"forecast", "Forecast", Tier::Ambient, 8, forecastAvailable, forecastRender, "[]"};
+const ScreenDef SCREEN_FORECAST = {"forecast", "Forecast", Tier::Ambient, 8, forecastAvailable, forecastRender, "[]",
+                                   nullptr};

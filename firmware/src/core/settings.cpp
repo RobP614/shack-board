@@ -574,6 +574,7 @@ void SettingsStore::rebuild() {
   s.quietEndMin = parseHHMM(dp["quietEnd"] | "07:00");
   const char *th = dp["theme"] | "amber";
   s.theme = !strcmp(th, "green") ? Theme::Green : !strcmp(th, "white") ? Theme::White : Theme::Amber;
+  s.clockStyle = strcmp(dp["clockStyle"] | "callsign", "big") == 0 ? ClockStyle::Big : ClockStyle::Callsign;
   s.scrollSpeed = dp["scrollSpeed"] | 5;
   for (JsonVariantConst t : dp["customText"].as<JsonArrayConst>()) s.customText.push_back(t.as<const char *>());
   JsonObjectConst sy = doc_["system"];

@@ -1,15 +1,21 @@
 #include "demo.h"
 
-ScreenPick DemoMode::update(uint32_t nowMs, const Settings &s, Clock &clockOut) {
+uint32_t DemoMode::stepMs(const ScreenDef *d, const ScreenCtx &c) {
+  return d == &SCREEN_BOOT ? bootDurationMs(c.s) + 1000 : screenMsFor(DEMO_DWELL_MS, screenPages(d, c));
+}
+
+ScreenPick DemoMode::update(uint32_t nowMs, const Settings &s, const DataStore &data, Clock &clockOut) {
   clockOut.epoch = fakeEpoch(nowMs);
   clockOut.source = TimeSource::Ntp;
   size_t n;
   const ScreenDef *const *all = allScreens(n);
+  const ScreenCtx probe{s, clockOut, data, 0, true};
   for (;;) {
     const ScreenDef *d = all[idx_ % n];
-    const uint32_t dwell = d == &SCREEN_BOOT ? bootDurationMs(s) + 1000 : DEMO_DWELL_MS;
-    if (nowMs - stepStart_ < dwell) return {d, nowMs - stepStart_};
-    stepStart_ += dwell;
+    const uint32_t step = stepMs(d, probe);
+    const uint32_t el = nowMs - stepStart_;
+    if (el < step) return {d, el, d == &SCREEN_BOOT ? 0 : pageAt(el, DEMO_DWELL_MS, screenPages(d, probe))};
+    stepStart_ += step;
     idx_ = (idx_ + 1) % n;
   }
 }

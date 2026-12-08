@@ -85,5 +85,5 @@ constexpr uint32_t CRASH_WINDOW_S = 10 * 60;              // ... within this win
 constexpr uint32_t SAFE_EXIT_S = 30 * 60;                 // safe mode ends after this long without a crash
 
 // ---- Screens ----
-constexpr uint32_t BOOT_STAGE_MS = 900;        // ham.py boot.gif: each earlier call 900 ms ...
-constexpr uint32_t BOOT_LAST_STAGE_MS = 1800;  // ... the current call 1800 ms
+constexpr uint32_t BOOT_STAGE_MS = 900;        // v2.py boot(): each call lights for 900 ms ...
+constexpr uint32_t BOOT_END_MS = 2500;         // ... then the call at 2x over SINCE <year> (boot_end)

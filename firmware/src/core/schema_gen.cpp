@@ -4,6 +4,7 @@
 static const char *const ENUM_station_tz[] = {"America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Halifax", "Europe/London", "Europe/Berlin", "Australia/Sydney", "UTC"};
 static const char *const ENUM_station_bigTime[] = {"utc", "local"};
 static const char *const ENUM_location_units[] = {"us", "si"};
+static const char *const ENUM_display_clockStyle[] = {"callsign", "big"};
 static const char *const ENUM_display_theme[] = {"amber", "green", "white"};
 static const char *const ENUM_alerts_flareClass[] = {"C", "M", "X"};
 static const char *const ENUM_system_updateChannel[] = {"stable", "beta"};
@@ -27,6 +28,7 @@ const SchemaKey SCHEMA_KEYS[] = {
   {"display", "brightNight", "Night brightness", SType::Int, "38", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, "brightDay"},
   {"display", "quietStart", "Quiet hours start", SType::Time, "\"22:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
   {"display", "quietEnd", "Quiet hours end", SType::Time, "\"07:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"display", "clockStyle", "Clock style", SType::Enum, "\"callsign\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_display_clockStyle, 2, -1, -1, -1, nullptr},
   {"display", "theme", "Main text color", SType::Enum, "\"amber\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_display_theme, 3, -1, -1, -1, nullptr},
   {"display", "scrollSpeed", "Scroll speed", SType::Int, "5", true, 1, true, 10, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
   {"display", "customText", "My own messages", SType::Strings, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 8, 64, -1, nullptr},
@@ -93,23 +95,27 @@ const char SCHEMA_JSON[] =
   ". Cannot be brighter than the daytime setting.\"},\"quietStart\":{\"label\":\"Quiet hours start\",\"type\":\"t"
   "ime\",\"default\":\"22:00\",\"help\":\"When the board dims for the night.\"},\"quietEnd\":{\"label\":\"Quiet hours"
   " end\",\"type\":\"time\",\"default\":\"07:00\",\"help\":\"When the board goes back to full daytime brightness.\"}"
-  ",\"theme\":{\"label\":\"Main text color\",\"type\":\"enum\",\"default\":\"amber\",\"enum\":[{\"v\":\"amber\",\"l\":\"Amber\""
-  "},{\"v\":\"green\",\"l\":\"Green\"},{\"v\":\"white\",\"l\":\"White\"}],\"help\":\"The color of the main text. Amber is "
-  "easiest on the eyes at night.\"},\"scrollSpeed\":{\"label\":\"Scroll speed\",\"type\":\"int\",\"default\":5,\"min\""
-  ":1,\"max\":10,\"slider\":true,\"lowLabel\":\"Slow\",\"highLabel\":\"Fast\",\"help\":\"How fast long messages scroll"
-  ". 1 is slowest, 10 is fastest.\"},\"customText\":{\"label\":\"My own messages\",\"type\":\"strings\",\"default\":"
-  "[],\"maxItems\":8,\"itemMaxLen\":64,\"help\":\"Short messages that scroll across the board, such as a club "
-  "net reminder or a favorite saying. Up to 8, each up to 64 characters. Use the Screens tab to turn th"
-  "e messages screen on.\"}},\"alerts\":{\"kThreshold\":{\"label\":\"Geomagnetic storm alert at Kp\",\"type\":\"int"
-  "\",\"default\":5,\"min\":1,\"max\":9,\"help\":\"The space weather screen comes on when the planetary K index r"
-  "eaches this number. 5 is a minor storm (NOAA G1): HF gets noisy and aurora may be seen up north. Low"
-  "er it to hear about smaller disturbances.\"},\"flareClass\":{\"label\":\"Solar flare alert at class\",\"type"
-  "\":\"enum\",\"default\":\"M\",\"enum\":[{\"v\":\"C\",\"l\":\"C (small, frequent)\"},{\"v\":\"M\",\"l\":\"M (medium)\"},{\"v\":\""
-  "X\",\"l\":\"X (large, rare)\"}],\"help\":\"The space weather screen comes on when the sun's X-ray output rea"
-  "ches this flare class. M and X flares can black out HF on the daylight side of the earth for minutes"
-  " to hours.\"}},\"system\":{\"updateChannel\":{\"label\":\"Software updates\",\"type\":\"enum\",\"default\":\"stable\""
-  ",\"enum\":[{\"v\":\"stable\",\"l\":\"Stable (recommended)\"},{\"v\":\"beta\",\"l\":\"Beta (test versions first)\"}],\"h"
-  "elp\":\"Stable is for everyday use. Beta gets new versions earlier but may have rough edges.\"},\"pagePa"
-  "ssword\":{\"label\":\"Password for this page\",\"type\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional."
-  " If you set one, the board asks for it before it lets you save anything. The user name is admin. The"
-  " password is never shown here. Remove it to turn the check off.\"}}}";
+  ",\"clockStyle\":{\"label\":\"Clock style\",\"type\":\"enum\",\"default\":\"callsign\",\"enum\":[{\"v\":\"callsign\",\"l\":"
+  "\"Call sign on top, time below\"},{\"v\":\"big\",\"l\":\"Giant time, no call sign\"}],\"help\":\"Call sign on top"
+  " shows your call in a bar over the time. Giant time drops the call sign so the time can be as large "
+  "as the board allows, easiest to read from across the room.\"},\"theme\":{\"label\":\"Main text color\",\"typ"
+  "e\":\"enum\",\"default\":\"amber\",\"enum\":[{\"v\":\"amber\",\"l\":\"Amber\"},{\"v\":\"green\",\"l\":\"Green\"},{\"v\":\"white\""
+  ",\"l\":\"White\"}],\"help\":\"The color of the main text. Amber is easiest on the eyes at night.\"},\"scrollS"
+  "peed\":{\"label\":\"Scroll speed\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":10,\"slider\":true,\"lowLabel\":\"Sl"
+  "ow\",\"highLabel\":\"Fast\",\"help\":\"How fast long messages scroll. 1 is slowest, 10 is fastest.\"},\"custom"
+  "Text\":{\"label\":\"My own messages\",\"type\":\"strings\",\"default\":[],\"maxItems\":8,\"itemMaxLen\":64,\"help\":\""
+  "Short messages that scroll across the board, such as a club net reminder or a favorite saying. Up to"
+  " 8, each up to 64 characters. Use the Screens tab to turn the messages screen on.\"}},\"alerts\":{\"kThr"
+  "eshold\":{\"label\":\"Geomagnetic storm alert at Kp\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":9,\"help\":\"Th"
+  "e space weather screen comes on when the planetary K index reaches this number. 5 is a minor storm ("
+  "NOAA G1): HF gets noisy and aurora may be seen up north. Lower it to hear about smaller disturbances"
+  ".\"},\"flareClass\":{\"label\":\"Solar flare alert at class\",\"type\":\"enum\",\"default\":\"M\",\"enum\":[{\"v\":\"C\","
+  "\"l\":\"C (small, frequent)\"},{\"v\":\"M\",\"l\":\"M (medium)\"},{\"v\":\"X\",\"l\":\"X (large, rare)\"}],\"help\":\"The s"
+  "pace weather screen comes on when the sun's X-ray output reaches this flare class. M and X flares ca"
+  "n black out HF on the daylight side of the earth for minutes to hours.\"}},\"system\":{\"updateChannel\":"
+  "{\"label\":\"Software updates\",\"type\":\"enum\",\"default\":\"stable\",\"enum\":[{\"v\":\"stable\",\"l\":\"Stable (reco"
+  "mmended)\"},{\"v\":\"beta\",\"l\":\"Beta (test versions first)\"}],\"help\":\"Stable is for everyday use. Beta g"
+  "ets new versions earlier but may have rough edges.\"},\"pagePassword\":{\"label\":\"Password for this page"
+  "\",\"type\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional. If you set one, the board asks for it b"
+  "efore it lets you save anything. The user name is admin. The password is never shown here. Remove it"
+  " to turn the check off.\"}}}";

@@ -48,7 +48,7 @@ var settings = {
   wsjtx: { enabled: true, mode: 'multicast', addr: '224.0.0.1', port: 2237 },
   logbook: { qrzKey: '', milestone: 10000, showConfirmed: true },
   spots: {}, events: {},
-  display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', theme: 'amber', scrollSpeed: 5, customText: [] },
+  display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', clockStyle: 'callsign', theme: 'amber', scrollSpeed: 5, customText: [] },
   alerts: { kThreshold: 5, flareClass: 'M' }, messages: {},
   system: { updateChannel: 'stable', pagePassword: '' }
 };
@@ -96,6 +96,7 @@ function ctxVal(section, key, v, cur, schema) {
     case 'display.brightDay': return isInt(v) && v >= 1 && v <= 255 ? { value: Math.min(v, CAP) } : bad('Brightness must be 1 to 255.');
     case 'display.brightNight': return isInt(v) && v >= 1 && v <= 255 ? { value: v } : bad('Brightness must be 1 to 255.');
     case 'display.quietStart': case 'display.quietEnd': return typeof v === 'string' && isTime(v) ? { value: v } : bad('Pick a time like 22:00.');
+    case 'display.clockStyle': return v === 'callsign' || v === 'big' ? { value: v } : bad('Choose call sign on top or giant time.');
     case 'display.theme': return ['amber', 'green', 'white'].indexOf(v) >= 0 ? { value: v } : bad('Choose amber, green or white.');
     case 'display.scrollSpeed': return isInt(v) && v >= 1 && v <= 10 ? { value: v } : bad('Speed must be 1 to 10.');
     case 'display.customText':

@@ -95,8 +95,8 @@ int xrayRank(const char *c) {
 }
 
 const char *wmoKind(int code, bool day) {
-  if (code == 0 || code == 1) return day ? "clear_day" : "clear_night";
-  if (code == 2) return day ? "partly_day" : "partly_night";
+  if (code == 0 || code == 1) return day ? "clear" : "clear_night";
+  if (code == 2) return day ? "partly" : "partly_night";
   if (code == 45 || code == 48) return "fog";
   if (code >= 51 && code <= 57) return "drizzle";
   if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
@@ -105,12 +105,7 @@ const char *wmoKind(int code, bool day) {
   return "cloudy";   // 3 overcast, and anything unknown
 }
 
-const char *wmoForecastKind(int code) {
-  const char *k = wmoKind(code, true);
-  if (!strcmp(k, "clear_day")) return "clear";
-  if (!strcmp(k, "partly_day")) return "partly";
-  return k;
-}
+const char *wmoForecastKind(int code) { return wmoKind(code, true); }
 
 bool feedEnabled(FeedId id, const Settings &s) {
   switch (id) {

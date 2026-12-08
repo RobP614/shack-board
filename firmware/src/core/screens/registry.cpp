@@ -35,9 +35,20 @@ const char *timeSourceName(TimeSource s) {
 int bootStageCount(const Settings &s) { return (int)s.prevCalls.size() + 1; }
 
 int bootStageAt(const Settings &s, uint32_t msInScreen) {
-  const int last = bootStageCount(s) - 1;
+  const int end = bootStageCount(s);
   const int st = (int)(msInScreen / BOOT_STAGE_MS);
-  return st > last ? last : st;
+  return st > end ? end : st;
 }
 
-uint32_t bootDurationMs(const Settings &s) { return (uint32_t)(bootStageCount(s) - 1) * BOOT_STAGE_MS + BOOT_LAST_STAGE_MS; }
+uint32_t bootDurationMs(const Settings &s) { return (uint32_t)bootStageCount(s) * BOOT_STAGE_MS + BOOT_END_MS; }
+
+int screenPages(const ScreenDef *d, const ScreenCtx &c) {
+  const int n = d && d->pageCount ? d->pageCount(c) : 1;
+  return n < 1 ? 1 : n;
+}
+
+uint32_t pageMsFor(uint32_t dwellMs, int pages) {
+  if (pages <= 1) return dwellMs;   // a one-page screen keeps its dwell exactly (3 s is allowed)
+  const uint32_t p = dwellMs / (uint32_t)pages;
+  return p < PAGE_MIN_MS ? PAGE_MIN_MS : p;
+}

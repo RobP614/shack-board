@@ -1,5 +1,5 @@
 #pragma once
-// LED-tuned colors (SPEC section 5, tools/mockups/ham.py). RGB888 as 0xRRGGBB.
+// LED-tuned colors (SPEC section 5, tools/mockups/v2.py palette). RGB888 as 0xRRGGBB.
 #include <stdint.h>
 
 constexpr uint32_t rgb(uint8_t r, uint8_t g, uint8_t b) { return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b; }
@@ -18,12 +18,13 @@ constexpr uint32_t COLOR_DGRAY = rgb(40, 40, 40);
 constexpr uint32_t COLOR_TEAL = rgb(0, 170, 200);
 constexpr uint32_t COLOR_NAVY = rgb(10, 30, 90);
 constexpr uint32_t COLOR_MAGENTA = rgb(220, 60, 220);
-constexpr uint32_t COLOR_BOOT_DIM = rgb(70, 70, 70);   // ham.py boot(): calls not lit yet
 
-// Phase 2 screens (tools/mockups/ham.py)
-constexpr uint32_t COLOR_MOON = rgb(230, 230, 200);
-constexpr uint32_t COLOR_NIGHT_HDR = rgb(30, 10, 60);    // night_sky header
-constexpr uint32_t COLOR_GO_BAR = rgb(0, 70, 30);        // night_sky "IMAGING: GO"
-constexpr uint32_t COLOR_NOGO_BAR = rgb(90, 10, 15);     // "IMAGING: NO GO"
-constexpr uint32_t COLOR_RED35 = rgb(82, 7, 12);         // alert header bars at 35 %
+// v2.py pct35(): bars, pulses and the dim half of an alert pulse (never text)
+constexpr uint32_t COLOR_RED35 = rgb(82, 7, 12);
 constexpr uint32_t COLOR_AMBER35 = rgb(89, 52, 0);
+constexpr uint32_t COLOR_GREEN35 = rgb(0, 73, 24);
+constexpr uint32_t COLOR_YELLOW35 = rgb(89, 71, 0);
+constexpr uint32_t COLOR_RED35_DIM = rgb(28, 2, 4);      // pct35(RED35)
+constexpr uint32_t COLOR_AMBER35_DIM = rgb(31, 18, 0);   // pct35(AMB35)
+constexpr uint32_t COLOR_MOON = rgb(230, 230, 200);
+uint32_t dim35(uint32_t c);   // v2.py pct35(): int(v * 0.35) per channel, for the colors above

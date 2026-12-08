@@ -1,5 +1,8 @@
 #include "frame.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "colors.h"
 
 void Frame::clear(uint32_t color) {
@@ -50,9 +53,9 @@ int textWidth(const char *s, const Font &font, int scale, int spacing) {
   int w = 0;
   for (; *s; s++) {
     const Glyph *g = findGlyph(font, *s);
-    w += (g ? g->width : 1) + spacing;
+    w += (g ? g->width : 1) * scale + spacing;
   }
-  return (w - spacing) * scale;
+  return w - spacing;
 }
 
 int drawText(Frame &f, const char *s, int x, int y, uint32_t color, const Font &font, int scale, int spacing) {
@@ -61,24 +64,38 @@ int drawText(Frame &f, const char *s, int x, int y, uint32_t color, const Font &
     const Glyph *g = findGlyph(font, *s);
     if (!g) continue;
     for (int gy = 0; gy < font.height; gy++) {
-      const uint8_t row = g->rows[gy];
+      const uint16_t row = g->rows[gy];
       for (int gx = 0; gx < g->width; gx++) {
-        if (row & (0x80 >> gx))
+        if (row & (0x8000 >> gx))
           f.rect(x + gx * scale, y + gy * scale, x + gx * scale + scale - 1, y + gy * scale + scale - 1, color);
       }
     }
-    x += (g->width + spacing) * scale;
+    x += g->width * scale + spacing;
   }
   return x;
 }
 
 // Python's // floors; C++ / truncates. Widths are never negative, so they agree here.
-void drawTextCentered(Frame &f, const char *s, int y, uint32_t color, const Font &font, int scale, int cx) {
-  drawText(f, s, cx - textWidth(s, font, scale) / 2, y, color, font, scale);
+void drawTextCentered(Frame &f, const char *s, int y, uint32_t color, const Font &font, int scale, int cx,
+                      int spacing) {
+  drawText(f, s, cx - textWidth(s, font, scale, spacing) / 2, y, color, font, scale, spacing);
 }
 
 void drawTextRight(Frame &f, const char *s, int xRight, int y, uint32_t color, const Font &font, int scale) {
   drawText(f, s, xRight - textWidth(s, font, scale) + 1, y, color, font, scale);
+}
+
+bool fitText(const char *s, char *out, size_t n, int maxW, const Font &font) {
+  if (!n) return false;
+  snprintf(out, n, "%s", s ? s : "");
+  bool whole = strlen(out) == strlen(s ? s : "");
+  size_t len = strlen(out);
+  while (len > 0 && textWidth(out, font) > maxW) {
+    out[--len] = 0;
+    whole = false;
+    while (len > 0 && out[len - 1] == ' ') out[--len] = 0;
+  }
+  return whole;
 }
 
 void frameToRgb565(const Frame &f, uint8_t *out) {

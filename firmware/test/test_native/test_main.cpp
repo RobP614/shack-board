@@ -22,6 +22,7 @@
 #include "core/feeds.h"
 #include "core/frame.h"
 #include "core/minire.h"
+#include "core/screens/views.h"
 #include "core/ota_policy.h"
 #include "core/pcf85063.h"
 #include "core/rotation.h"
@@ -99,32 +100,85 @@ static JsonDocument parse(const std::string &s) {
   return d;
 }
 
-// ------------------------------------------------------------------ pixel-exact screens
+// ------------------------------------------------------------------ pixel-exact screens (tools/mockups/v2.py)
+static void renderPage(Frame &f, const ScreenDef &d, const Settings &s, const Clock &c, int page, uint32_t ms = 0) {
+  DataStore data;
+  ScreenCtx ctx{s, c, data, ms, false};
+  ctx.page = page;
+  d.render(f, ctx);
+}
+
 static void test_clock_matches_mockup() {
   Frame f;
   renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(T_MOCK));
   assertFrameEquals(EXPECTED_clock, f, "clock (default settings)");
+  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"display\":{\"clockStyle\":\"big\"}}"), clockAt(T_MOCK));
+  assertFrameEquals(EXPECTED_clock_big, f, "clock_big (display.clockStyle big)");
 }
 
 static void test_clock_variants() {
   Frame f;
   const Clock c = clockAt(T_MOCK);
-  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"station\":{\"clock24\":true}}"), c);
-  assertFrameEquals(EXPECTED_clock_24h, f, "clock 24h");
-  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"station\":{\"bigTime\":\"local\"}}"), c);
-  assertFrameEquals(EXPECTED_clock_local, f, "clock big local 12h");
-  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"station\":{\"bigTime\":\"local\",\"clock24\":true}}"), c);
-  assertFrameEquals(EXPECTED_clock_local_24h, f, "clock big local 24h");
-  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"display\":{\"theme\":\"green\"}}"), c);
-  assertFrameEquals(EXPECTED_clock_green, f, "clock theme green");
-  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"display\":{\"theme\":\"white\"}}"), c);
-  assertFrameEquals(EXPECTED_clock_white, f, "clock theme white");
+  const struct {
+    const char *json;
+    const uint8_t *want;
+    const char *name;
+  } cases[] = {
+      {"{\"station\":{\"clock24\":true}}", EXPECTED_clock_24h, "clock 24h"},
+      {"{\"station\":{\"bigTime\":\"local\"}}", EXPECTED_clock_local, "clock big local 12h"},
+      {"{\"station\":{\"bigTime\":\"local\",\"clock24\":true}}", EXPECTED_clock_local_24h, "clock big local 24h"},
+      {"{\"display\":{\"theme\":\"green\"}}", EXPECTED_clock_green, "clock theme green"},
+      {"{\"display\":{\"theme\":\"white\"}}", EXPECTED_clock_white, "clock theme white"},
+      {"{\"display\":{\"clockStyle\":\"big\"},\"station\":{\"clock24\":true}}", EXPECTED_clock_big_24h, "clock_big 24h"},
+      {"{\"display\":{\"clockStyle\":\"big\"},\"station\":{\"bigTime\":\"local\"}}", EXPECTED_clock_big_local,
+       "clock_big local 12h: 21:34 UTC does not fit beside PM, 21:34Z"},
+      {"{\"display\":{\"clockStyle\":\"big\"},\"station\":{\"bigTime\":\"local\",\"clock24\":true}}",
+       EXPECTED_clock_big_local_24h, "clock_big local 24h"},
+      // the call too wide for the bar: the /suffix goes ("W2MXL/QRP" fits at 59 px; "W2MXL/QRPP" does not)
+      {"{\"station\":{\"call\":\"W2MXL/QRPP\"}}", EXPECTED_clock, "clock with W2MXL/QRPP drops the suffix"},
+  };
+  for (const auto &k : cases) {
+    renderScreen(f, SCREEN_CLOCK, settingsWith(k.json), c);
+    assertFrameEquals(k.want, f, k.name);
+  }
   renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(T_MOCK, TimeSource::None));
   assertFrameEquals(EXPECTED_clock_notime, f, "clock without time");
   renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(0, TimeSource::Rtc));   // RTC at 1970 = not valid
   assertFrameEquals(EXPECTED_clock_notime, f, "clock with implausible time");
-  renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(1782938040));   // 2026-07-01 20:34 UTC = 4:34P EDT
+  renderScreen(f, SCREEN_CLOCK, settingsWith("{\"display\":{\"clockStyle\":\"big\"}}"), clockAt(0, TimeSource::None));
+  assertFrameEquals(EXPECTED_clock_big_notime, f, "clock_big without time");
+  renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(1782938040));   // 2026-07-01 20:34 UTC = 4:34 PM EDT
   assertFrameEquals(EXPECTED_clock_summer, f, "clock summer (EDT)");
+  // 12:34 PM EDT: "12:34 PM EDT" is 63 px, one too wide, so the documented fallback "12:34P EDT"
+  renderScreen(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(1782938040 - 4 * 3600));
+  assertFrameEquals(EXPECTED_clock_noon, f, "clock 12:34 PM EDT falls back to 12:34P EDT");
+  // every zone the setup page offers, both styles, both big-time choices, 12 and 24 h: the text stays inside the panel
+  static const char *const zones[] = {"America/New_York", "America/Anchorage", "Europe/Berlin", "Australia/Sydney",
+                                      "Pacific/Honolulu", "UTC"};
+  for (const char *z : zones)
+    for (int style = 0; style < 2; style++)
+      for (int local = 0; local < 2; local++)
+        for (int h24 = 0; h24 < 2; h24++)
+          for (int64_t t : {(int64_t)1782938040, (int64_t)1782938040 - 4 * 3600, (int64_t)T_MOCK}) {
+            char j[200];
+            snprintf(j, sizeof j,
+                     "{\"station\":{\"tz\":\"%s\",\"bigTime\":\"%s\",\"clock24\":%s,\"call\":\"WW2MXL/MM\"},"
+                     "\"display\":{\"clockStyle\":\"%s\"}}",
+                     z, local ? "local" : "utc", h24 ? "true" : "false", style ? "big" : "callsign");
+            const Settings s = settingsWith(j);
+            DataStore d;
+            const Clock ck = clockAt(t);
+            const ScreenCtx ctx{s, ck, d, 0, false};
+            ClockView v;
+            buildClock(ctx, v);
+            TEST_ASSERT_TRUE_MESSAGE(textWidth(v.call) <= 62, j);
+            if (style) {
+              TEST_ASSERT_TRUE_MESSAGE(2 + textWidth(v.label) + 4 <= 62 - textWidth(v.sub) + 1, j);
+            } else {
+              TEST_ASSERT_TRUE_MESSAGE(textWidth(v.sub) <= 62, j);
+              TEST_ASSERT_TRUE_MESSAGE(textWidth(v.time, FONT_B12) + 3 + textWidth(v.label) <= 62, j);
+            }
+          }
 }
 
 static void test_boot_stages_match_mockups() {
@@ -132,28 +186,30 @@ static void test_boot_stages_match_mockups() {
   const Settings s = settingsWith(nullptr);
   const Clock c = clockAt(T_MOCK);
   renderScreen(f, SCREEN_BOOT, s, c, 0);
-  assertFrameEquals(EXPECTED_boot_0, f, "boot stage 0");
+  assertFrameEquals(EXPECTED_boot_f0, f, "boot stage 0");
   renderScreen(f, SCREEN_BOOT, s, c, 900);
-  assertFrameEquals(EXPECTED_boot_1, f, "boot stage 1");
+  assertFrameEquals(EXPECTED_boot_f1, f, "boot stage 1");
   renderScreen(f, SCREEN_BOOT, s, c, 1800);
-  assertFrameEquals(EXPECTED_boot_2, f, "boot stage 2 (boot_raw.png)");
-  renderScreen(f, SCREEN_BOOT, s, c, 60000);   // holds the last stage
-  assertFrameEquals(EXPECTED_boot_2, f, "boot after the sequence");
+  assertFrameEquals(EXPECTED_boot, f, "boot stage 2 (boot_raw.png)");
+  renderScreen(f, SCREEN_BOOT, s, c, 2700);
+  assertFrameEquals(EXPECTED_boot_end, f, "boot_end: W2MXL at 2x, SINCE 1969");
+  renderScreen(f, SCREEN_BOOT, s, c, 60000);   // holds the end page
+  assertFrameEquals(EXPECTED_boot_end, f, "boot after the sequence");
 }
 
-static void test_boot_timing_from_ham_py() {
+static void test_boot_timing_from_v2_py() {
   const Settings s = settingsWith(nullptr);
   TEST_ASSERT_EQUAL(3, bootStageCount(s));
   TEST_ASSERT_EQUAL(0, bootStageAt(s, 0));
   TEST_ASSERT_EQUAL(0, bootStageAt(s, 899));
   TEST_ASSERT_EQUAL(1, bootStageAt(s, 900));
-  TEST_ASSERT_EQUAL(1, bootStageAt(s, 1799));
   TEST_ASSERT_EQUAL(2, bootStageAt(s, 1800));
-  TEST_ASSERT_EQUAL(2, bootStageAt(s, 100000));
-  TEST_ASSERT_EQUAL_UINT32(900 + 900 + 1800, bootDurationMs(s));
+  TEST_ASSERT_EQUAL(3, bootStageAt(s, 2700));   // boot_end
+  TEST_ASSERT_EQUAL(3, bootStageAt(s, 100000));
+  TEST_ASSERT_EQUAL_UINT32(3 * 900 + 2500, bootDurationMs(s));
   const Settings one = settingsWith("{\"station\":{\"prevCalls\":[]}}");
   TEST_ASSERT_EQUAL(1, bootStageCount(one));
-  TEST_ASSERT_EQUAL_UINT32(1800, bootDurationMs(one));
+  TEST_ASSERT_EQUAL_UINT32(900 + 2500, bootDurationMs(one));
 }
 
 static void test_boot_uses_settings() {
@@ -162,26 +218,18 @@ static void test_boot_uses_settings() {
       "{\"station\":{\"call\":\"K1ABC\",\"prevCalls\":[\"KN1AAA\",\"KA1BBB\",\"KB1CCC\",\"N1DDD\"],"
       "\"licensedDate\":\"1975-06-01\"},\"display\":{\"theme\":\"green\"}}");
   TEST_ASSERT_EQUAL(5, bootStageCount(s));
-  // stage 4 (current call): window shows calls 2..4, the last row lit green
   renderScreen(f, SCREEN_BOOT, s, clockAt(T_MOCK), 4 * 900);
-  Frame want;
-  want.clear();
-  drawTextCentered(want, "KB1CCC", 1, COLOR_BOOT_DIM, FONT_F5);
-  drawTextCentered(want, "N1DDD", 10, COLOR_BOOT_DIM, FONT_F5);
-  drawTextCentered(want, "K1ABC", 19, COLOR_GREEN, FONT_F5);
-  drawTextCentered(want, "LICENSED 1975", 27, COLOR_GRAY);
-  assertFrameEquals(want.rgb, f, "boot window at the last of 5 calls");
-  // stage 0: first three rows, first lit
+  assertFrameEquals(EXPECTED_boot5_4, f, "boot window at the last of 5 calls");
   renderScreen(f, SCREEN_BOOT, s, clockAt(T_MOCK), 0);
-  want.clear();
-  drawTextCentered(want, "KN1AAA", 1, COLOR_GREEN, FONT_F5);
-  drawTextCentered(want, "KA1BBB", 10, COLOR_BOOT_DIM, FONT_F5);
-  drawTextCentered(want, "KB1CCC", 19, COLOR_BOOT_DIM, FONT_F5);
-  drawTextCentered(want, "LICENSED 1975", 27, COLOR_GRAY);
-  assertFrameEquals(want.rgb, f, "boot window at the first of 5 calls");
+  assertFrameEquals(EXPECTED_boot5_0, f, "boot window at the first of 5 calls");
+  renderScreen(f, SCREEN_BOOT, s, clockAt(T_MOCK), 5 * 900);
+  assertFrameEquals(EXPECTED_boot5_end, f, "boot_end K1ABC SINCE 1975 in green");
+  // a call too wide for 2x: B8 at 1x
+  renderScreen(f, SCREEN_BOOT, settingsWith("{\"station\":{\"call\":\"VE3/W2MXL\"}}"), clockAt(T_MOCK), 2700);
+  assertFrameEquals(EXPECTED_boot_end_long, f, "boot_end VE3/W2MXL at 1x");
 }
 
-static void test_test_pattern_has_1px_and_2px_samples() {
+static void test_test_card_pages() {
   Frame f;
   renderScreen(f, SCREEN_TEST, settingsWith(nullptr), clockAt(T_MOCK));
   TEST_ASSERT_EQUAL_HEX32(rgb(0, 255, 0), f.get(0, 0));     // orientation markers
@@ -196,10 +244,29 @@ static void test_test_pattern_has_1px_and_2px_samples() {
   // both "2ND AND 7" and "2ND & 7" are drawn in F3 amber
   Frame want;
   want.clear();
-  drawText(want, "2ND AND 7", 1, 17, COLOR_AMBER);
-  drawText(want, "2ND & 7", 1, 23, COLOR_AMBER);
+  drawText(want, "2ND AND 7", 1, 17, COLOR_AMBER, FONT_F3);
+  drawText(want, "2ND & 7", 1, 23, COLOR_AMBER, FONT_F3);
   for (int y = 17; y < 28; y++)
     for (int x = 1; x < 35; x++) TEST_ASSERT_EQUAL_HEX32(want.get(x, y), f.get(x, y));
+  // pages 2-4: assets/mockups/v2/raw/testcard*_raw.png
+  const uint8_t *const cards[3] = {EXPECTED_testcard, EXPECTED_testcard_p2, EXPECTED_testcard_p3};
+  for (int p = 1; p < TEST_PAGES; p++) {
+    renderPage(f, SCREEN_TEST, settingsWith(nullptr), clockAt(T_MOCK), p);
+    assertFrameEquals(cards[p - 1], f, "test card page");
+  }
+  // the App's test card: `t` steps 1 -> 2 -> 3 -> 4 -> off
+  App app;
+  app.begin(0, false);
+  app.nextTestPage();
+  TEST_ASSERT_TRUE(app.testPattern());
+  for (int p = 0; p < TEST_PAGES; p++) {
+    TEST_ASSERT_EQUAL(p, app.testPage());
+    app.tick(0, clockAt(T_MOCK));
+    TEST_ASSERT_EQUAL_STRING("test", app.screenId().c_str());
+    if (p > 0) assertFrameEquals(cards[p - 1], app.frame, "app test card page");
+    app.nextTestPage();
+  }
+  TEST_ASSERT_FALSE(app.testPattern());
 }
 
 static void test_system_screens_render() {
@@ -217,32 +284,58 @@ static void test_system_screens_render() {
 }
 
 static void test_fonts_and_text() {
-  // ham.py overrides: wider M/W in F3, F3 '%', F5 ','
-  TEST_ASSERT_EQUAL(5, textWidth("M"));
-  TEST_ASSERT_EQUAL(5, textWidth("W"));
-  TEST_ASSERT_EQUAL(3, textWidth("%"));
-  TEST_ASSERT_EQUAL(1, textWidth(",", FONT_F5));
-  TEST_ASSERT_EQUAL(1, textWidth(",", FONT_F3));
-  // render.py tw(): "W2MXL" F5 = 5 glyphs x 5 + 4 spacing; F5 x2 "21:34"
-  TEST_ASSERT_EQUAL(29, textWidth("W2MXL", FONT_F5));
-  TEST_ASSERT_EQUAL(50, textWidth("21:34", FONT_F5, 2));
+  // v2 B8 widths (docs/LEGIBILITY.md section 2): I 4, 1 3, R N Q T Y 6, M W % 7, the rest 5; space 2
+  TEST_ASSERT_EQUAL(4, textWidth("I"));
+  TEST_ASSERT_EQUAL(3, textWidth("1"));
+  TEST_ASSERT_EQUAL(6, textWidth("R"));
+  TEST_ASSERT_EQUAL(7, textWidth("M"));
+  TEST_ASSERT_EQUAL(7, textWidth("%"));
+  TEST_ASSERT_EQUAL(5, textWidth("A"));
+  TEST_ASSERT_EQUAL(2, textWidth(" "));
+  TEST_ASSERT_EQUAL(8, FONT_B8.height);
+  TEST_ASSERT_EQUAL(12, FONT_B12.height);
+  TEST_ASSERT_EQUAL(16, FONT_B16.height);
+  TEST_ASSERT_EQUAL(10, textWidth("0", FONT_B16));   // wider than 8: 16-bit glyph rows
+  TEST_ASSERT_EQUAL(8, textWidth("%", FONT_B12));
+  TEST_ASSERT_EQUAL(4, textWidth("N", FONT_S5));     // S5: repaired N, M
+  TEST_ASSERT_EQUAL(5, textWidth("M", FONT_S5));
+  TEST_ASSERT_EQUAL(3, textWidth("M", FONT_F3));
+  // v2.py tw(): "W2MXL" B8 = 7+5+7+5+5 + 4; at 2x the glyphs double but the spacing does not (62, fits the panel)
+  TEST_ASSERT_EQUAL(33, textWidth("W2MXL"));
+  TEST_ASSERT_EQUAL(62, textWidth("W2MXL", FONT_B8, 2));
+  TEST_ASSERT_EQUAL(61, textWidth("ON AIR", FONT_B8, 2));
+  TEST_ASSERT_EQUAL(51, textWidth("21:34", FONT_B16, 1, 2));
   TEST_ASSERT_EQUAL(0, textWidth(""));
   TEST_ASSERT_EQUAL(textWidth("ABC"), textWidth("abc"));   // upper-cased
   TEST_ASSERT_EQUAL(textWidth(" "), textWidth("~"));       // unknown char = space
+  TEST_ASSERT_EQUAL(textWidth(" "), textWidth("&"));       // no '&' in B8 on purpose: write AND
+  // scale 2 drawing: glyph pixels doubled, 1 px between letters
+  Frame g;
+  g.clear();
+  TEST_ASSERT_EQUAL(1 + 8 + 1 + 6 + 1, drawText(g, "I1", 1, 0, COLOR_WHITE, FONT_B8, 2));
+  // fitText: whole glyphs only
+  char out[16];
+  TEST_ASSERT_TRUE(fitText("W2MXL", out, sizeof out, 62));
+  TEST_ASSERT_EQUAL_STRING("W2MXL", out);
+  TEST_ASSERT_FALSE(fitText("WWWWWWWWWW", out, sizeof out, 62));
+  TEST_ASSERT_TRUE(textWidth(out) <= 62);
+  TEST_ASSERT_EQUAL_STRING("WWWWWWW", out);
+  TEST_ASSERT_FALSE(fitText("AB CD", out, sizeof out, textWidth("AB C") - 1));
+  TEST_ASSERT_EQUAL_STRING("AB", out);   // no trailing space
   // RGB565 little-endian
   Frame f;
   f.clear();
   f.set(0, 0, rgb(255, 0, 0));
   f.set(1, 0, rgb(0, 255, 0));
   f.set(63, 31, rgb(0, 0, 255));
-  uint8_t out[FRAME_RGB565_BYTES];
-  frameToRgb565(f, out);
-  TEST_ASSERT_EQUAL_HEX8(0x00, out[0]);
-  TEST_ASSERT_EQUAL_HEX8(0xF8, out[1]);
-  TEST_ASSERT_EQUAL_HEX8(0xE0, out[2]);
-  TEST_ASSERT_EQUAL_HEX8(0x07, out[3]);
-  TEST_ASSERT_EQUAL_HEX8(0x1F, out[4094]);
-  TEST_ASSERT_EQUAL_HEX8(0x00, out[4095]);
+  uint8_t out565[FRAME_RGB565_BYTES];
+  frameToRgb565(f, out565);
+  TEST_ASSERT_EQUAL_HEX8(0x00, out565[0]);
+  TEST_ASSERT_EQUAL_HEX8(0xF8, out565[1]);
+  TEST_ASSERT_EQUAL_HEX8(0xE0, out565[2]);
+  TEST_ASSERT_EQUAL_HEX8(0x07, out565[3]);
+  TEST_ASSERT_EQUAL_HEX8(0x1F, out565[4094]);
+  TEST_ASSERT_EQUAL_HEX8(0x00, out565[4095]);
 }
 
 // ------------------------------------------------------------------ time zones
@@ -402,6 +495,13 @@ static void test_settings_defaults() {
   for (const char *sec : {"station", "location", "wsjtx", "logbook", "spots", "events", "display", "alerts", "messages", "system"})
     TEST_ASSERT_TRUE_MESSAGE(d[sec].is<JsonObject>(), sec);
   TEST_ASSERT_TRUE(d["screens"].is<JsonArray>());
+  // display.clockStyle: "callsign" (default) or "big"
+  TEST_ASSERT_TRUE(s.clockStyle == ClockStyle::Callsign);
+  TEST_ASSERT_TRUE(settingsWith("{\"display\":{\"clockStyle\":\"big\"}}").clockStyle == ClockStyle::Big);
+  SettingsStore cs;
+  const SettingsStore::ApplyResult bad = postS(cs, "{\"display\":{\"clockStyle\":\"huge\"}}");
+  TEST_ASSERT_FALSE(bad.ok);
+  TEST_ASSERT_TRUE(hasError(bad.errors, "display.clockStyle"));
 }
 
 static void test_settings_load_bad_json_keeps_defaults() {
@@ -731,14 +831,14 @@ static void test_rotation_boot_then_clock() {
   r.begin(1000, true);
   ScreenPick p = r.update(1000, probe);
   TEST_ASSERT_EQUAL_STRING("boot", p.def->id);
-  p = r.update(1000 + 3599, probe);
+  p = r.update(1000 + 5199, probe);   // 3 calls x 900 ms + boot_end 2500 ms
   TEST_ASSERT_EQUAL_STRING("boot", p.def->id);
-  TEST_ASSERT_EQUAL_UINT32(3599, p.msInScreen);
-  p = r.update(1000 + 3600, probe);
+  TEST_ASSERT_EQUAL_UINT32(5199, p.msInScreen);
+  p = r.update(1000 + 5200, probe);
   TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
   TEST_ASSERT_EQUAL_UINT32(0, p.msInScreen);
   // clock alone stays up past its dwell
-  p = r.update(1000 + 3600 + 25000, probe);
+  p = r.update(1000 + 5200 + 25000, probe);
   TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
   // without the greeting
   r.begin(0, false);
@@ -759,19 +859,55 @@ static void test_rotation_playlist_order_dwell_and_show_now() {
   TEST_ASSERT_EQUAL_STRING("boot", r.update(20000, probe).def->id);
   TEST_ASSERT_EQUAL_STRING("boot", r.update(24999, probe).def->id);
   TEST_ASSERT_EQUAL_STRING("clock", r.update(25000, probe).def->id);   // test is disabled: skipped
-  // show now: the test pattern for its dwell (8 s), then back to the playlist after clock
+  // show now: the test card from page 1; its 4 pages need 4 x 4 s, more than its 8 s dwell, so it stays 16 s;
+  // then back to the playlist after clock
   TEST_ASSERT_TRUE(r.showNow("test", 30000, s));
   ScreenPick p = r.update(30000, probe);
   TEST_ASSERT_EQUAL_STRING("test", p.def->id);
   TEST_ASSERT_EQUAL_UINT32(0, p.msInScreen);
-  TEST_ASSERT_EQUAL_STRING("test", r.update(37999, probe).def->id);
-  TEST_ASSERT_EQUAL_STRING("boot", r.update(38000, probe).def->id);
+  TEST_ASSERT_EQUAL(0, p.page);
+  TEST_ASSERT_EQUAL(1, r.update(34000, probe).page);
+  TEST_ASSERT_EQUAL(3, r.update(45999, probe).page);
+  TEST_ASSERT_EQUAL_STRING("test", r.update(45999, probe).def->id);
+  TEST_ASSERT_EQUAL_STRING("boot", r.update(46000, probe).def->id);
   TEST_ASSERT_FALSE(r.showNow("nope", 40000, s));
   // show now during the power-on greeting ends it
   r.begin(0, true);
   TEST_ASSERT_TRUE(r.showNow("clock", 100, s));
   TEST_ASSERT_FALSE(r.booting());
   TEST_ASSERT_EQUAL_STRING("clock", r.update(200, probe).def->id);
+}
+
+static void test_rotation_pages_split_the_dwell() {
+  TEST_ASSERT_EQUAL_UINT32(4000, pageMsFor(8000, 2));    // the default 8 s: two 4 s pages
+  TEST_ASSERT_EQUAL_UINT32(4000, pageMsFor(3000, 2));    // never under 4 s a page ...
+  TEST_ASSERT_EQUAL_UINT32(8000, screenMsFor(3000, 2));  // ... so the screen stays longer than its dwell
+  TEST_ASSERT_EQUAL_UINT32(10000, pageMsFor(20000, 2));
+  TEST_ASSERT_EQUAL_UINT32(20000, screenMsFor(20000, 1));
+  TEST_ASSERT_EQUAL_UINT32(3000, screenMsFor(3000, 1));   // one page: the dwell as set
+  TEST_ASSERT_EQUAL(1, pageAt(10000, 20000, 2));
+  const Settings s = settingsWith(
+      "{\"screens\":[{\"id\":\"clock\",\"enabled\":true,\"order\":0,\"dwell\":3},"
+      "{\"id\":\"test\",\"enabled\":true,\"order\":1,\"dwell\":20}]}");
+  const Clock c = clockAt(T_MOCK);
+  DataStore data;
+  const ScreenCtx probe{s, c, data, 0, false};
+  Rotation r;
+  r.begin(0, false);
+  ScreenPick p = r.update(0, probe);
+  TEST_ASSERT_EQUAL_STRING("clock", p.def->id);   // one page: exactly its dwell
+  TEST_ASSERT_EQUAL(0, p.page);
+  p = r.update(3000, probe);
+  TEST_ASSERT_EQUAL_STRING("test", p.def->id);    // 20 s over 4 pages = 5 s each
+  TEST_ASSERT_EQUAL(0, p.page);
+  TEST_ASSERT_EQUAL(0, r.update(7999, probe).page);
+  TEST_ASSERT_EQUAL(1, r.update(8000, probe).page);
+  TEST_ASSERT_EQUAL(3, r.update(22999, probe).page);
+  p = r.update(23000, probe);
+  TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
+  p = r.update(26000, probe);
+  TEST_ASSERT_EQUAL_STRING("test", p.def->id);    // a new turn starts at page 1 again
+  TEST_ASSERT_EQUAL(0, p.page);
 }
 
 static void test_rotation_empty_playlist_falls_back_to_clock() {
@@ -804,6 +940,8 @@ static void test_rotation_settings_change_mid_screen() {
 
 static void test_demo_cycles_every_screen_with_fake_clock() {
   const Settings s = settingsWith(nullptr);
+  DataStore data;
+  demoFeedData(data, DEMO_EPOCH);
   DemoMode d;
   d.begin(5000);
   Clock c;
@@ -811,15 +949,25 @@ static void test_demo_cycles_every_screen_with_fake_clock() {
   const ScreenDef *const *all = allScreens(n);
   uint32_t t = 5000;
   for (size_t i = 0; i < n * 2; i++) {
-    const ScreenPick p = d.update(t, s, c);
+    ScreenPick p = d.update(t, s, data, c);
     TEST_ASSERT_EQUAL_STRING(all[i % n]->id, p.def->id);
+    TEST_ASSERT_EQUAL(0, p.page);
     TEST_ASSERT_TRUE(c.valid());
-    t += all[i % n] == &SCREEN_BOOT ? bootDurationMs(s) + 1000 : DEMO_DWELL_MS;
+    const ScreenCtx probe{s, c, data, 0, true};
+    const int pages = screenPages(all[i % n], probe);
+    const uint32_t step = DemoMode::stepMs(all[i % n], probe);
+    if (all[i % n] != &SCREEN_BOOT) {   // every page shown, at least 4 s each
+      TEST_ASSERT_EQUAL_UINT32(screenMsFor(DEMO_DWELL_MS, pages), step);
+      p = d.update(t + step - 1, s, data, c);
+      TEST_ASSERT_EQUAL(pages - 1, p.page);
+    }
+    t += step;
   }
   // fake clock: starts at the mockup time, 60x
-  d.update(5000, s, c);
+  d.begin(5000);
+  d.update(5000, s, data, c);
   TEST_ASSERT_EQUAL_INT64(DEMO_EPOCH, c.epoch);
-  d.update(6000, s, c);
+  d.update(6000, s, data, c);
   TEST_ASSERT_EQUAL_INT64(DEMO_EPOCH + 60, c.epoch);
 }
 
@@ -829,7 +977,7 @@ static void test_app_priorities_and_brightness() {
   const Clock c = clockAt(T_MOCK);
   app.tick(0, c);
   TEST_ASSERT_EQUAL_STRING("boot", app.screenId().c_str());
-  app.tick(4000, c);
+  app.tick(6000, c);
   TEST_ASSERT_EQUAL_STRING("clock", app.screenId().c_str());
   assertFrameEquals(EXPECTED_clock, app.frame, "app clock");
   app.setTestPattern(true);
@@ -1936,9 +2084,9 @@ int main() {
   RUN_TEST(test_clock_matches_mockup);
   RUN_TEST(test_clock_variants);
   RUN_TEST(test_boot_stages_match_mockups);
-  RUN_TEST(test_boot_timing_from_ham_py);
+  RUN_TEST(test_boot_timing_from_v2_py);
   RUN_TEST(test_boot_uses_settings);
-  RUN_TEST(test_test_pattern_has_1px_and_2px_samples);
+  RUN_TEST(test_test_card_pages);
   RUN_TEST(test_system_screens_render);
   RUN_TEST(test_fonts_and_text);
   RUN_TEST(test_tz_against_system_tzdata);
@@ -1959,6 +2107,7 @@ int main() {
   RUN_TEST(test_schema_payload);
   RUN_TEST(test_rotation_boot_then_clock);
   RUN_TEST(test_rotation_playlist_order_dwell_and_show_now);
+  RUN_TEST(test_rotation_pages_split_the_dwell);
   RUN_TEST(test_rotation_empty_playlist_falls_back_to_clock);
   RUN_TEST(test_rotation_settings_change_mid_screen);
   RUN_TEST(test_demo_cycles_every_screen_with_fake_clock);

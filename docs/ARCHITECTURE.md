@@ -81,6 +81,7 @@ Phase 1 validation (defaults in brackets):
 | display.brightDay | 1-255, clamped to the hardware cap [90] |
 | display.brightNight | 1-brightDay [38] |
 | display.quietStart / quietEnd | "HH:MM" ["22:00" / "07:00"] |
+| display.clockStyle | "callsign" "big" ["callsign"] (v2 clock / clock_big) |
 | display.theme | "amber" "green" "white" ["amber"] |
 | display.scrollSpeed | 1-10 [5] |
 | display.customText | array of strings, max 8 x 64 chars [[]] |

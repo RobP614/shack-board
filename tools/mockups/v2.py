@@ -295,7 +295,19 @@ def night_sky(go=True, cloud="CLOUD 12%", cloud_col=GRN, dark="DARK 6:52P", moon
         pages.append((suf, cv, 4000))
     return pages
 
-NWS_SHORT = {"THUNDERSTORM": "T-STORM", "TEMPERATURE": "TEMP", "CONDITIONS": "CONDX"}
+# Every word in the NWS event list wider than 58 px in B8, and its short form (firmware: core/screens/severe.cpp).
+NWS_SHORT = {"THUNDERSTORM": "T-STORM", "TEMPERATURE": "TEMP", "CONDITIONS": "CONDX", "ADMINISTRATIVE": "ADMIN",
+             "ENFORCEMENT": "ENFORCE", "RADIOLOGICAL": "RADIATION", "STAGNATION": "STAGNANT", "EARTHQUAKE": "QUAKE",
+             "EVACUATION": "EVACUATE", "HYDROLOGIC": "HYDRO", "DEPRESSION": "DEPRESSN", "STATEMENT": "STATEMNT"}
+NWS_TYPES = ("WARNING", "WATCH", "ADVISORY", "STATEMNT", "EMERGENCY", "ALERT", "OUTLOOK", "MESSAGE")
+def event_rows(event, maxw=58):
+    """At most three rows: more than that keeps the first two and the row with the event type (WARNING, WATCH, ...;
+    the last row if none), so the alert color still marks what kind of alert it is."""
+    ev = wrap(event, maxw)
+    if len(ev) <= 3: return ev
+    last = next((i for i in range(len(ev) - 1, 1, -1) if any(t in ev[i].split() for t in NWS_TYPES)), len(ev) - 1)
+    return ev[:2] + [ev[last]]
+
 def wrap(s, maxw):
     lines = []
     for wd in s.split():
@@ -312,7 +324,8 @@ def severe(event="WINTER STORM WARNING", until=("UNTIL", "6:00 PM", "TUE"), col=
         y0 = ROW[0] + (3 - len(lines)) * 5
         for i, l in enumerate(lines): ctext(cv, l, y0 + i * 11, cols[i])
         return cv
-    ev = wrap(event, 58)[:3]; evc = [WHT] * (len(ev) - 1) + [col]
+    ev = event_rows(event, 58)
+    evc = [WHT] * (len(ev) - 1) + [col]
     return [('', frame(ev, evc, True), 600), ('_dim', frame(ev, evc, False), 400),
             ('_p2', frame(list(until), [GRY, WHT, WHT], True), 600), ('_p2dim', frame(list(until), [GRY, WHT, WHT], False), 400)]
 
