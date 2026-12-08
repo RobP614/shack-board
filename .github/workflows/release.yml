@@ -6,7 +6,7 @@
 #   v0.2.0         -> release;    beta.json + stable.json (both boards update)
 #   v0.3.0-bad.1   -> like a prerelease, but built with SB_FAIL_VALIDATION=1 (never validates: tests rollback)
 #
-# Only the app image is released; the setup page files (LittleFS) are flashed over USB in Phase 1.
+# The setup page (firmware/data/) is compiled into the app image, so each release also updates it over the air.
 #
 # Uses only the built-in GITHUB_TOKEN; no secrets are needed.
 name: Release firmware

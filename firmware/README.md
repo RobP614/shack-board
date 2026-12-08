@@ -11,7 +11,7 @@ src/core/       portable C++17: no Arduino headers. Settings, time zones, screen
                 OTA decisions, crash guard. Built by the firmware, the native tests AND the Mac simulator.
 src/hal/        ESP32-only glue: display, net (WiFi), rtc + timekeeper, storage (LittleFS), web, ota, watchdog, health
 src/main.cpp    setup()/loop() and the serial commands
-data/           the setup web app (served from LittleFS; owned by the web side, see webdev/)
+data/           the setup web app (compiled into the app image at build time; owned by the web side, see webdev/)
 webdev/         schema.json (the ONE settings schema), mock API, frames.json (preview frames from the simulator)
 sim/            Mac simulator (plain Makefile, clang)
 test/           native Unity tests (+ generated golden frames / tz cases in test/gen)
@@ -25,13 +25,16 @@ cd firmware
 pio run -e dev                 # bench board: beta channel, dev tools (serial P / H fault injection)
 pio run -e gift                # Dad's board: stable channel, no dev tools
 pio run -e demo                # like dev, boots straight into demo mode
-pio run -e dev -t buildfs      # LittleFS image of data/ for the "storage" partition
 pio test -e native             # host tests (golden frames, settings, time zones, API, OTA policy, ...)
 
 cd sim && make run             # simulator: http://localhost:8064 (setup page + full API + live preview)
 ./sb-sim --ansi                # also draws the panel in the terminal
 make frames                    # rewrite ../webdev/frames.json (commit it when screens change)
 ```
+
+Every build also runs `tools/gen_webassets.py`: it gzips each file in `data/` into `src/hal/webassets_gen.*`
+(gitignored; rewritten only when `data/` changes, and checked byte-for-byte against `data/` after every run).
+`python3 tools/gen_webassets.py --check` exits 1 if the generated files are stale.
 
 Every build runs `tools/gen_schema.py` first: it turns `webdev/schema.json` into `src/core/schema_gen.*` (the
 validation table and the `/api/schema` payload). Change settings in schema.json, never in C++.
@@ -51,12 +54,13 @@ Plug the 5 V supply into **POWER** and the Mac into **USB**.
 
 ```sh
 pio run -e dev -t upload       # app (bootloader + partition table + app0)
-pio run -e dev -t uploadfs     # setup page files into the "storage" partition (0x1020000)
 pio device monitor             # 115200 baud; h = help
 ```
 
 If the upload cannot find the chip: hold **BOOT**, tap **RESET**, release **BOOT**, upload again, then tap RESET.
 `upload` does not erase the whole flash, so saved WiFi (NVS) and settings (LittleFS) survive a reflash.
+There is **no `uploadfs` step**: the setup page is inside the app image. Never run `buildfs` / `uploadfs` on a
+board that has settings: it would replace the whole LittleFS partition and wipe them.
 
 One-shot serial commands from scripts (opens, sends, reads, and always closes the port, so a reset can never wedge
 USB serial on the Mac): `tools/.venv/bin/python firmware/tools/serial_cmd.py s`.
@@ -69,7 +73,7 @@ USB serial on the Mac): `tools/.venv/bin/python firmware/tools/serial_cmd.py s`.
 | otadata | 0xE000 | 8 KB | which app slot boots, rollback state |
 | app0 / app1 | 0x10000 / 0x810000 | 8 MB each | the two OTA slots (an update writes the other one) |
 | coredump | 0x1010000 | 64 KB | crash dump |
-| storage | 0x1020000 | ~15.9 MB | LittleFS: setup page + `/settings.json` |
+| storage | 0x1020000 | ~15.9 MB | LittleFS: `/settings.json` (+ later feed caches); formatted on first boot, never imaged |
 
 The table can never change over the air, so get it right on the first USB flash (it is already final). NVS and
 otadata keep the same offsets forever so WiFi and settings survive every later reflash.
@@ -91,7 +95,8 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 - **Clock**: the RTC sets the time at boot if its time is valid; NTP takes over and writes the RTC after each sync.
   No RTC (or a dead battery) is harmless: the clock shows `--:--` until NTP.
 - **Settings**: `/settings.json` on LittleFS. A file that is not JSON is kept as `/settings.bad.json` and defaults
-  are used; a bad single key falls back to its default. Saves go to `/settings.tmp`, then rename.
+  are used; a bad single key falls back to its default. Saves go to `/settings.tmp`, then rename; if only
+  `/settings.tmp` exists at boot (power cut mid-save), it is loaded and saved back.
 - **OTA**: manifest `https://github.com/RobP614/shack-board/releases/download/channels/<channel>.json`. Nightly from
   03:00 + random 0-45 min in `station.tz`, retries until 04:30; owner update-now switch checked every 5 min
   (`.github/workflows/update-now.yml`). A new image must draw a screen and get one good manifest poll within 20 min
@@ -104,7 +109,7 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 
 Everything below is **UNVERIFIED** on the P3 panel and this exact board until checked.
 
-1. `pio run -e dev -t upload`, then `-t uploadfs`, then `pio device monitor`. The banner should show 32 MB flash,
+1. `pio run -e dev -t upload`, then `pio device monitor`. The banner should show 32 MB flash,
    16 MB PSRAM, and no "display init failed".
 2. **Driver chip** (`src/hal/display.cpp`, FM6126A): if the panel stays dark or shows noise, try
    `HUB75_I2S_CFG::SHIFTREG`, then `ICN2038S`.
@@ -146,7 +151,10 @@ Changed or new:
 - **Settings**: new. One JSON file on LittleFS, generated from `webdev/schema.json`, with validation, migration,
   unknown keys kept, secrets masked, all-or-nothing POST.
 - **Web server**: new. The built-in Arduino `WebServer` (synchronous, driven from the loop task, so no locking and no
-  extra library) serving LittleFS plus `core/api.cpp`; mDNS `<hostname>.local`.
+  extra library) serving the embedded setup page plus `core/api.cpp`; mDNS `<hostname>.local`.
+- **Deviation from SPEC section 8** ("served from LittleFS"): the setup page lives in the app image (gzipped at
+  build time), so every OTA update also updates it, and LittleFS holds only settings, which therefore survive any
+  reflash or update. The simulator still serves `firmware/data/` from disk for a fast edit-reload loop.
 - **RTC**: new (PCF85063A behind `RtcChip`; Bills had no RTC).
 - **Core layer is fully portable** and also runs in the Mac simulator, so the API and screens are identical on both.
 - **Health**: Bills' soak statistics (relay counters) left out until there is a feed task.
