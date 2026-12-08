@@ -1,6 +1,6 @@
-// W2MXL Shack Board firmware, Phase 1: panel, WiFi setup portal, NTP + RTC clock, settings on LittleFS, the setup
-// page web server + API, OTA skeleton (update-now + nightly window), crash guard, clock / boot / test-pattern screens,
-// demo mode. Everything drawn and decided lives in src/core (portable, tested natively and run by the Mac
+// W2MXL Shack Board firmware: panel, WiFi setup portal, NTP + RTC clock, settings on LittleFS, the setup page web
+// server + API, OTA (relay manifest, update-now + nightly window, rollback), crash guard, relay feeds (Phase 2:
+// weather, alerts, bands, space) and their screens, demo mode. Everything drawn and decided lives in src/core (portable, tested natively and run by the Mac
 // simulator); this file and src/hal wire it to the ESP32. Loop structure and serial commands follow the Bills Board.
 #include <Arduino.h>
 #include <WiFi.h>
@@ -14,6 +14,7 @@
 #include "core/app.h"
 #include "core/brightness.h"
 #include "hal/display.h"
+#include "hal/fetch.h"
 #include "hal/health.h"
 #include "hal/net.h"
 #include "hal/ota.h"
@@ -155,6 +156,9 @@ static void printStatus() {
   Serial.println(buf);
   storageDescribe(buf, sizeof buf);
   Serial.println(buf);
+  char fb[360];
+  fetchDescribe(fb, sizeof fb);
+  Serial.println(fb);
   Serial.printf("call=%s tz=%s web=%s uptime=%us heap=%u\n", s.call.c_str(), s.tz.c_str(),
                 webRunning() ? "on" : "off", (unsigned)healthUptimeS(), (unsigned)ESP.getFreeHeap());
 }
@@ -342,7 +346,10 @@ static void drawFrame(uint32_t now) {
   else if (healthSafeMode()) app.setOverlay(Overlay::SafeMode);
   else app.setOverlay(Overlay::None);
   const Clock clock = timeNow();
-  app.tick(now, clock);
+  {
+    DataLock lock;   // the fetch task writes app.data
+    app.tick(now, clock);
+  }
   applyAutoBrightness(now, clock);
   presentIfChanged();
 }
@@ -388,6 +395,7 @@ void setup() {
   applyRuntimeSettings(s);
   otaBegin();               // rollback gate + nightly / update-now task
   webBegin(&app, &platform);
+  fetchBegin(&app);         // relay feeds on core 0 (polls once WiFi is up)
 
   app.begin(millis(), !healthSafeMode());   // the power-on greeting plays first (not in safe mode)
   if (SB_DEMO && !healthSafeMode()) app.setDemo(true, millis());
@@ -403,7 +411,10 @@ void loop() {
   netLoop();
   if (netConnected()) timeStartNtp();
   timeLoop();
-  webLoop();
+  {
+    DataLock lock;   // API handlers read app.data and may change app.settings
+    webLoop();
+  }
   runPendingActions(now);
   if (!calibrating && now - lastTickMs >= TICK_MS) {
     lastTickMs = now;

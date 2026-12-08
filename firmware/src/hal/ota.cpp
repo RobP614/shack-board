@@ -1,6 +1,8 @@
 // Adapted from the Bills Board ota.cpp: same download / SHA-256 / attempt-limit / rollback / update-now logic.
-// Changes: no relay or game guards; the manifest fetch is the poll; channel and nightly-window time zone come from
-// settings (otaSetConfig); a pending-verify image fetches the manifest every 60 s to validate.
+// Changes: no game guards; channel and nightly-window time zone come from settings (otaSetConfig). Phase 2: the
+// manifest comes from the relay (SB_RELAY_BASE/v1/firmware/<channel>.json) and falls back to the GitHub channels
+// release on any non-2xx / bad manifest; "one good poll" (rollback gate, download gate) is one good RELAY poll: a feed
+// poll by the fetch task (hal/fetch) or the relay's manifest copy. A GitHub-only manifest does not validate an image.
 #include "ota.h"
 
 #include <Arduino.h>
@@ -18,6 +20,7 @@
 #include "config.h"
 #include "core/ota_policy.h"
 #include "core/semver.h"
+#include "fetch.h"
 #include "net.h"
 #include "watchdog.h"
 
@@ -154,7 +157,7 @@ static void tickRollback() {
       OtaAttempts none;
       nvsPutAttempts(none);   // validated: forget earlier install attempts
       otaStatePending = false;
-      setResult("image %s validated (screen + good manifest poll), rollback cancelled (%s)", FW_VERSION, esp_err_to_name(e));
+      setResult("image %s validated (screen + good relay poll), rollback cancelled (%s)", FW_VERSION, esp_err_to_name(e));
       break;
     }
     case RollbackGate::Action::Revert:
@@ -175,11 +178,7 @@ void otaNoteScreenPresented() { gate.screenPresented(); }
 void otaNoteGoodPoll() { gate.goodPoll(); }
 
 // ---------------------------------------------------------------- manifest + download
-// One HTTPS GET of the channel manifest (GitHub release asset, core CA bundle). Returns the HTTP status or a
-// negative error.
-static int fetchManifest(String &body) {
-  char url[160];
-  currentConfig(nullptr, 0, url, sizeof url, nullptr);
+static int httpsGetSmall(const char *url, String &body) {
   WdtBlocking blocking(WDT_SLOT_OTA);   // TLS + HTTP: supervised by the loop task instead of the 30 s feed
   NetworkClientSecure client;
   client.useBuiltinCACertBundle();
@@ -198,6 +197,28 @@ static int fetchManifest(String &body) {
   }
   http.end();
   return code;
+}
+
+// The channel manifest: the relay's copy first, GitHub direct when the relay does not give a valid one
+// (otaUseGithubFallback). Returns the HTTP status of the source used; `fromRelay` says which. A relay copy that
+// parses is a good relay poll for the rollback gate.
+static int fetchManifest(String &body, bool *fromRelay = nullptr) {
+  char ch[8], url[200];
+  currentConfig(ch, sizeof ch, nullptr, 0, nullptr);
+  otaRelayManifestUrl(SB_RELAY_BASE, ch, url, sizeof url);
+  OtaManifest probe;
+  int code = httpsGetSmall(url, body);
+  const ManifestError pe = code == HTTP_CODE_OK ? parseOtaManifest(body.c_str(), body.length(), probe) : ManifestError::BadJson;
+  if (!otaUseGithubFallback(code, pe)) {
+    if (fromRelay) *fromRelay = true;
+    gate.goodPoll();
+    return code;
+  }
+  Serial.printf("ota: relay manifest unavailable (%d), using GitHub\n", code);
+  if (fromRelay) *fromRelay = false;
+  body = "";
+  currentConfig(nullptr, 0, url, sizeof url, nullptr);
+  return httpsGetSmall(url, body);
 }
 
 enum class DlResult : uint8_t { Ok, NetFail, Rejected };
@@ -345,7 +366,8 @@ static CheckResult runCheck(bool force, bool manual, bool updateNow = false) {
   char ch[8];
   currentConfig(ch, sizeof ch, nullptr, 0, nullptr);
   String body;
-  const int code = fetchManifest(body);
+  bool fromRelay = false;
+  const int code = fetchManifest(body, &fromRelay);
   if (code != HTTP_CODE_OK) {
     setResult("manifest: HTTP %d (%s)", code, code < 0 ? HTTPClient::errorToString(code).c_str() : "unexpected status");
     return CheckResult::NetFail;
@@ -356,16 +378,15 @@ static CheckResult runCheck(bool force, bool manual, bool updateNow = false) {
     setResult("manifest rejected: %s", manifestErrorName(me));
     return CheckResult::Rejected;
   }
-  // Phase 1: the manifest fetch IS this cycle's poll (no relay yet), so a download only follows a good poll.
-  const bool pollGood = true;
-  gate.goodPoll();
+  // A download only follows a good relay poll: the relay's manifest copy, or the fetch task's latest feed poll.
+  const bool pollGood = fromRelay || fetchRelayPollGood();
   OtaNowContext nc;
   if (updateNow) {
     nc.currentVersion = FW_VERSION;
     nc.failedAttempts = otaAttemptCount(nvsGetAttempts(), m.version);
     nc.downloadFailures = otaAttemptCount(nowDlFails, m.version);
     nc.pendingVerify = gate.pending();
-    nc.lastPollGood = true;   // provisional: judged again after this cycle's poll below
+    nc.lastPollGood = pollGood;
     const OtaVerdict pre = otaDecideNow(m, nc);
     if (pre != OtaVerdict::Update) {   // the common case every 5 min: log only, keep the nightly result for "v"
       Serial.printf("ota: update-now check: %s has %s%s: %s\n", ch, m.version, m.now ? " (now)" : "",
@@ -426,15 +447,14 @@ static void otaTask(void *) {
       continue;
     }
     if (!netConnected()) continue;
-    if (gate.pending()) {   // still proving the image we just booted: no new update, just the validation poll
-      if (!lastVerifyPollMs || millis() - lastVerifyPollMs >= PENDING_VERIFY_BACKOFF_MAX_S * 1000UL) {
+    if (gate.pending()) {   // still proving the image we just booted: no new update. The fetch task's feed polls
+      // validate it; the relay's manifest copy every 60 s is a second way to reach the relay.
+      if (!gate.pollSeen() && (!lastVerifyPollMs || millis() - lastVerifyPollMs >= PENDING_VERIFY_BACKOFF_MAX_S * 1000UL)) {
         lastVerifyPollMs = millis() ? millis() : 1;
         String body;
-        OtaManifest m;
-        if (fetchManifest(body) == HTTP_CODE_OK && parseOtaManifest(body.c_str(), body.length(), m) == ManifestError::None)
-          gate.goodPoll();
-        else
-          Serial.println("ota: validation poll (manifest) failed; retrying in 60 s");
+        bool fromRelay = false;
+        fetchManifest(body, &fromRelay);
+        if (!fromRelay) Serial.println("ota: validation: no good relay poll yet; retrying in 60 s");
       }
       continue;
     }
@@ -455,7 +475,7 @@ static void otaTask(void *) {
         continue;
       }
     }
-    // Owner's update-now switch: every 5 min + jitter, any time of day (the check's own manifest fetch is the poll).
+    // Owner's update-now switch: every 5 min + jitter, any time of day.
     if ((int32_t)(millis() - nextNowCheckMs) >= 0) {
       nextNowCheckMs = millis() + otaNowCheckDelayMs(esp_random());
       runCheck(false, false, true);
@@ -476,7 +496,7 @@ void otaBegin() {
   gate.begin(millis(), otaStatePending, SB_FAIL_VALIDATION != 0);
 
   if (otaStatePending) {
-    Serial.printf("ota: running a NEW image (%s), pending verify: needs a screen + one good manifest poll within %u s%s\n",
+    Serial.printf("ota: running a NEW image (%s), pending verify: needs a screen + one good relay poll within %u s%s\n",
                   FW_VERSION, (unsigned)(OTA_VALIDATE_TIMEOUT_MS / 1000),
                   SB_FAIL_VALIDATION ? " -- SB_FAIL_VALIDATION build: will NOT validate, expect a rollback" : "");
   }

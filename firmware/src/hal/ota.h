@@ -2,8 +2,8 @@
 // OTA updates with rollback, adapted from the Bills Board ota.*. Runs in its own FreeRTOS task, so the display loop
 // never blocks. Decision logic is portable and tested: core/ota_policy.*, core/semver.*.
 //
-// Phase 1 has no relay yet, so "one good poll" (ARCHITECTURE section 5) is one successful fetch of the channel
-// manifest: a pending-verify image fetches it every 60 s until the gate validates.
+// "One good poll" (ARCHITECTURE sections 5 and 7) is one good relay poll: a feed poll (hal/fetch calls
+// otaNoteGoodPoll) or the relay's copy of the channel manifest. The manifest falls back to GitHub direct.
 #include <stdint.h>
 
 #include "core/timeutil.h"
