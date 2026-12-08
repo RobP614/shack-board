@@ -94,6 +94,12 @@ class SettingsStore {
   Settings s_;
 };
 
+// Which settings file to load at boot. Saves write settings.tmp and rename it over settings.json; if that rename
+// fails the HAL removes settings.json and renames again, so a power cut in between leaves only settings.tmp, which is
+// then the newest complete copy. When both exist, settings.json wins (a leftover tmp may be half-written).
+enum class SettingsFile : uint8_t { None, Main, Tmp };
+SettingsFile settingsFileToLoad(bool mainExists, bool tmpExists);
+
 // The default document (every schema key, every registered screen).
 void settingsDefaults(JsonDocument &out);
 

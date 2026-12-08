@@ -91,22 +91,23 @@ static BoardPlatform platform;
 
 static void loadSettings() {
   std::string json;
-  if (!storageReadSettings(json)) {
+  bool fromTmp = false;
+  if (!storageReadSettings(json, &fromTmp)) {
     Serial.println("settings: no settings.json yet, using defaults");
     storageSaveSettings(app.settings.toJson(SettingsJson::File));
     return;
   }
   const SettingsStore::LoadResult r = app.settings.load(json.data(), json.size());
   if (r.parseError) {
-    Serial.println("settings: settings.json is not valid JSON");
-    storageQuarantineSettings();
+    Serial.printf("settings: %s is not valid JSON\n", fromTmp ? "settings.tmp" : "settings.json");
+    storageQuarantineSettings(fromTmp);
     storageSaveSettings(app.settings.toJson(SettingsJson::File));
     return;
   }
   for (const SettingsError &e : r.errors)
     Serial.printf("settings: %s: %s (default used)\n", e.key.c_str(), e.msg.c_str());
   if (r.migrated) Serial.println("settings: migrated to the current version");
-  if (r.needsSave) storageSaveSettings(app.settings.toJson(SettingsJson::File));
+  if (r.needsSave || fromTmp) storageSaveSettings(app.settings.toJson(SettingsJson::File));
 }
 
 // ---------------------------------------------------------------- serial

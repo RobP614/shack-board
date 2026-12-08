@@ -1892,6 +1892,14 @@ static void test_feed_age() {
   TEST_ASSERT_EQUAL_INT64(-1, feedAgeS(f, T_MOCK - 100));   // clock behind the data
 }
 
+// Power cut in the save fallback (remove settings.json, rename settings.tmp) leaves only settings.tmp: load it.
+static void test_settings_file_choice() {
+  TEST_ASSERT_TRUE(settingsFileToLoad(false, false) == SettingsFile::None);
+  TEST_ASSERT_TRUE(settingsFileToLoad(true, false) == SettingsFile::Main);
+  TEST_ASSERT_TRUE(settingsFileToLoad(false, true) == SettingsFile::Tmp);
+  TEST_ASSERT_TRUE(settingsFileToLoad(true, true) == SettingsFile::Main);   // a leftover tmp may be half-written
+}
+
 static void test_pcf85063_codec() {
   uint8_t r[PCF_TIME_REGS];
   TEST_ASSERT_TRUE(pcfEncode(T_MOCK, r));   // 2026-12-07 21:34:00 Monday
@@ -1989,5 +1997,6 @@ int main() {
   RUN_TEST(test_brightness_fader);
   RUN_TEST(test_feed_age);
   RUN_TEST(test_pcf85063_codec);
+  RUN_TEST(test_settings_file_choice);
   return UNITY_END();
 }

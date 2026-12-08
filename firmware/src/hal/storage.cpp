@@ -4,6 +4,7 @@
 #include <LittleFS.h>
 #include <stdio.h>
 
+#include "core/settings.h"
 #include "watchdog.h"
 
 static const char *SETTINGS = "/settings.json";
@@ -12,8 +13,8 @@ static const char *SETTINGS_BAD = "/settings.bad.json";
 static bool mounted = false;
 
 bool storageBegin() {
-  // Partition label "storage" (not the core's default "spiffs"). formatOnFail = true: a blank or corrupt partition is
-  // formatted so settings can still be saved; the web app then needs `pio run -t uploadfs` (or an OTA-era refresh).
+  // Partition label "storage" (not the core's default "spiffs"). formatOnFail = true: a blank (first boot) or corrupt
+  // partition is formatted so settings can be saved; the board then starts from default settings.
   mounted = LittleFS.begin(true, "/littlefs", 10, "storage");
   if (!mounted) Serial.println("storage: LittleFS mount FAILED (settings are defaults, not saved)");
   return mounted;
@@ -21,9 +22,17 @@ bool storageBegin() {
 
 bool storageMounted() { return mounted; }
 
-bool storageReadSettings(std::string &out) {
-  if (!mounted || !LittleFS.exists(SETTINGS)) return false;
-  File f = LittleFS.open(SETTINGS, "r");
+bool storageReadSettings(std::string &out, bool *fromTmp) {
+  if (fromTmp) *fromTmp = false;
+  if (!mounted) return false;
+  const SettingsFile which = settingsFileToLoad(LittleFS.exists(SETTINGS), LittleFS.exists(SETTINGS_TMP));
+  if (which == SettingsFile::None) return false;
+  const char *path = which == SettingsFile::Tmp ? SETTINGS_TMP : SETTINGS;
+  if (which == SettingsFile::Tmp) {
+    Serial.printf("storage: %s missing but %s exists (power cut during a save?): loading it\n", SETTINGS, SETTINGS_TMP);
+    if (fromTmp) *fromTmp = true;
+  }
+  File f = LittleFS.open(path, "r");
   if (!f) return false;
   out.clear();
   out.reserve(f.size());
@@ -37,11 +46,12 @@ bool storageReadSettings(std::string &out) {
   return true;
 }
 
-void storageQuarantineSettings() {
+void storageQuarantineSettings(bool fromTmp) {
   if (!mounted) return;
+  const char *path = fromTmp ? SETTINGS_TMP : SETTINGS;
   LittleFS.remove(SETTINGS_BAD);
-  if (!LittleFS.rename(SETTINGS, SETTINGS_BAD)) LittleFS.remove(SETTINGS);
-  Serial.printf("storage: unreadable %s kept as %s; using defaults\n", SETTINGS, SETTINGS_BAD);
+  if (!LittleFS.rename(path, SETTINGS_BAD)) LittleFS.remove(path);
+  Serial.printf("storage: unreadable %s kept as %s; using defaults\n", path, SETTINGS_BAD);
 }
 
 bool storageSaveSettings(const std::string &json) {
@@ -69,14 +79,11 @@ void storageEraseSettings() {
   LittleFS.remove(SETTINGS_BAD);
 }
 
-bool storageHasWebApp() { return mounted && (LittleFS.exists("/index.html") || LittleFS.exists("/index.html.gz")); }
-
 void storageDescribe(char *out, size_t n) {
   if (!mounted) {
     snprintf(out, n, "storage: not mounted");
     return;
   }
-  snprintf(out, n, "storage: LittleFS %u / %u KB used, settings %s, web app %s", (unsigned)(LittleFS.usedBytes() / 1024),
-           (unsigned)(LittleFS.totalBytes() / 1024), LittleFS.exists(SETTINGS) ? "saved" : "defaults",
-           storageHasWebApp() ? "present" : "MISSING (pio run -e dev -t uploadfs)");
+  snprintf(out, n, "storage: LittleFS %u / %u KB used, settings %s", (unsigned)(LittleFS.usedBytes() / 1024),
+           (unsigned)(LittleFS.totalBytes() / 1024), LittleFS.exists(SETTINGS) ? "saved" : "defaults");
 }

@@ -545,3 +545,8 @@ void SettingsStore::rebuild() {
   s.pagePassword = sy["pagePassword"] | "";
   s_ = s;
 }
+
+SettingsFile settingsFileToLoad(bool mainExists, bool tmpExists) {
+  if (mainExists) return SettingsFile::Main;
+  return tmpExists ? SettingsFile::Tmp : SettingsFile::None;
+}

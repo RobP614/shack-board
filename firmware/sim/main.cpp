@@ -131,21 +131,31 @@ class SimPlatform : public Platform {
 };
 static SimPlatform platform;
 
+static bool fileExists(const std::string &p) {
+  struct stat st;
+  return stat(p.c_str(), &st) == 0;
+}
+
+// Same choice as the board (core settingsFileToLoad): settings.json, else a leftover settings.json.tmp.
 static void loadSettings() {
+  const std::string tmp = settingsPath + ".tmp";
+  const SettingsFile which = settingsFileToLoad(fileExists(settingsPath), fileExists(tmp));
+  const std::string path = which == SettingsFile::Tmp ? tmp : settingsPath;
   std::string json;
-  if (!readFile(settingsPath, json)) {
+  if (which == SettingsFile::None || !readFile(path, json)) {
     printf("sim: no %s yet, using defaults\n", settingsPath.c_str());
     return;
   }
+  if (which == SettingsFile::Tmp) printf("sim: %s missing, loading %s\n", settingsPath.c_str(), tmp.c_str());
   const SettingsStore::LoadResult r = app.settings.load(json.data(), json.size());
   if (r.parseError) {
     const std::string bad = settingsPath.substr(0, settingsPath.size() - 5) + ".bad.json";
-    rename(settingsPath.c_str(), bad.c_str());
-    printf("sim: %s is not valid JSON; kept as %s, using defaults\n", settingsPath.c_str(), bad.c_str());
+    rename(path.c_str(), bad.c_str());
+    printf("sim: %s is not valid JSON; kept as %s, using defaults\n", path.c_str(), bad.c_str());
     return;
   }
   for (const SettingsError &e : r.errors) printf("sim: settings %s: %s (default used)\n", e.key.c_str(), e.msg.c_str());
-  if (r.needsSave) writeFileAtomic(settingsPath, app.settings.toJson(SettingsJson::File));
+  if (r.needsSave || which == SettingsFile::Tmp) writeFileAtomic(settingsPath, app.settings.toJson(SettingsJson::File));
 }
 
 // ---------------------------------------------------------------- terminal preview
