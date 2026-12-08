@@ -105,7 +105,7 @@ Special: in 2029 show a one-time "60 YEARS LICENSED" screen on his license anniv
 | System | WiFi, `fwVersion`, `updateChannel` (stable/beta), check now, backup/restore JSON, test pattern, demo mode, restart, factory reset, optional `pagePassword` |
 
 ## 8. Setup web app
-- Served from LittleFS at `http://<hostname>.local` (mDNS) and the IP; vanilla HTML/CSS/JS, no CDN,
+- Built into the firmware image (gzipped, so OTA updates it; LittleFS holds only settings) and served at `http://<hostname>.local` (mDNS) and the IP; vanilla HTML/CSS/JS, no CDN,
   mobile-first, under ~150 KB total, works offline from the device.
 - Tabs as §7, each with Save (apply live, no reboot) and short help text in plain English for Dad
   (e.g. exactly where the WSJT-X UDP setting lives).
