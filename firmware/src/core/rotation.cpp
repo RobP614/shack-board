@@ -5,9 +5,11 @@
 
 void Rotation::begin(uint32_t nowMs, bool playBoot) {
   booting_ = playBoot;
-  showing_ = false;
+  showing_ = interrupt_ = false;
   cur_ = playBoot ? &SCREEN_BOOT : nullptr;
-  resumeAfter_ = nullptr;
+  resumeAfter_ = paused_ = nullptr;
+  pausedEl_ = 0;
+  pending_ = 0;
   since_ = nowMs;
 }
 
@@ -26,7 +28,7 @@ ScreenPick Rotation::pick(const ScreenDef *d, uint32_t el, const ScreenCtx &prob
 
 bool Rotation::inPlaylist(const ScreenDef *d, const ScreenCtx &probe) const {
   const ScreenCfg *c = probe.s.screen(d->id);
-  return c && c->enabled && (d->tier == Tier::Ambient || d->tier == Tier::Alert) && d->available(probe);
+  return c && c->enabled && d->available(probe);
 }
 
 uint32_t Rotation::alertMask(const ScreenCtx &probe) const {
@@ -34,12 +36,21 @@ uint32_t Rotation::alertMask(const ScreenCtx &probe) const {
   const ScreenDef *const *all = allScreens(n);
   uint32_t m = 0;
   for (size_t i = 0; i < n && i < 32; i++)
-    if (all[i]->tier == Tier::Alert && inPlaylist(all[i], probe)) m |= 1u << i;
+    if (all[i]->tier == Tier::Alert && !all[i]->holds && inPlaylist(all[i], probe)) m |= 1u << i;
   return m;
 }
 
-// Playlist = settings.screens entries that are enabled, registered, available alert screens (first) and ambient
-// screens, each group by `order`. Empty playlist -> the clock (the board never goes blank).
+const ScreenDef *Rotation::holding(const ScreenCtx &probe) const {
+  size_t n;
+  const ScreenDef *const *all = allScreens(n);
+  for (size_t i = 0; i < n; i++)
+    if (all[i]->tier == Tier::Alert && all[i]->holds && inPlaylist(all[i], probe)) return all[i];
+  return nullptr;
+}
+
+// Playlist = settings.screens entries that are enabled, registered and available: alert screens first (holding ones
+// excluded: they only ever show as an interrupt), then live and ambient screens, each group by `order`.
+// Empty playlist -> the clock (the board never goes blank).
 const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) const {
   std::vector<const ScreenCfg *> cfgs;
   for (const ScreenCfg &c : probe.s.screens) cfgs.push_back(&c);
@@ -48,7 +59,7 @@ const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) 
   for (int pass = 0; pass < 2; pass++)
     for (const ScreenCfg *c : cfgs) {
       const ScreenDef *d = findScreen(c->id.c_str());
-      if (d && (d->tier == Tier::Alert) == (pass == 0) && inPlaylist(d, probe)) list.push_back(d);
+      if (d && !d->holds && (d->tier == Tier::Alert) == (pass == 0) && inPlaylist(d, probe)) list.push_back(d);
     }
   if (list.empty()) return &SCREEN_CLOCK;
   for (size_t i = 0; i < list.size(); i++)
@@ -62,39 +73,85 @@ const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) 
   return list[0];
 }
 
+void Rotation::startInterrupt(const ScreenDef *d, uint32_t nowMs) {
+  if (!interrupt_) {   // remember the playlist screen and how far into it we were
+    paused_ = cur_;
+    pausedEl_ = nowMs - since_;
+  }
+  interrupt_ = true;
+  cur_ = d;
+  since_ = nowMs;
+}
+
+// Back to the playlist: the paused screen with the time it had left, or the one after it if it is done / gone.
+void Rotation::resume(uint32_t nowMs, const ScreenCtx &probe) {
+  interrupt_ = false;
+  const ScreenDef *p = paused_;
+  paused_ = nullptr;
+  if (p && p->tier != Tier::Alert && inPlaylist(p, probe) && pausedEl_ < screenMs(p, probe)) {
+    cur_ = p;
+    since_ = nowMs - pausedEl_;
+    return;
+  }
+  cur_ = next(probe, p);
+  since_ = nowMs;
+}
+
 ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   const Settings &s = probe.s;
-  // An alert screen that just became available interrupts whatever is showing (not the greeting or "show now").
-  const uint32_t mask = alertMask(probe), fresh = mask & ~alertMask_;
+  // Alerts that just became available queue up; ones that went away leave the queue.
+  const uint32_t mask = alertMask(probe);
+  pending_ = (pending_ | (mask & ~alertMask_)) & mask;
   alertMask_ = mask;
-  if (fresh && !booting_ && !showing_) {
-    size_t n;
-    const ScreenDef *const *all = allScreens(n);
-    for (size_t i = 0; i < n && i < 32; i++)
-      if (fresh & (1u << i)) {
-        cur_ = all[i];
-        since_ = nowMs;
-        resumeAfter_ = cur_;
-        return {cur_, 0, 0};
-      }
-  }
   const uint32_t el = nowMs - since_;
-  if (booting_) {
+
+  if (booting_) {   // the greeting is never interrupted; alerts then come first in the playlist anyway
     if (el < bootDurationMs(s)) return {&SCREEN_BOOT, el, 0};
     booting_ = false;
+    pending_ = 0;
     cur_ = next(probe, nullptr);
     since_ = nowMs;
-  } else if (showing_) {
+    resumeAfter_ = cur_;
+  }
+  if (showing_) {
     if (el < screenMs(cur_, probe)) return pick(cur_, el, probe);
     showing_ = false;
+    paused_ = nullptr;
+    interrupt_ = false;
     cur_ = next(probe, resumeAfter_);
     since_ = nowMs;
-  } else if (!cur_ || !inPlaylist(cur_, probe)) {
+  }
+
+  size_t n;
+  const ScreenDef *const *all = allScreens(n);
+  // 1. a holding alert (ON AIR) is up for as long as it is available
+  if (const ScreenDef *h = holding(probe)) {
+    if (cur_ != h) startInterrupt(h, nowMs);
+    return pick(h, nowMs - since_, probe);
+  }
+  // 2. an interrupting alert runs for its time, unless it stops being available first
+  if (interrupt_) {
+    const bool done = cur_->holds || !inPlaylist(cur_, probe) || nowMs - since_ >= screenMs(cur_, probe);
+    if (!done) return pick(cur_, nowMs - since_, probe);
+  }
+  // 3. the next queued alert (registry order), else back to where the playlist left off
+  if (pending_) {
+    for (size_t i = 0; i < n && i < 32; i++)
+      if (pending_ & (1u << i)) {
+        pending_ &= ~(1u << i);
+        startInterrupt(all[i], nowMs);
+        return pick(cur_, 0, probe);
+      }
+  }
+  if (interrupt_) resume(nowMs, probe);
+
+  // 4. the playlist
+  if (!cur_ || !inPlaylist(cur_, probe)) {
     if (!(cur_ == &SCREEN_CLOCK && next(probe, nullptr) == &SCREEN_CLOCK)) {   // fallback clock stays put
       cur_ = next(probe, cur_);
       since_ = nowMs;
     }
-  } else if (el >= screenMs(cur_, probe)) {
+  } else if (nowMs - since_ >= screenMs(cur_, probe)) {
     cur_ = next(probe, cur_);
     since_ = nowMs;
   }
@@ -105,9 +162,11 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
 bool Rotation::showNow(const char *id, uint32_t nowMs, const Settings &) {
   const ScreenDef *d = findScreen(id);
   if (!d) return false;
-  if (!booting_ && !showing_) resumeAfter_ = cur_;
+  if (!booting_ && !showing_) resumeAfter_ = interrupt_ && paused_ ? paused_ : cur_;
   booting_ = false;
   showing_ = true;
+  interrupt_ = false;
+  paused_ = nullptr;
   cur_ = d;
   since_ = nowMs;
   return true;

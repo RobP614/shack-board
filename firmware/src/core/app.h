@@ -10,7 +10,9 @@
 #include "rotation.h"
 #include "settings.h"
 
-enum class Overlay : uint8_t { None, WifiSetup, SafeMode, Updating };
+// WifiSetup: the portal is open. NoWifi: the saved network is down (value = how long, ms); the notice takes the panel
+// for 4 s a minute (screens/system.h), the rotation runs in between. SafeMode: crash guard. Updating: value = percent.
+enum class Overlay : uint8_t { None, WifiSetup, NoWifi, SafeMode, Updating };
 
 class App {
  public:
@@ -22,6 +24,8 @@ class App {
   FeedRunner feeds;
 
   void begin(uint32_t nowMs, bool playBoot);
+  // One WSJT-X datagram (copied off the UDP callback by the HAL; never parsed there). Loop task, under the data lock.
+  WsjtxParse wsjtxPacket(const uint8_t *p, size_t n, uint32_t nowMs);
   // Renders `frame` for this moment. `clock` is the real wall clock (ignored while demo mode runs).
   void tick(uint32_t nowMs, const Clock &clock);
 
@@ -41,10 +45,14 @@ class App {
   }
   // Shows a registered screen now (ends demo / test pattern). false = unknown id.
   bool showNow(const char *id, uint32_t nowMs);
-  void setOverlay(Overlay o, int pct = 0) { overlay_ = o; pct_ = pct; }
+  void setOverlay(Overlay o, uint32_t value = 0) {
+    if (o != overlay_) overlayChanged_ = true;
+    overlay_ = o;
+    value_ = value;
+  }
   Overlay overlay() const { return overlay_; }
 
-  // Id of what is on the panel ("clock", "boot", "test", "wifi-setup", "safe-mode", "updating").
+  // Id of what is on the panel ("clock", "boot", "test", "wifi-setup", "no-wifi", "safe-mode", "updating").
   const std::string &screenId() const { return screenId_; }
   // Day/night brightness target from the settings and the clock (1..BRIGHTNESS_CAP).
   uint8_t brightnessTarget(const Clock &clock) const;
@@ -56,6 +64,8 @@ class App {
   bool demo_ = false, test_ = false;
   int testPage_ = 0;
   Overlay overlay_ = Overlay::None;
-  int pct_ = 0;
+  uint32_t value_ = 0;
+  bool overlayChanged_ = false;
+  uint32_t overlaySince_ = 0;   // millis() when the current overlay started (WiFi setup pages)
   std::string screenId_ = "boot";
 };

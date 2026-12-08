@@ -15,6 +15,11 @@ constexpr int DEMO_CLOCK_SPEED = 60;           // fake seconds per real second
 // M1.2 R1; a Winter Storm Warning until 6 PM Tuesday.
 void demoFeedData(DataStore &d, int64_t epoch);
 void demoRefresh(DataStore &d, int64_t epoch);   // keeps the fixture "fresh" as the fake clock runs
+// WSJT-X fixture (the v2.py onair / decodes / decodes_compact / decode_call / logged inputs): one client on
+// 14.074 FT8 (20M), transmitting; decodes CQ JA1XYZ PM95 (-12), W2MXL K9ABC -12 (-07, calling him),
+// CQ DX EA8AB IL18 (+03, watch list), K1ABC W9XYZ R-07 (-10); K9ABC calling; K9ABC logged. Screens in demo mode
+// ignore the ages, so `nowMs` only stamps it.
+void demoWsjtx(WsjtxState &w, uint32_t nowMs);
 
 class DemoMode {
  public:

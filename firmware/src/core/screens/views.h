@@ -7,6 +7,7 @@
 
 #include "../astro.h"
 #include "../icons_gen.h"
+#include "../wsjtx.h"
 #include "registry.h"
 
 // ---- the two layout grids (v2.py ROW, VAL_Y, SUB_Y) ----
@@ -124,6 +125,53 @@ struct SpaceView {
 bool spaceAlertActive(const Settings &s, const SpaceData &d);   // Kp >= kThreshold or X-ray >= flareClass
 bool buildSpace(const ScreenCtx &c, SpaceView &v);
 void drawSpace(Frame &f, const SpaceView &v, int page);
+
+// ---- WSJT-X (v2.py onair, decodes, decodes_compact, decode_call, logged) ----
+constexpr int ONAIR_X0 = 4, ONAIR_X1 = 59;   // v2.py spread(..., 4, 59): frequency left, mode / band right
+struct OnAirView {
+  char freq[12] = "", word[2][12] = {"", ""};   // word[0] mode (green, page 1), word[1] band (teal, page 2)
+  int pages = 1;                                  // 1 when the dial frequency is outside the band table
+  bool bright = true;                             // page 1's banner pulses for the first 10 s of a transmit session
+};
+bool buildOnAir(const ScreenCtx &c, OnAirView &v);
+void drawOnAir(Frame &f, const OnAirView &v, int page);
+
+// The WSJT-X client the screens follow (demo mode: the fixture's, whatever its age).
+const WsjtxClient *wsjtxClientFor(const ScreenCtx &c);
+
+struct DecodeLine {
+  char call[16] = "", snr[6] = "";
+  DecodeClass cls = DecodeClass::Cq;
+};
+struct DecodesView {
+  int n = 0;
+  DecodeLine line[3];   // oldest first: newest at the bottom
+};
+// Callsign view rows: fresh decodes on the current band from distinct stations that are calling him (all of them
+// first), on the watch list, then CQs; newest wins; shown oldest first. Returns the count (0-3).
+int decodeRows(const ScreenCtx &c, const WsjtxDecodeRow *out[3]);
+bool buildDecodes(const ScreenCtx &c, DecodesView &v);
+void drawDecodes(Frame &f, const DecodesView &v);
+
+struct CompactView {
+  char head[16] = "";   // "FT8 20M"
+  bool tx = false;
+  int n = 0;
+  char text[4][40] = {};
+  DecodeClass cls[4] = {};
+};
+int compactRows(const ScreenCtx &c, const WsjtxDecodeRow *out[4]);   // the last four fresh decodes, oldest first
+bool buildCompact(const ScreenCtx &c, CompactView &v);
+void drawCompact(Frame &f, const CompactView &v);
+// Drops whole words from the end until `s` fits maxW px in `font` (then glyphs, if one word is still too wide).
+void fitWords(const char *s, char *out, size_t n, int maxW, const Font &font);
+
+struct CallView {
+  char call[16] = "";
+  bool bright = true;
+};
+void drawDecodeCall(Frame &f, const CallView &v);   // CALLING YOU: yellow
+void drawLogged(Frame &f, const char *call);        // LOGGED: green, steady
 
 // ---- the hardware test card (v2.py testcard) ----
 void drawTestCard(Frame &f, int page);   // page 1..3 of v2.py testcard (0 = the first-light pattern)

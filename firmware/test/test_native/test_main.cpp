@@ -271,16 +271,19 @@ static void test_test_card_pages() {
 
 static void test_system_screens_render() {
   Frame f;
-  renderWifiSetup(f);
+  renderWifiSetup(f, 0, "W2MXL-BOARD");
   TEST_ASSERT_EQUAL_HEX32(COLOR_NAVY, f.get(0, 0));
   renderSafeMode(f, settingsWith(nullptr));
   TEST_ASSERT_EQUAL_HEX32(COLOR_NAVY, f.get(0, 0));
-  renderUpdating(f, 50);
-  TEST_ASSERT_EQUAL_HEX32(COLOR_GREEN, f.get(2, 18));
-  TEST_ASSERT_EQUAL_HEX32(COLOR_GREEN, f.get(31, 18));
-  TEST_ASSERT_EQUAL_HEX32(COLOR_DGRAY, f.get(33, 18));
+  renderUpdating(f, 50);   // track x 2..36, y 25..28 (v2.py updating)
+  TEST_ASSERT_EQUAL_HEX32(COLOR_GREEN, f.get(2, 25));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_GREEN, f.get(19, 28));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_DGRAY, f.get(20, 25));
   renderUpdating(f, 0);
-  TEST_ASSERT_EQUAL_HEX32(COLOR_DGRAY, f.get(2, 18));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_DGRAY, f.get(2, 25));
+  renderUpdating(f, 1);    // a non-zero fill is at least 2 px wide
+  TEST_ASSERT_EQUAL_HEX32(COLOR_GREEN, f.get(3, 25));
+  TEST_ASSERT_EQUAL_HEX32(COLOR_DGRAY, f.get(4, 25));
 }
 
 static void test_fonts_and_text() {

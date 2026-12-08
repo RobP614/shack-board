@@ -99,6 +99,7 @@ bool netPortalOpen() { return portalOpen; }
 bool netConnected() { return WiFi.status() == WL_CONNECTED; }
 uint32_t netConnectedForMs() { return connectedSince ? millis() - connectedSince : 0; }
 uint32_t netConnectCount() { return connectCount; }
+uint32_t netDownForMs() { return recovery.downForMs(millis()); }
 
 void netEraseAndReboot() {
   Serial.println("WiFi: erasing saved credentials, rebooting into the setup portal");

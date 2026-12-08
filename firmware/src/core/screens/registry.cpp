@@ -5,9 +5,10 @@
 #include "config.h"
 
 // Rotation and the setup page list screens in this order. Later phases add a file and a line here.
-static const ScreenDef *const SCREENS[] = {&SCREEN_CLOCK,     &SCREEN_BOOT,      &SCREEN_TEST,     &SCREEN_WEATHER_NOW,
-                                           &SCREEN_FORECAST,  &SCREEN_SUN_MOON,  &SCREEN_NIGHT_SKY, &SCREEN_BANDS,
-                                           &SCREEN_SEVERE,    &SCREEN_SPACE};
+static const ScreenDef *const SCREENS[] = {&SCREEN_CLOCK,    &SCREEN_BOOT,       &SCREEN_TEST,     &SCREEN_WEATHER_NOW,
+                                           &SCREEN_FORECAST, &SCREEN_SUN_MOON,   &SCREEN_NIGHT_SKY, &SCREEN_BANDS,
+                                           &SCREEN_SEVERE,   &SCREEN_SPACE,      &SCREEN_ONAIR,    &SCREEN_DECODES,
+                                           &SCREEN_DECODE_CALL, &SCREEN_LOGGED};
 
 const ScreenDef *const *allScreens(size_t &n) {
   n = sizeof(SCREENS) / sizeof(SCREENS[0]);

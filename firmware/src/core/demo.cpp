@@ -24,7 +24,13 @@ ScreenPick DemoMode::update(uint32_t nowMs, const Settings &s, const DataStore &
 #include <string.h>
 
 void demoFeedData(DataStore &d, int64_t epoch) {
-  d = DataStore();
+  // member by member (DataStore holds the ~6 KB WSJT-X state; no temporary on the loop task's stack)
+  d.wx = WxData();
+  d.alerts = AlertsData();
+  d.bands = BandsData();
+  d.space = SpaceData();
+  for (FeedState &f : d.feed) f = FeedState();
+  demoWsjtx(d.wsjtx, 0);
   WxData &w = d.wx;
   w.cur.have = w.cur.haveT = w.cur.haveRh = w.cur.haveWind = true;
   w.cur.t = 34;
@@ -88,4 +94,48 @@ void demoRefresh(DataStore &d, int64_t epoch) {
     f.ok = true;
     f.lastOkEpoch = epoch;
   }
+}
+
+void demoWsjtx(WsjtxState &w, uint32_t nowMs) {
+  w.reset();
+  WsjtxClient &c = w.clients[0];
+  c.used = c.heard = c.haveStatus = true;
+  snprintf(c.id, sizeof c.id, "WSJT-X");
+  c.lastMs = c.statusMs = c.txStartMs = nowMs;
+  c.st.dialHz = 14074000;
+  snprintf(c.st.mode, sizeof c.st.mode, "FT8");
+  snprintf(c.st.deCall, sizeof c.st.deCall, "W2MXL");
+  c.st.txEnabled = c.st.transmitting = c.st.decoding = true;
+  c.st.fields = 21;
+  snprintf(c.band, sizeof c.band, "20M");
+  static const struct {
+    const char *text;
+    int snr;
+    DecodeClass cls;
+  } rows[] = {{"CQ JA1XYZ PM95", -12, DecodeClass::Cq},
+              {"W2MXL K9ABC -12", -7, DecodeClass::Me},
+              {"CQ DX EA8AB IL18", 3, DecodeClass::Watch},
+              {"K1ABC W9XYZ R-07", -10, DecodeClass::Other}};
+  for (const auto &x : rows) {
+    WsjtxDecodeRow r;
+    r.ms = nowMs;
+    r.snr = (int16_t)x.snr;
+    snprintf(r.band, sizeof r.band, "20M");
+    snprintf(r.mode, sizeof r.mode, "~");
+    snprintf(r.text, sizeof r.text, "%s", x.text);
+    parseFtMessage(r.text, r.msg);
+    r.cls = x.cls;
+    w.addDecodeRow(r);
+  }
+  w.callingSeq = 1;
+  w.callingMs = nowMs;
+  snprintf(w.callingCall, sizeof w.callingCall, "K9ABC");
+  w.callingSnr = -7;
+  w.loggedSeq = w.loggedCount = 1;
+  w.logged.ms = nowMs;
+  snprintf(w.logged.call, sizeof w.logged.call, "K9ABC");
+  snprintf(w.logged.grid, sizeof w.logged.grid, "EN52");
+  snprintf(w.logged.band, sizeof w.logged.band, "20M");
+  snprintf(w.logged.mode, sizeof w.logged.mode, "FT8");
+  w.logged.hz = 14075512;
 }

@@ -10,6 +10,8 @@
 
 #include <string>
 
+#include "wsjtx.h"
+
 struct Settings;
 enum class Units : uint8_t;
 
@@ -103,6 +105,7 @@ struct DataStore {
   BandsData bands;
   SpaceData space;
   FeedState feed[FEED_COUNT];
+  WsjtxState wsjtx;   // UDP from WSJT-X (not a relay feed; written by the loop task / the simulator's UDP thread)
 };
 
 // ARCHITECTURE section 8: data older than this drops the screens that need it.

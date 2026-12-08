@@ -24,6 +24,7 @@ struct PlatformStatus {
   uint32_t heapFree = 0;
   bool safeMode = false;
   Clock clock;
+  std::string wsjtxListen;   // what the WSJT-X listener is bound to ("224.0.0.1:2237"), "" = not listening
 };
 
 // What only the platform can do. Reboot / factory reset / update check are requests: the platform acts after the

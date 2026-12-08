@@ -14,10 +14,12 @@
 
 #include "../gen/expected_frames.h"
 #include "../gen/fixtures.h"
+#include "../wsjtx_builder.h"
 #include "core/app.h"
 #include "core/colors.h"
 #include "core/demo.h"
 #include "core/rotation.h"
+#include "core/screens/system.h"
 #include "core/screens/views.h"
 
 void setUp() {}
@@ -187,11 +189,14 @@ static void assertBold(const Frame &f, const char *name) {
 
 // docs/LEGIBILITY.md section 3: 1 px clear of the left and right edges, except bars and rails. A lit (>= 120) pixel
 // in column 0 or 63 that is not part of a full-height rail is text or an icon touching the edge.
-static void assertEdges(const Frame &f, const char *name, bool rails) {
+// rails: full-width bars (severe rails, the ON AIR banner). pointerOk: the decodes 'me' row pointer, part of its row
+// bar, may touch the left edge (v2.py decodes()).
+static void assertEdges(const Frame &f, const char *name, bool rails, bool pointerOk = false) {
   if (rails) return;
   for (int y = 0; y < FRAME_H; y++)
     for (int x : {0, FRAME_W - 1}) {
       const uint32_t c = f.get(x, y);
+      if (pointerOk && x == 0 && c == COLOR_YELLOW) continue;
       if (rgbR(c) >= 120 || rgbG(c) >= 120 || rgbB(c) >= 120) {
         char msg[120];
         snprintf(msg, sizeof msg, "%s: lit pixel on the panel edge at x=%d y=%d", name, x, y);
@@ -783,6 +788,16 @@ static void test_every_frame_passes_the_bold_check() {
          d.wx.cur.code = 2;
          d.wx.cur.day = false;
        }},
+      {"{\"wsjtx\":{\"compactDecodes\":true}}", DEMO_EPOCH, nullptr},   // the opt-in S5 view: exempt
+      {nullptr, DEMO_EPOCH,
+       [](DataStore &d) {   // long calls and other WSJT-X values
+         WsjtxClient &c = d.wsjtx.clients[0];
+         c.st.dialHz = 50260000;
+         snprintf(c.st.mode, sizeof c.st.mode, "MSK144");
+         snprintf(c.band, sizeof c.band, "6M");
+         snprintf(d.wsjtx.callingCall, sizeof d.wsjtx.callingCall, "KH6/W9XYZ/P");
+         snprintf(d.wsjtx.logged.call, sizeof d.wsjtx.logged.call, "3D2/K1ABCD");
+       }},
       {nullptr, DEMO_EPOCH,
        [](DataStore &d) {   // unknown everything
          d.bands.sfi = d.bands.k = -1;
@@ -820,8 +835,9 @@ static void test_every_frame_passes_the_bold_check() {
           char name[96];
           snprintf(name, sizeof name, "%s page %d at %u ms (%s)", all[i]->id, p + 1, (unsigned)ms,
                    k.settings ? k.settings : "defaults");
+          if (all[i] == &SCREEN_DECODES && s.compactDecodes) continue;   // opt-in v1 view (rule 3)
           assertBold(f, name);
-          assertEdges(f, name, all[i] == &SCREEN_SEVERE);
+          assertEdges(f, name, all[i] == &SCREEN_SEVERE || all[i] == &SCREEN_ONAIR, all[i] == &SCREEN_DECODES);
           frames++;
         }
     }
@@ -838,7 +854,417 @@ static void test_every_frame_passes_the_bold_check() {
       for (int x : {2, 61}) TEST_ASSERT_EQUAL_HEX32_MESSAGE(0, f.get(x, y), e);
     frames++;
   }
+  // system screens (not in the registry)
+  {
+    Frame f;
+    const Settings longCall = settingsWith("{\"station\":{\"call\":\"VP2E/W2MXL\"}}");
+    for (int p = 0; p < 2; p++) {
+      renderWifiSetup(f, p, "W2MXL-BOARD");
+      assertBold(f, "wifi setup");
+      assertEdges(f, "wifi setup", false);
+      renderWifiSetup(f, p, "SHACK-BOARD-WITH-A-LONG-NAME");
+      assertBold(f, "wifi setup long name");
+      assertEdges(f, "wifi setup long name", false);
+    }
+    for (uint32_t down : {60000u, 14u * 60000u, 400u * 60000u}) {
+      renderNoWifi(f, down);
+      assertBold(f, "no wifi");
+      assertEdges(f, "no wifi", false);
+    }
+    renderSafeMode(f, longCall);
+    assertBold(f, "safe mode long call");
+    assertEdges(f, "safe mode long call", false);
+    for (int pct : {0, 1, 2, 3, 42, 99, 100}) {
+      renderUpdating(f, pct);
+      assertBold(f, "updating");
+      assertEdges(f, "updating", false);
+    }
+    frames += 16;
+  }
   TEST_ASSERT_TRUE(frames > 300);
+}
+
+// ---------------------------------------------------------------- WSJT-X screens
+static void test_wsjtx_mockups() {
+  Frame f;
+  OnAirView ov;
+  setStr(ov.freq, "14.074");
+  setStr(ov.word[0], "FT8");
+  setStr(ov.word[1], "20M");
+  ov.pages = 2;
+  drawOnAir(f, ov, 0);
+  assertFrameEquals(EXPECTED_onair, f, "onair");
+  drawOnAir(f, ov, 1);
+  assertFrameEquals(EXPECTED_onair_p2, f, "onair page 2");
+  ov.bright = false;
+  drawOnAir(f, ov, 0);
+  assertFrameEquals(EXPECTED_onair_dim, f, "onair banner dim");
+  drawOnAir(f, ov, 1);
+  assertFrameEquals(EXPECTED_onair_p2, f, "onair page 2 does not pulse");
+
+  DecodesView dv;
+  dv.n = 3;
+  const struct {
+    const char *call, *snr;
+    DecodeClass k;
+  } rows[] = {{"JA1XYZ", "-12", DecodeClass::Cq}, {"K9ABC", "-07", DecodeClass::Me}, {"EA8AB", "+03", DecodeClass::Watch}};
+  for (int i = 0; i < 3; i++) {
+    setStr(dv.line[i].call, rows[i].call);
+    setStr(dv.line[i].snr, rows[i].snr);
+    dv.line[i].cls = rows[i].k;
+  }
+  drawDecodes(f, dv);
+  assertFrameEquals(EXPECTED_decodes, f, "decodes");
+
+  CompactView cv;
+  setStr(cv.head, "FT8 20M");
+  cv.n = 4;
+  const char *texts[] = {"CQ JA1XYZ PM95", "W2MXL K9ABC -12", "CQ DX EA8AB IL18", "K1ABC W9XYZ R-07"};
+  const DecodeClass ks[] = {DecodeClass::Cq, DecodeClass::Me, DecodeClass::Watch, DecodeClass::Other};
+  for (int i = 0; i < 4; i++) {
+    setStr(cv.text[i], texts[i]);
+    cv.cls[i] = ks[i];
+  }
+  drawCompact(f, cv);
+  assertFrameEquals(EXPECTED_decodes_compact, f, "decodes compact");
+
+  CallView kv;
+  setStr(kv.call, "K9ABC");
+  drawDecodeCall(f, kv);
+  assertFrameEquals(EXPECTED_decode_call, f, "decode_call");
+  kv.bright = false;
+  drawDecodeCall(f, kv);
+  assertFrameEquals(EXPECTED_decode_call_dim, f, "decode_call dim");
+  kv.bright = true;
+  setStr(kv.call, "VE3/K9ABC");
+  drawDecodeCall(f, kv);
+  assertFrameEquals(EXPECTED_decode_call_long, f, "decode_call long call (B8)");
+  drawLogged(f, "K9ABC");
+  assertFrameEquals(EXPECTED_logged, f, "logged");
+  drawLogged(f, "KH6/W9XYZ/P");
+  assertFrameEquals(EXPECTED_logged_long, f, "logged: home call at 2x");
+
+  // system screens
+  renderWifiSetup(f, 0, "W2MXL-BOARD");
+  assertFrameEquals(EXPECTED_wifi_setup, f, "wifi setup page 1");
+  renderWifiSetup(f, 1, "W2MXL-BOARD");
+  assertFrameEquals(EXPECTED_wifi_setup_p2, f, "wifi setup page 2");
+  renderNoWifi(f, 5 * 60000 + 30000);
+  assertFrameEquals(EXPECTED_no_wifi, f, "no wifi");
+  renderNoWifi(f, 14 * 60000);
+  assertFrameEquals(EXPECTED_no_wifi_14, f, "no wifi 14 min");
+  renderSafeMode(f, settingsWith(nullptr));
+  assertFrameEquals(EXPECTED_safe_mode, f, "safe mode");
+  renderSafeMode(f, settingsWith("{\"station\":{\"call\":\"VE3/W2MXL\"},\"display\":{\"theme\":\"green\"}}"));
+  assertFrameEquals(EXPECTED_safe_mode_green, f, "safe mode green, compound call");
+  renderUpdating(f, 42);
+  assertFrameEquals(EXPECTED_updating, f, "updating 42");
+  renderUpdating(f, 0);
+  assertFrameEquals(EXPECTED_updating_0, f, "updating 0");
+  renderUpdating(f, 1);
+  assertFrameEquals(EXPECTED_updating_1, f, "updating 1 (2 px fill)");
+  renderUpdating(f, 100);
+  assertFrameEquals(EXPECTED_updating_100, f, "updating 100");
+  char a[24], b[24];
+  TEST_ASSERT_EQUAL(2, splitName("W2MXL-BOARD", a, b));
+  TEST_ASSERT_EQUAL_STRING("W2MXL-", a);
+  TEST_ASSERT_EQUAL_STRING("BOARD", b);
+  TEST_ASSERT_EQUAL(1, splitName("SHACK", a, b));
+  TEST_ASSERT_FALSE(noWifiNoticeDue(59999));
+  TEST_ASSERT_TRUE(noWifiNoticeDue(60000));
+  TEST_ASSERT_TRUE(noWifiNoticeDue(63999));
+  TEST_ASSERT_FALSE(noWifiNoticeDue(64000));
+  TEST_ASSERT_TRUE(noWifiNoticeDue(120000));
+}
+
+static bool barHasRed(const Frame &f) {
+  for (int y = 0; y < 7; y++)
+    for (int x = 50; x < FRAME_W; x++)
+      if (f.get(x, y) == COLOR_RED) return true;
+  return false;
+}
+
+// Datagrams -> WsjtxState -> the screens, compared with the mockups.
+static void pkt(DataStore &d, const Buf &b, uint32_t t, const Settings &s) {
+  TEST_ASSERT_EQUAL(WsjtxParse::Ok, d.wsjtx.packet(b.data(), b.size(), t, s));
+}
+
+static void renderAt(Frame &f, const ScreenDef &def, const Settings &s, const DataStore &d, uint32_t nowMs, int page = 0,
+                     uint32_t ms = 0) {
+  const Clock c = clockAt(DEMO_EPOCH);
+  ScreenCtx ctx{s, c, d, ms, false};
+  ctx.page = page;
+  ctx.nowMs = nowMs;
+  f.clear(0x123456);
+  def.render(f, ctx);
+}
+
+static bool availableAt(const ScreenDef &def, const Settings &s, const DataStore &d, uint32_t nowMs) {
+  const Clock c = clockAt(DEMO_EPOCH);
+  ScreenCtx ctx{s, c, d, 0, false};
+  ctx.nowMs = nowMs;
+  return def.available(ctx);
+}
+
+static void test_wsjtx_full_path() {
+  const Settings s = settingsWith("{\"wsjtx\":{\"watchDxcc\":[\"EA8\"]}}");
+  DataStore d;
+  Frame f;
+  for (const ScreenDef *def : {&SCREEN_ONAIR, &SCREEN_DECODES, &SCREEN_DECODE_CALL, &SCREEN_LOGGED})
+    TEST_ASSERT_FALSE_MESSAGE(availableAt(*def, s, d, 0), def->id);   // nothing heard yet
+  pkt(d, hdr(WSJTX_HEARTBEAT), 1000, s);
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false), 1000, s);
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 1000));
+  TEST_ASSERT_FALSE(availableAt(SCREEN_DECODES, s, d, 1000));   // active, but nothing to show yet
+  pkt(d, decodePkt("CQ JA1XYZ PM95", -12), 13000, s);
+  pkt(d, decodePkt("W2MXL K9ABC -12", -7), 13010, s);
+  pkt(d, decodePkt("CQ DX EA8AB IL18", 3), 13020, s);
+  pkt(d, decodePkt("K1ABC W9XYZ R-07", -10), 13030, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_DECODES, s, d, 14000));
+  renderAt(f, SCREEN_DECODES, s, d, 14000);
+  assertFrameEquals(EXPECTED_decodes, f, "decodes from datagrams");
+  const Settings compact = settingsWith("{\"wsjtx\":{\"watchDxcc\":[\"EA8\"],\"compactDecodes\":true}}");
+  renderAt(f, SCREEN_DECODES, compact, d, 14000);
+  assertFrameEquals(EXPECTED_decodes_compact, f, "compact decodes from datagrams");
+  // CALLING YOU for 10 s (its dwell)
+  TEST_ASSERT_TRUE(availableAt(SCREEN_DECODE_CALL, s, d, 13010));
+  TEST_ASSERT_TRUE(availableAt(SCREEN_DECODE_CALL, s, d, 23009));
+  TEST_ASSERT_FALSE(availableAt(SCREEN_DECODE_CALL, s, d, 23010));
+  renderAt(f, SCREEN_DECODE_CALL, s, d, 14000);
+  assertFrameEquals(EXPECTED_decode_call, f, "decode_call from datagrams");
+  renderAt(f, SCREEN_DECODE_CALL, s, d, 14000, 0, 700);
+  assertFrameEquals(EXPECTED_decode_call_dim, f, "decode_call pulse");
+  // transmitting: ON AIR; the banner pulses for the first 10 s of the session, page 1 only
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", true, "K9ABC"), 15000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 15000));
+  renderAt(f, SCREEN_ONAIR, s, d, 15000);
+  assertFrameEquals(EXPECTED_onair, f, "onair from datagrams");
+  renderAt(f, SCREEN_ONAIR, s, d, 15700);
+  assertFrameEquals(EXPECTED_onair_dim, f, "onair pulse");
+  renderAt(f, SCREEN_ONAIR, s, d, 15700, 1);
+  assertFrameEquals(EXPECTED_onair_p2, f, "onair page 2");
+  renderAt(f, SCREEN_ONAIR, s, d, 25700);
+  assertFrameEquals(EXPECTED_onair, f, "onair steady after 10 s");
+  renderAt(f, SCREEN_DECODES, compact, d, 16000);
+  TEST_ASSERT_TRUE(barHasRed(f));   // TX in the compact bar
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", false, "K9ABC"), 27600, s);
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, s, d, 27600));
+  // logged
+  pkt(d, loggedPkt("K9ABC"), 60000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_LOGGED, s, d, 65999));
+  TEST_ASSERT_FALSE(availableAt(SCREEN_LOGGED, s, d, 66000));
+  renderAt(f, SCREEN_LOGGED, s, d, 60000);
+  assertFrameEquals(EXPECTED_logged, f, "logged from datagrams");
+  // decodes go stale after 90 s; WSJT-X going quiet takes the screens away
+  TEST_ASSERT_FALSE(availableAt(SCREEN_DECODES, s, d, 95000));   // nothing from WSJT-X for 30 s: not active
+  pkt(d, hdr(WSJTX_HEARTBEAT), 95000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_DECODES, s, d, 13000 + 90000));
+  TEST_ASSERT_FALSE(availableAt(SCREEN_DECODES, s, d, 13030 + 90001));
+  pkt(d, hdr(WSJTX_HEARTBEAT), 100000, s);
+  pkt(d, decodePkt("CQ K2DEF FN31", -4), 101000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_DECODES, s, d, 102000));
+  TEST_ASSERT_FALSE(availableAt(SCREEN_DECODES, s, d, 130001));   // no Heartbeat / Status for 30 s
+  // switched off on the WSJT-X tab: nothing shows
+  const Settings off = settingsWith("{\"wsjtx\":{\"enabled\":false}}");
+  TEST_ASSERT_FALSE(availableAt(SCREEN_DECODES, off, d, 102000));
+  pkt(d, statusPkt("WSJT-X", 14074000, "FT8", true), 103000, s);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_ONAIR, s, d, 103000));
+  TEST_ASSERT_FALSE(availableAt(SCREEN_ONAIR, off, d, 103000));
+
+  // other bands and modes
+  DataStore e;
+  pkt(e, statusPkt("WSJT-X", 7074000, "FT4", true), 1000, s);
+  renderAt(f, SCREEN_ONAIR, s, e, 12000);
+  assertFrameEquals(EXPECTED_onair_40m, f, "onair 40m FT4");
+  renderAt(f, SCREEN_ONAIR, s, e, 12000, 1);
+  assertFrameEquals(EXPECTED_onair_40m_p2, f, "onair 40m page 2");
+  pkt(e, statusPkt("WSJT-X", 50260000, "MSK144", true), 2000, s);
+  renderAt(f, SCREEN_ONAIR, s, e, 13000);
+  assertFrameEquals(EXPECTED_onair_msk, f, "onair MSK144 -> MSK");
+  pkt(e, statusPkt("WSJT-X", 144174000, "FT8", true), 3000, s);
+  const Clock c = clockAt(DEMO_EPOCH);
+  ScreenCtx probe{s, c, e, 0, false};
+  probe.nowMs = 14000;
+  TEST_ASSERT_EQUAL(1, screenPages(&SCREEN_ONAIR, probe));   // 2 m: not in the band table, one page
+  renderAt(f, SCREEN_ONAIR, s, e, 14000);
+  assertFrameEquals(EXPECTED_onair_noband, f, "onair outside the band table");
+
+  // long calls in the callsign view; one row per station, calling him first
+  const Settings w = settingsWith("{\"wsjtx\":{\"watchCalls\":[\"W9XYZ\"]}}");
+  DataStore g;
+  pkt(g, statusPkt("WSJT-X", 14074000, "FT8", false), 1000, s);
+  pkt(g, decodePkt("CQ JA1XYZ PM95", -12), 2000, w);
+  pkt(g, decodePkt("CQ PJ4/K1ABC", -17), 2001, w);
+  pkt(g, decodePkt("CQ PJ4/K1ABC", -15), 2001, w);   // again: still one row, the newest report
+  pkt(g, decodePkt("CQ KH6/W9XYZ/P", 2), 2002, w);
+  pkt(g, decodePkt("W2MXL 3D2/K1ABCD", -9), 2003, w);
+  renderAt(f, SCREEN_DECODES, w, g, 3000);
+  assertFrameEquals(EXPECTED_decodes_long, f, "decodes with long calls");
+  DataStore h;
+  pkt(h, statusPkt("WSJT-X", 14074000, "FT8", false), 1000, s);
+  for (int i = 0; i < 5; i++) {
+    char m[32];
+    snprintf(m, sizeof m, "CQ K%dAAA FN42", i);
+    pkt(h, decodePkt(m, -i), 2000 + i, s);
+  }
+  pkt(h, decodePkt("W2MXL N4ABC EM73", -3), 2100, s);
+  pkt(h, decodePkt("CQ K9ZZZ FN42", -1), 2200, s);
+  DecodesView dv;
+  ScreenCtx hp{s, c, h, 0, false};
+  hp.nowMs = 3000;
+  TEST_ASSERT_TRUE(buildDecodes(hp, dv));
+  TEST_ASSERT_EQUAL(3, dv.n);
+  TEST_ASSERT_EQUAL_STRING("K4AAA", dv.line[0].call);   // CQs newest first fill the rest, shown in arrival order
+  TEST_ASSERT_EQUAL_STRING("N4ABC", dv.line[1].call);
+  TEST_ASSERT_EQUAL(DecodeClass::Me, dv.line[1].cls);
+  TEST_ASSERT_EQUAL_STRING("K9ZZZ", dv.line[2].call);
+  // after a band change, the old band's decodes are not shown
+  pkt(h, statusPkt("WSJT-X", 7074000, "FT8", false), 2300, s);
+  TEST_ASSERT_FALSE(buildDecodes(hp, dv));
+}
+
+// ---------------------------------------------------------------- rotation tiers (Phase 3)
+struct Rig {
+  SettingsStore st;
+  DataStore d;
+  Rotation r;
+  Clock c = clockAt(T_WX);
+  Rig() {
+    const char *j = "{\"station\":{\"grid\":\"FN20\"}}";
+    TEST_ASSERT_TRUE(st.post(j, strlen(j)).ok);
+    feed(d, FEED_WX, SIM_WX_MOCKUP, T_WX);
+    feed(d, FEED_BANDS, SIM_BANDS_MOCKUP, T_WX);
+    r.begin(0, false);
+  }
+  ScreenPick at(uint32_t t) {
+    ScreenCtx probe{st.get(), c, d, 0, false};
+    probe.nowMs = t;
+    return r.update(t, probe);
+  }
+  void wsjtx(const Buf &b, uint32_t t) { pkt(d, b, t, st.get()); }
+};
+
+static void test_rotation_onair_holds_and_resumes() {
+  Rig g;
+  TEST_ASSERT_EQUAL_STRING("clock", g.at(0).def->id);
+  TEST_ASSERT_EQUAL_STRING("clock", g.at(5000).def->id);
+  // transmitting: ON AIR at once, from page 1, and it holds past its 8 s dwell for the whole transmission
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 5000);
+  ScreenPick p = g.at(5000);
+  TEST_ASSERT_EQUAL_STRING("onair", p.def->id);
+  TEST_ASSERT_EQUAL(0, p.page);
+  TEST_ASSERT_EQUAL(1, g.at(9000).page);    // FT8 / 20M alternate every 4 s
+  TEST_ASSERT_EQUAL(0, g.at(13000).page);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(17500).def->id);
+  TEST_ASSERT_TRUE(g.r.interrupted());
+  // TX ends: the clock comes back with the 5 s it had had
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 17600);
+  p = g.at(17600);
+  TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
+  TEST_ASSERT_EQUAL_UINT32(5000, p.msInScreen);
+  TEST_ASSERT_FALSE(g.r.interrupted());
+  TEST_ASSERT_EQUAL_STRING("clock", g.at(17600 + 14999).def->id);
+  TEST_ASSERT_EQUAL_STRING("weather_now", g.at(17600 + 15000).def->id);
+  // a two-page screen interrupted on page 2 resumes on page 2
+  TEST_ASSERT_EQUAL(1, g.at(32600 + 5000).page);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 37600);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(37600).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 50200);
+  p = g.at(50200);
+  TEST_ASSERT_EQUAL_STRING("weather_now", p.def->id);
+  TEST_ASSERT_EQUAL(1, p.page);
+  TEST_ASSERT_EQUAL_UINT32(5000, p.msInScreen);
+  // WSJT-X disappears while transmitting: ON AIR ends 30 s after the last word from it
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 60000);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(89999).def->id);
+  TEST_ASSERT_TRUE(strcmp(g.at(90000).def->id, "onair") != 0);
+  // switched off in the playlist: never shown
+  const char *offj = "{\"screens\":[{\"id\":\"onair\",\"enabled\":false}]}";
+  TEST_ASSERT_TRUE(g.st.post(offj, strlen(offj)).ok);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 100000);
+  TEST_ASSERT_TRUE(strcmp(g.at(100000).def->id, "onair") != 0);
+}
+
+static void test_rotation_events_and_live_tier() {
+  Rig g;
+  g.at(0);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 1000);
+  // a station calls him: CALLING YOU for 10 s, then the clock resumes
+  g.wsjtx(decodePkt("W2MXL K9ABC EN52", -7), 4000);
+  ScreenPick p = g.at(4000);
+  TEST_ASSERT_EQUAL_STRING("decode_call", p.def->id);
+  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(13999).def->id);
+  p = g.at(14000);
+  TEST_ASSERT_EQUAL_STRING("clock", p.def->id);
+  TEST_ASSERT_EQUAL_UINT32(4000, p.msInScreen);
+  // logged: LOGGED for its 6 s
+  g.wsjtx(loggedPkt("K9ABC"), 16000);
+  TEST_ASSERT_EQUAL_STRING("logged", g.at(16000).def->id);
+  TEST_ASSERT_EQUAL_STRING("logged", g.at(21999).def->id);
+  TEST_ASSERT_EQUAL_STRING("clock", g.at(22000).def->id);
+  // both at once: they queue (registry order), then the clock
+  g.wsjtx(decodePkt("W2MXL N4ABC EM73", -9), 23000);
+  g.wsjtx(loggedPkt("W9XYZ"), 23000);
+  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(23000).def->id);
+  // LOGGED's own 6 s window (23..29 s) ran out while CALLING YOU was up, so it is dropped: back to the clock
+  TEST_ASSERT_EQUAL_STRING("clock", g.at(33000).def->id);
+}
+
+static void test_rotation_queue_and_hold_priority() {
+  Rig g;
+  g.at(0);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 1000);
+  // CALLING YOU, then he starts transmitting 2 s later: ON AIR takes over (it holds), CALLING YOU expires under it
+  g.wsjtx(decodePkt("W2MXL K9ABC EN52", -7), 13000);
+  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(13000).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true, "K9ABC"), 15000);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(15000).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "K9ABC"), 27600);
+  ScreenPick p = g.at(27600);
+  TEST_ASSERT_EQUAL_STRING("clock", p.def->id);   // the paused clock, not the expired alert
+  TEST_ASSERT_EQUAL_UINT32(13000, p.msInScreen);
+  // a short LOGGED that arrives during ON AIR and is still due when TX ends shows then
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true, "K9ABC"), 30000);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(30000).def->id);
+  g.wsjtx(loggedPkt("K9ABC"), 31000);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(31000).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 33000);
+  TEST_ASSERT_EQUAL_STRING("logged", g.at(33000).def->id);
+  TEST_ASSERT_EQUAL_STRING("logged", g.at(36999).def->id);   // its window: 31 s + 6 s
+  TEST_ASSERT_EQUAL_STRING("clock", g.at(37000).def->id);
+  // "show now" is not interrupted; ON AIR comes up after it
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 40000);
+  TEST_ASSERT_TRUE(g.r.showNow("bands", 40000, g.st.get()));
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 41000);
+  TEST_ASSERT_EQUAL_STRING("bands", g.at(41000).def->id);
+  TEST_ASSERT_EQUAL_STRING("bands", g.at(47999).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(48000).def->id);
+  // the greeting is not interrupted either
+  Rig b;
+  b.r.begin(0, true);
+  b.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 100);
+  TEST_ASSERT_EQUAL_STRING("boot", b.at(100).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", b.at(10000).def->id);
+}
+
+static void test_rotation_live_tier() {
+  Rig g;
+  // WSJT-X quiet: the decodes screen never comes round
+  uint32_t t = 0;
+  bool saw = false;
+  for (int i = 0; i < 30; i++, t += 4000) saw |= !strcmp(g.at(t).def->id, "decodes");
+  TEST_ASSERT_FALSE(saw);
+  // active with fresh decodes: it joins the playlist (by its order, after the ambient screens before it)
+  saw = false;
+  for (int i = 0; i < 40; i++, t += 4000) {
+    g.wsjtx(hdr(WSJTX_HEARTBEAT), t);
+    if (i % 4 == 0) g.wsjtx(decodePkt("CQ JA1XYZ PM95", -12), t);
+    saw |= !strcmp(g.at(t).def->id, "decodes");
+  }
+  TEST_ASSERT_TRUE(saw);
+  // WSJT-X closes: gone from the playlist at once
+  g.wsjtx(hdr(WSJTX_CLOSE), t);
+  for (int i = 0; i < 40; i++, t += 4000) TEST_ASSERT_TRUE(strcmp(g.at(t).def->id, "decodes") != 0);
 }
 
 // ---------------------------------------------------------------- rotation and demo
@@ -866,13 +1292,17 @@ static void test_alert_screens_first_and_interrupt() {
   TEST_ASSERT_EQUAL(1, r.update(25000, probe).page);
   TEST_ASSERT_EQUAL(3, r.update(36999, probe).page);
   TEST_ASSERT_EQUAL_STRING("severe", r.update(36999, probe).def->id);
-  TEST_ASSERT_EQUAL_STRING("clock", r.update(37000, probe).def->id);
+  // the playlist resumes where it left off: weather_now, with the 1 s it had already had
+  p = r.update(37000, probe);
+  TEST_ASSERT_EQUAL_STRING("weather_now", p.def->id);
+  TEST_ASSERT_EQUAL_UINT32(1000, p.msInScreen);
+  TEST_ASSERT_EQUAL_STRING("forecast", r.update(37000 + 7000, probe).def->id);
   // a second alert type joins: interrupts again
   feed(d, FEED_SPACE, SIM_SPACE_STORM, T_WX);
-  TEST_ASSERT_EQUAL_STRING("space", r.update(38000, probe).def->id);
+  TEST_ASSERT_EQUAL_STRING("space", r.update(45000, probe).def->id);
   // all ambient screens go round, the alerts come first each time round
   const char *seen[20];
-  uint32_t t = 48000;
+  uint32_t t = 55000;
   for (int i = 0; i < 9; i++) {
     const ScreenPick q = r.update(t, probe);
     seen[i] = q.def->id;
@@ -902,8 +1332,9 @@ static void test_alert_screens_first_and_interrupt() {
 static void test_screen_registry_and_demo() {
   size_t n;
   const ScreenDef *const *all = allScreens(n);
-  const char *ids[] = {"clock", "boot", "test", "weather_now", "forecast", "sun_moon", "night_sky", "bands", "severe", "space"};
-  const int pages[] = {1, 1, TEST_PAGES, 2, 1, 2, 2, 2, 2, 2};
+  const char *ids[] = {"clock",  "boot",  "test",  "weather_now", "forecast",    "sun_moon", "night_sky",
+                       "bands",  "severe", "space", "onair",       "decodes",     "decode_call", "logged"};
+  const int pages[] = {1, 1, TEST_PAGES, 2, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1};
   TEST_ASSERT_EQUAL(sizeof ids / sizeof ids[0], n);
   DataStore demo;
   demoFeedData(demo, DEMO_EPOCH);
@@ -914,6 +1345,10 @@ static void test_screen_registry_and_demo() {
     TEST_ASSERT_EQUAL_MESSAGE(pages[i], screenPages(all[i], probe), ids[i]);
   }
   TEST_ASSERT_TRUE(SCREEN_SEVERE.tier == Tier::Alert && SCREEN_SPACE.tier == Tier::Alert);
+  TEST_ASSERT_TRUE(SCREEN_ONAIR.tier == Tier::Alert && SCREEN_ONAIR.holds);
+  TEST_ASSERT_TRUE(SCREEN_DECODE_CALL.tier == Tier::Alert && !SCREEN_DECODE_CALL.holds);
+  TEST_ASSERT_TRUE(SCREEN_LOGGED.tier == Tier::Alert && SCREEN_DECODES.tier == Tier::Live);
+  TEST_ASSERT_EQUAL(10, SCREEN_DECODE_CALL.defaultDwellS);
   // demo mode: every screen and every page draws something with the fixture data and no location set
   App app;
   app.setDemo(true, 0);
@@ -937,6 +1372,33 @@ static void test_screen_registry_and_demo() {
   assertFrameEquals(bandsDaytime(probe) ? EXPECTED_bands : EXPECTED_bands_night, f, "demo bands");
   render(f, SCREEN_SPACE, defaults, demo, DEMO_EPOCH, 0, 0, true);
   assertFrameEquals(EXPECTED_space, f, "demo space (FN20 fallback location)");
+  // the WSJT-X demo fixture is the v2.py mockup inputs
+  const struct {
+    const ScreenDef *def;
+    int page;
+    uint32_t ms;
+    const uint8_t *want;
+    const char *name;
+  } wj[] = {{&SCREEN_ONAIR, 0, 0, EXPECTED_onair, "demo onair"},
+            {&SCREEN_ONAIR, 0, 700, EXPECTED_onair_dim, "demo onair dim"},
+            {&SCREEN_ONAIR, 1, 0, EXPECTED_onair_p2, "demo onair page 2"},
+            {&SCREEN_DECODES, 0, 0, EXPECTED_decodes, "demo decodes"},
+            {&SCREEN_DECODE_CALL, 0, 0, EXPECTED_decode_call, "demo decode_call"},
+            {&SCREEN_DECODE_CALL, 0, 700, EXPECTED_decode_call_dim, "demo decode_call dim"},
+            {&SCREEN_LOGGED, 0, 0, EXPECTED_logged, "demo logged"}};
+  for (const auto &k : wj) {
+    render(f, *k.def, defaults, demo, DEMO_EPOCH, k.page, k.ms, true);
+    assertFrameEquals(k.want, f, k.name);
+  }
+  const Settings compact = settingsWith("{\"wsjtx\":{\"compactDecodes\":true}}");
+  render(f, SCREEN_DECODES, compact, demo, DEMO_EPOCH, 0, 0, true);
+  // the demo is transmitting (for ON AIR), so the bar says TX; the lines are the mockup's
+  TEST_ASSERT_TRUE(barHasRed(f));
+  for (int y = 7; y < FRAME_H; y++)
+    for (int x = 0; x < FRAME_W; x++) {
+      const uint8_t *e = &EXPECTED_decodes_compact[(y * FRAME_W + x) * 3];
+      TEST_ASSERT_EQUAL_MEMORY(e, &f.rgb[(y * FRAME_W + x) * 3], 3);
+    }
 }
 
 int main() {
@@ -953,5 +1415,11 @@ int main() {
   RUN_TEST(test_every_frame_passes_the_bold_check);
   RUN_TEST(test_alert_screens_first_and_interrupt);
   RUN_TEST(test_screen_registry_and_demo);
+  RUN_TEST(test_wsjtx_mockups);
+  RUN_TEST(test_wsjtx_full_path);
+  RUN_TEST(test_rotation_onair_holds_and_resumes);
+  RUN_TEST(test_rotation_events_and_live_tier);
+  RUN_TEST(test_rotation_queue_and_hold_priority);
+  RUN_TEST(test_rotation_live_tier);
   return UNITY_END();
 }

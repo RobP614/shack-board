@@ -25,7 +25,8 @@ struct ScreenCtx {
   const DataStore &data;
   uint32_t msInScreen;
   bool demo;
-  int page = 0;   // 0-based; rotation splits the dwell between a screen's pages (screenPages)
+  int page = 0;        // 0-based; rotation splits the dwell between a screen's pages (screenPages)
+  uint32_t nowMs = 0;  // millis(): WSJT-X state and events are timed on it (the wall clock may be unknown)
 };
 
 struct ScreenDef {
@@ -37,6 +38,9 @@ struct ScreenDef {
   void (*render)(Frame &, const ScreenCtx &);
   const char *optionsSchema; // JSON string describing per-screen options for the setup page ("[]" if none)
   int (*pageCount)(const ScreenCtx &);   // pages to show (docs/LEGIBILITY.md: at most 2 per item); nullptr = 1
+  // Alert screens only. true = stays up for as long as it is available (ON AIR while transmitting) instead of for
+  // its dwell, ahead of every other alert. ARCHITECTURE section 9.
+  bool holds = false;
 };
 
 // Paging (docs/LEGIBILITY.md section 3): a screen's pages split its dwell evenly, at least PAGE_MIN_MS each, so a
@@ -66,6 +70,10 @@ extern const ScreenDef SCREEN_NIGHT_SKY;
 extern const ScreenDef SCREEN_BANDS;
 extern const ScreenDef SCREEN_SEVERE;
 extern const ScreenDef SCREEN_SPACE;
+extern const ScreenDef SCREEN_ONAIR;
+extern const ScreenDef SCREEN_DECODES;
+extern const ScreenDef SCREEN_DECODE_CALL;
+extern const ScreenDef SCREEN_LOGGED;
 
 // Boot sequence timing (v2.py boot(): 900 ms per call, then boot_end for 2.5 s).
 int bootStageCount(const Settings &s);                    // prevCalls + call

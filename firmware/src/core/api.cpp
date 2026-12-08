@@ -106,7 +106,8 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
   }
   if (get && path == "/api/screens") {
     const PlatformStatus st = pf.status();
-    const ScreenCtx ctx{app.settings.get(), st.clock, app.data, 0, false};
+    ScreenCtx ctx{app.settings.get(), st.clock, app.data, 0, false};
+    ctx.nowMs = nowMs;
     JsonDocument d;
     JsonArray a = d.to<JsonArray>();
     size_t n;
@@ -144,6 +145,11 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
         !feeds.is<JsonObject>())
       feeds.to<JsonObject>();
     d["feeds"] = feeds.as<JsonVariantConst>();
+    JsonDocument wj;
+    if (deserializeJson(wj, wsjtxStatusJson(app.settings.get(), app.data.wsjtx, nowMs, st.wsjtxListen)) ||
+        !wj.is<JsonObject>())
+      wj.to<JsonObject>();
+    d["wsjtx"] = wj.as<JsonVariantConst>();
     d["heapFree"] = st.heapFree;
     return jsonReply(d);
   }

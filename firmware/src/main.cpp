@@ -1,6 +1,7 @@
 // W2MXL Shack Board firmware: panel, WiFi setup portal, NTP + RTC clock, settings on LittleFS, the setup page web
 // server + API, OTA (relay manifest, update-now + nightly window, rollback), crash guard, relay feeds (Phase 2:
-// weather, alerts, bands, space) and their screens, demo mode. Everything drawn and decided lives in src/core (portable, tested natively and run by the Mac
+// weather, alerts, bands, space) and their screens, WSJT-X over UDP (Phase 3: ON AIR, decodes, CALLING YOU, LOGGED),
+// demo mode. Everything drawn and decided lives in src/core (portable, tested natively and run by the Mac
 // simulator); this file and src/hal wire it to the ESP32. Loop structure and serial commands follow the Bills Board.
 #include <Arduino.h>
 #include <WiFi.h>
@@ -13,6 +14,7 @@
 #include "core/api.h"
 #include "core/app.h"
 #include "core/brightness.h"
+#include "core/screens/system.h"
 #include "hal/display.h"
 #include "hal/fetch.h"
 #include "hal/health.h"
@@ -23,6 +25,7 @@
 #include "hal/timekeeper.h"
 #include "hal/watchdog.h"
 #include "hal/web.h"
+#include "hal/wsjtx_udp.h"
 
 #ifndef SB_DEMO
 #define SB_DEMO 0   // -DSB_DEMO=1 boots straight into demo mode (pio env "demo")
@@ -69,6 +72,7 @@ class BoardPlatform : public Platform {
     st.heapFree = ESP.getFreeHeap();
     st.safeMode = healthSafeMode();
     st.clock = timeNow();
+    st.wsjtxListen = wsjtxUdpListen();
     return st;
   }
   bool saveSettings(const std::string &json) override {
@@ -159,6 +163,13 @@ static void printStatus() {
   char fb[360];
   fetchDescribe(fb, sizeof fb);
   Serial.println(fb);
+  wsjtxUdpDescribe(fb, sizeof fb);
+  Serial.println(fb);
+  {
+    DataLock lock;
+    const std::string w = wsjtxStatusJson(app.settings.get(), app.data.wsjtx, millis(), wsjtxUdpListen());
+    Serial.printf("wsjtx state: %s\n", w.c_str());
+  }
   Serial.printf("call=%s tz=%s web=%s uptime=%us heap=%u\n", s.call.c_str(), s.tz.c_str(),
                 webRunning() ? "on" : "off", (unsigned)healthUptimeS(), (unsigned)ESP.getFreeHeap());
 }
@@ -348,6 +359,7 @@ static void drawFrame(uint32_t now) {
   if (otaUpdating(&otaPct)) app.setOverlay(Overlay::Updating, otaPct);
   else if (netPortalOpen()) app.setOverlay(Overlay::WifiSetup);
   else if (healthSafeMode()) app.setOverlay(Overlay::SafeMode);
+  else if (netDownForMs() >= NO_WIFI_AFTER_MS) app.setOverlay(Overlay::NoWifi, netDownForMs());
   else app.setOverlay(Overlay::None);
   const Clock clock = timeNow();
   {
@@ -400,6 +412,7 @@ void setup() {
   otaBegin();               // rollback gate + nightly / update-now task
   webBegin(&app, &platform);
   fetchBegin(&app);         // relay feeds on core 0 (polls once WiFi is up)
+  wsjtxUdpBegin();          // WSJT-X UDP queue (the listener starts in the loop once WiFi is up)
 
   app.begin(millis(), !healthSafeMode());   // the power-on greeting plays first (not in safe mode)
   if (SB_DEMO && !healthSafeMode()) app.setDemo(true, millis());
@@ -419,6 +432,7 @@ void loop() {
     DataLock lock;   // API handlers read app.data and may change app.settings
     webLoop();
   }
+  wsjtxUdpLoop(app);   // WSJT-X datagrams -> core, under the data lock
   runPendingActions(now);
   if (!calibrating && now - lastTickMs >= TICK_MS) {
     lastTickMs = now;

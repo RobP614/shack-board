@@ -1,14 +1,20 @@
 #include "app.h"
 
 #include "brightness.h"
+#include "config.h"
 #include "screens/system.h"
 
 void App::begin(uint32_t nowMs, bool playBoot) { rotation_.begin(nowMs, playBoot); }
+
+WsjtxParse App::wsjtxPacket(const uint8_t *p, size_t n, uint32_t nowMs) {
+  return data.wsjtx.packet(p, n, nowMs, settings.get());
+}
 
 void App::setDemo(bool on, uint32_t nowMs) {
   if (on && !demo_) {
     demoMode_.begin(nowMs);
     demoFeedData(demoData_, demoMode_.fakeEpoch(nowMs));
+    demoWsjtx(demoData_.wsjtx, nowMs);
   }
   demo_ = on;
   if (on) test_ = false;
@@ -21,22 +27,27 @@ bool App::showNow(const char *id, uint32_t nowMs) {
   return true;
 }
 
-// Priority: OTA progress > WiFi setup > test pattern > safe mode > demo > rotation.
+// Priority: OTA progress > WiFi setup > test pattern > safe mode > demo > no-WiFi notice (4 s a minute) > rotation.
 void App::tick(uint32_t nowMs, const Clock &clock) {
   const Settings &s = settings.get();
+  if (overlayChanged_) {
+    overlayChanged_ = false;
+    overlaySince_ = nowMs;
+  }
   if (overlay_ == Overlay::Updating) {
-    renderUpdating(frame, pct_);
+    renderUpdating(frame, (int)value_);
     screenId_ = "updating";
     return;
   }
   if (overlay_ == Overlay::WifiSetup) {
-    renderWifiSetup(frame);
+    renderWifiSetup(frame, (int)((nowMs - overlaySince_) / SYSTEM_PAGE_MS) % 2, WIFI_AP_SSID);
     screenId_ = "wifi-setup";
     return;
   }
   if (test_) {
     ScreenCtx ctx{s, clock, data, 0, false};
     ctx.page = testPage_;
+    ctx.nowMs = nowMs;
     SCREEN_TEST.render(frame, ctx);
     screenId_ = SCREEN_TEST.id;
     return;
@@ -52,14 +63,22 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
     demoRefresh(demoData_, fake.epoch);
     ScreenCtx ctx{s, fake, demoData_, p.msInScreen, true};
     ctx.page = p.page;
+    ctx.nowMs = nowMs;
     p.def->render(frame, ctx);
     screenId_ = p.def->id;
     return;
   }
-  const ScreenCtx probe{s, clock, data, 0, false};
-  const ScreenPick p = rotation_.update(nowMs, probe);
+  ScreenCtx probe{s, clock, data, 0, false};
+  probe.nowMs = nowMs;
+  const ScreenPick p = rotation_.update(nowMs, probe);   // keeps running under the notice
+  if (overlay_ == Overlay::NoWifi && noWifiNoticeDue(value_)) {
+    renderNoWifi(frame, value_);
+    screenId_ = "no-wifi";
+    return;
+  }
   ScreenCtx ctx{s, clock, data, p.msInScreen, false};
   ctx.page = p.page;
+  ctx.nowMs = nowMs;
   p.def->render(frame, ctx);
   screenId_ = p.def->id;
 }
