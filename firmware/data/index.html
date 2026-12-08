@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Shack Board Setup</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Shack Board <span id="callTitle"></span></h1>
+</header>
+<div id="offline" class="banner" hidden role="alert">
+  <strong>Can't reach the board.</strong>
+  <span id="offlineMsg">Check that it is plugged in and on your Wi-Fi. Trying again every few seconds.</span>
+</div>
+<main>
+  <section class="card preview">
+    <canvas id="preview" width="640" height="320" aria-label="Live picture of what the board is showing"></canvas>
+    <p id="statusLine" class="status">Connecting to the board...</p>
+  </section>
+  <nav id="tabs" class="tabs" role="tablist"></nav>
+  <section id="panel" class="panel" role="tabpanel"></section>
+</main>
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

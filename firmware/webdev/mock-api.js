@@ -1,0 +1,255 @@
+/* Offline mock of the board's /api, for developing and demoing the setup page without hardware.
+   Load this BEFORE app.js. It patches window.fetch for /api/* and keeps everything in memory.
+   Rules mirror docs/ARCHITECTURE.md section 3. Set window.mockApi.offline = true (or add #offline
+   to the URL) to see the "can't reach the board" state. */
+(function () {
+'use strict';
+var realFetch = window.fetch.bind(window);
+var api = window.mockApi = { offline: /offline/.test(location.hash) };
+var CAP = 90;           // hardware brightness cap
+var FW = '0.1.0', CHANNEL = 'stable';
+var t0 = Date.now();
+
+var schemaP = window.__MOCK_SCHEMA__ ? Promise.resolve(window.__MOCK_SCHEMA__)
+  : realFetch('schema.json').then(function (r) { return r.json(); });
+var framesP = ('__MOCK_FRAMES__' in window) ? Promise.resolve(window.__MOCK_FRAMES__)
+  : realFetch('frames.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+var frames = null;
+framesP.then(function (f) { frames = f && f.frames && f.frames.length ? f.frames.map(function (x) {
+  var bin = atob(x.rgb565), u = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return { name: x.name, screen: x.screen, data: u };
+}) : null; });
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+/* ----- registered screens (Phase 1) ----- */
+var SCREENS = [
+  { id: 'clock', title: 'Clock', tier: 3, defaultDwell: 20, optionsSchema: '[]', available: true },
+  { id: 'boot', title: 'Power-on greeting', tier: 3, defaultDwell: 8, optionsSchema: '[]', available: true }
+];
+
+/* ----- settings, with defaults for every SPEC section 7 key ----- */
+var settings = {
+  v: 1,
+  station: { call: 'W2MXL', prevCalls: ['WN2MXL', 'WA2MXL'], licensedDate: '1969-01-01', name: '', grid: '', tz: 'America/New_York', clock24: false, bigTime: 'utc', hostname: 'w2mxl' },
+  location: { lat: null, lon: null, units: 'F', nwsAlerts: true, imagingCloudMax: 30 },
+  screens: [
+    { id: 'clock', enabled: true, order: 0, dwell: 20, options: {} },
+    { id: 'boot', enabled: false, order: 1, dwell: 8, options: {} }
+  ],
+  wsjtx: { enabled: true, mode: 'multicast', addr: '224.0.0.1', port: 2237 },
+  logbook: { qrzKey: '', milestone: 10000, showConfirmed: true },
+  spots: {}, events: {},
+  display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', theme: 'amber', scrollSpeed: 5, customText: [] },
+  alerts: {}, messages: {},
+  system: { updateChannel: 'stable', pagePassword: '' }
+};
+var testPattern = false, demo = false, showNow = null;
+
+/* ----- validation (returns {value} or {err}) ----- */
+function isDate(s) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; var d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; }
+function isTime(s) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(s); }
+function isCall(s) { return typeof s === 'string' && /^[A-Z0-9\/]{3,10}$/.test(s); }
+function isInt(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v; }
+var tzList = [];
+function ctxVal(section, key, v, cur, schema) {
+  var k = section + '.' + key, d = (schema[section] || {})[key];
+  var bad = function (m) { return { err: { key: k, msg: m } }; };
+  switch (k) {
+    case 'station.call': return typeof v === 'string' && isCall(v) ? { value: v } : bad('Use 3 to 10 capital letters or numbers (a slash is allowed).');
+    case 'station.prevCalls':
+      if (!Array.isArray(v) || v.length > 6) return bad('Give a list of up to 6 call signs.');
+      for (var i = 0; i < v.length; i++) if (!isCall(v[i])) return bad('"' + v[i] + '" is not a valid call sign (3 to 10 capital letters or numbers).');
+      return { value: v };
+    case 'station.licensedDate': return typeof v === 'string' && isDate(v) ? { value: v } : bad('Pick a real date.');
+    case 'station.name': return typeof v === 'string' && v.length <= 24 ? { value: v } : bad('Keep your name to 24 characters or fewer.');
+    case 'station.grid': return typeof v === 'string' && /^([A-Za-z]{2}[0-9]{2}([A-Za-z]{2})?)?$/.test(v) ? { value: v } : bad('A grid square looks like FN20 or FN20ab. Leave it empty if unsure.');
+    case 'station.tz': return tzList.indexOf(v) >= 0 ? { value: v } : bad('Pick a time zone from the list.');
+    case 'station.clock24': return typeof v === 'boolean' ? { value: v } : bad('Must be on or off.');
+    case 'station.bigTime': return v === 'utc' || v === 'local' ? { value: v } : bad('Choose UTC or Local.');
+    case 'station.hostname': return typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v) ? { value: v } : bad('Use 1 to 24 small letters, numbers or dashes.');
+    case 'display.brightDay': return isInt(v) && v >= 1 && v <= 255 ? { value: Math.min(v, CAP) } : bad('Brightness must be 1 to 255.');
+    case 'display.brightNight': return isInt(v) && v >= 1 && v <= 255 ? { value: v } : bad('Brightness must be 1 to 255.');
+    case 'display.quietStart': case 'display.quietEnd': return typeof v === 'string' && isTime(v) ? { value: v } : bad('Pick a time like 22:00.');
+    case 'display.theme': return ['amber', 'green', 'white'].indexOf(v) >= 0 ? { value: v } : bad('Choose amber, green or white.');
+    case 'display.scrollSpeed': return isInt(v) && v >= 1 && v <= 10 ? { value: v } : bad('Speed must be 1 to 10.');
+    case 'display.customText':
+      if (!Array.isArray(v) || v.length > 8) return bad('You can have up to 8 messages.');
+      for (var j = 0; j < v.length; j++) if (typeof v[j] !== 'string' || v[j].length > 64) return bad('Message ' + (j + 1) + ' is too long (64 characters at most).');
+      return { value: v };
+    case 'system.updateChannel': return v === 'stable' || v === 'beta' ? { value: v } : bad('Choose stable or beta.');
+    case 'system.pagePassword':
+      if (typeof v !== 'string' || v.length > 32) return bad('The password can be up to 32 characters.');
+      return { value: v === 'set' ? cur : v };
+  }
+  return { value: v }; // later-phase keys: accepted as is
+}
+function validateScreens(arr) {
+  var errs = [], out = [];
+  if (!Array.isArray(arr)) return { errs: [{ key: 'screens', msg: 'Screens must be a list.' }] };
+  arr.forEach(function (s, i) {
+    var p = 'screens[' + i + '].';
+    if (!s || typeof s.id !== 'string') { errs.push({ key: p + 'id', msg: 'Screen needs an id.' }); return; }
+    var o = { id: s.id, enabled: s.enabled, order: s.order, dwell: s.dwell, options: s.options || {} };
+    if (typeof o.enabled !== 'boolean') errs.push({ key: p + 'enabled', msg: 'Must be on or off.' });
+    if (!isInt(o.order)) errs.push({ key: p + 'order', msg: 'Order must be a whole number.' });
+    if (!isInt(o.dwell) || o.dwell < 3 || o.dwell > 120) errs.push({ key: p + 'dwell', msg: 'Seconds on screen must be 3 to 120.' });
+    out.push(o);
+  });
+  if (!errs.length) {
+    SCREENS.forEach(function (m) { if (!out.some(function (o) { return o.id === m.id; })) out.push({ id: m.id, enabled: true, order: out.length, dwell: m.defaultDwell, options: {} }); });
+    out.sort(function (a, b) { return a.order - b.order; });
+  }
+  return { errs: errs, value: out };
+}
+// Deep-merge body into a copy of settings. atomic: any error rejects the whole POST.
+function applySettings(body, schema, atomic) {
+  var next = clone(settings), errors = [];
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { errors: [{ key: '', msg: 'Settings must be a JSON object.' }], settings: settings };
+  Object.keys(body).forEach(function (sec) {
+    var v = body[sec];
+    if (sec === 'screens') { var r = validateScreens(v); if (r.errs.length) errors = errors.concat(r.errs); else next.screens = r.value; return; }
+    if (sec === 'v') return;
+    if (v && typeof v === 'object' && !Array.isArray(v) && next[sec] && typeof next[sec] === 'object') {
+      Object.keys(v).forEach(function (key) {
+        var r = ctxVal(sec, key, v[key], next[sec][key], schema);
+        if (r.err) errors.push(r.err); else next[sec][key] = r.value;
+      });
+    } else next[sec] = v; // unknown sections are preserved
+  });
+  // cross-field rule
+  if (next.display.brightNight > next.display.brightDay) {
+    errors.push({ key: 'display.brightNight', msg: 'Night brightness cannot be brighter than daytime (' + next.display.brightDay + ').' });
+  }
+  if (errors.length && atomic) return { errors: errors, settings: settings };
+  settings = next;
+  return { errors: errors, settings: settings };
+}
+function masked() {
+  var s = clone(settings);
+  s.system.pagePassword = settings.system.pagePassword ? 'set' : '';
+  s.logbook.qrzKey = settings.logbook.qrzKey ? 'set' : '';
+  return s;
+}
+
+/* ----- rotation (what is "on the board") ----- */
+function currentScreen() {
+  var now = Date.now();
+  if (showNow && now < showNow.until) return showNow.id;
+  var list = settings.screens.filter(function (s) { return s.enabled; });
+  if (demo) { var names = frames ? frames.map(function (f) { return f.screen; }) : SCREENS.map(function (s) { return s.id; }); return names[Math.floor(now / 4000) % names.length]; }
+  if (!list.length) return 'clock';
+  var total = list.reduce(function (a, s) { return a + s.dwell; }, 0), t = (now - t0) / 1000 % total;
+  for (var i = 0; i < list.length; i++) { if (t < list[i].dwell) return list[i].id; t -= list[i].dwell; }
+  return list[0].id;
+}
+
+/* ----- placeholder frame (used when frames.json is absent) ----- */
+var G = {
+  '0': '111/101/101/101/111', '1': '010/110/010/010/111', '2': '111/001/111/100/111', '3': '111/001/111/001/111', '4': '101/101/111/001/001',
+  '5': '111/100/111/001/111', '6': '111/100/111/101/111', '7': '111/001/001/001/001', '8': '111/101/111/101/111', '9': '111/101/111/001/111',
+  A: '010/101/111/101/101', B: '110/101/110/101/110', C: '011/100/100/100/011', D: '110/101/101/101/110', E: '111/100/110/100/111', F: '111/100/110/100/100',
+  G: '011/100/101/101/011', H: '101/101/111/101/101', I: '111/010/010/010/111', J: '001/001/001/101/010', K: '101/101/110/101/101', L: '100/100/100/100/111',
+  M: '101/111/111/101/101', N: '110/101/101/101/101', O: '010/101/101/101/010', P: '110/101/110/100/100', Q: '010/101/101/110/011', R: '110/101/110/101/101',
+  S: '011/100/010/001/110', T: '111/010/010/010/010', U: '101/101/101/101/111', V: '101/101/101/101/010', W: '101/101/111/111/101', X: '101/101/010/101/101',
+  Y: '101/101/010/010/010', Z: '111/001/010/100/111', ':': '000/010/000/010/000', '-': '000/000/111/000/000', ' ': '000/000/000/000/000'
+};
+function px(buf, x, y, r, g, b) {
+  if (x < 0 || y < 0 || x > 63 || y > 31) return;
+  var v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3), i = (y * 64 + x) * 2;
+  buf[i] = v & 255; buf[i + 1] = v >> 8;
+}
+function rect(buf, x, y, w, h, c) { for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) px(buf, x + i, y + j, c[0], c[1], c[2]); }
+function text(buf, str, x, y, sc, c) {
+  for (var n = 0; n < str.length; n++) {
+    var g = (G[str[n].toUpperCase()] || G[' ']).split('/');
+    for (var r = 0; r < 5; r++) for (var q = 0; q < 3; q++) if (g[r][q] === '1') rect(buf, x + q * sc, y + r * sc, sc, sc, c);
+    x += 4 * sc;
+  }
+}
+function theme() { return { amber: [255, 150, 0], green: [0, 210, 70], white: [230, 230, 230] }[settings.display.theme]; }
+function placeholder(screen) {
+  var buf = new Uint8Array(4096), now = new Date(), th = theme();
+  if (testPattern) {
+    var cols = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]];
+    for (var y = 0; y < 32; y++) for (var x = 0; x < 64; x++) { var c = cols[Math.floor(x / 16)], f = (y + 1) / 32; px(buf, x, y, c[0] * f, c[1] * f, c[2] * f); }
+    return buf;
+  }
+  rect(buf, 0, 0, 64, 7, [10, 30, 90]);
+  text(buf, settings.station.call, 2, 1, 1, th);
+  if (screen === 'boot') {
+    text(buf, 'LICENSED', 4, 11, 2, [255, 205, 0]); text(buf, settings.station.licensedDate.slice(0, 4), 18, 22, 2, th);
+  } else {
+    var hh = ('0' + now.getUTCHours()).slice(-2), mm = ('0' + now.getUTCMinutes()).slice(-2);
+    text(buf, hh + ':' + mm, 4, 10, 3, th);
+    var on = Math.floor(now.getTime() / 500) % 2; if (on) rect(buf, 28, 12, 2, 2, [0, 0, 0]);
+    text(buf, 'UTC', 2, 26, 1, [140, 140, 140]);
+    text(buf, 'MOCK', 44, 26, 1, [140, 140, 140]);
+  }
+  return buf;
+}
+function currentFrame() {
+  var s = currentScreen();
+  if (frames) {
+    if (testPattern) return placeholder(s);
+    var m = frames.filter(function (f) { return f.screen === s; });
+    if (m.length) return m[Math.floor(Date.now() / 1500) % m.length].data;
+    return frames[Math.floor(Date.now() / 1500) % frames.length].data;
+  }
+  return placeholder(s);
+}
+
+/* ----- router ----- */
+function json(obj, status) { return new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json' } }); }
+function route(method, path, body, schema) {
+  var m;
+  if (method === 'GET') {
+    if (path === '/api/settings') return json(masked());
+    if (path === '/api/schema') return json(schema);
+    if (path === '/api/screens') return json(SCREENS);
+    if (path === '/api/status') return json({
+      fw: FW, channel: settings.system.updateChannel, uptimeS: Math.floor((Date.now() - t0) / 1000),
+      wifi: { ssid: 'HomeNetwork', rssi: -58, ip: '192.168.1.57' }, time: { source: 'ntp', epoch: Math.floor(Date.now() / 1000) },
+      screen: currentScreen(), demo: demo, testPattern: testPattern, safeMode: false, feeds: {}, heapFree: 142000
+    });
+    if (path === '/api/frame') return new Response(currentFrame().slice().buffer, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
+    if (path === '/api/backup') { var b = clone(settings); delete b.system.pagePassword; delete b.logbook.qrzKey; return new Response(JSON.stringify(b, null, 2), { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename=shack-board-settings.json' } }); }
+  } else if (method === 'POST') {
+    if (path === '/api/settings') { var r = applySettings(body, schema, true); return json({ ok: !r.errors.length, errors: r.errors, settings: masked() }); }
+    if (path === '/api/restore') {
+      // restore keeps secrets the backup omits; invalid keys are skipped and reported
+      var keep = { pw: settings.system.pagePassword, qrz: settings.logbook.qrzKey };
+      var r2 = applySettings(body, schema, false);
+      settings.system.pagePassword = body && body.system && 'pagePassword' in body.system ? settings.system.pagePassword : keep.pw;
+      settings.logbook.qrzKey = body && body.logbook && 'qrzKey' in body.logbook ? settings.logbook.qrzKey : keep.qrz;
+      return json({ ok: !r2.errors.length, errors: r2.errors, settings: masked() });
+    }
+    if ((m = path.match(/^\/api\/screen\/([^/]+)\/show$/))) {
+      var id = decodeURIComponent(m[1]), sc = settings.screens.filter(function (s) { return s.id === id; })[0];
+      if (!sc) return json({ ok: false, error: 'unknown screen' }, 404);
+      showNow = { id: id, until: Date.now() + sc.dwell * 1000 }; return json({ ok: true });
+    }
+    if (path === '/api/demo') { demo = !!(body && body.on); return json({ ok: true, on: demo }); }
+    if (path === '/api/test-pattern') { testPattern = !!(body && body.on); return json({ ok: true, on: testPattern }); }
+    if (path === '/api/update/check') return json({ started: true });
+    if (path === '/api/reboot') return json({ ok: true });
+    if (path === '/api/factory-reset') return body && body.confirm === 'RESET' ? json({ ok: true }) : json({ ok: false, error: 'confirm must be RESET' }, 400);
+  }
+  return json({ ok: false, error: 'not found' }, 404);
+}
+
+window.fetch = function (input, init) {
+  var url = typeof input === 'string' ? input : input.url, path;
+  try { path = new URL(url, location.href).pathname; } catch (e) { return realFetch(input, init); }
+  if (path.indexOf('/api/') !== 0) return realFetch(input, init);
+  var method = ((init && init.method) || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+  var body = null;
+  if (init && init.body) { try { body = JSON.parse(init.body); } catch (e) { return Promise.resolve(json({ ok: false, error: 'bad json' }, 400)); } }
+  if (api.offline) return new Promise(function (_, rej) { setTimeout(function () { rej(new TypeError('Failed to fetch')); }, 300); });
+  return schemaP.then(function (schema) {
+    tzList = (schema.station.tz.enum || []).map(function (o) { return o.v || o; });
+    return new Promise(function (res) { setTimeout(function () { res(route(method, path, body, schema)); }, 20 + Math.random() * 60); });
+  });
+};
+})();

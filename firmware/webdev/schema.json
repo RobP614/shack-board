@@ -1,0 +1,67 @@
+{
+  "station": {
+    "call": {"label": "My call sign", "type": "string", "default": "W2MXL", "minLen": 3, "maxLen": 10, "upper": true, "pattern": "^[A-Z0-9/]+$",
+      "help": "Your call sign, as it appears on the clock. Letters, numbers and a slash only."},
+    "prevCalls": {"label": "Earlier call signs", "type": "calls", "default": ["WN2MXL", "WA2MXL"], "maxItems": 6, "itemMaxLen": 10,
+      "help": "Your old calls, in order. The board lights them up one after another at power-on. Up to 6."},
+    "licensedDate": {"label": "Licensed since", "type": "date", "default": "1969-01-01",
+      "help": "The day you were first licensed. The board shows the year at power-on and on your anniversary."},
+    "name": {"label": "My name", "type": "string", "default": "", "maxLen": 24,
+      "help": "Optional. Up to 24 letters. Shown on a few screens."},
+    "grid": {"label": "Grid square", "type": "string", "default": "", "maxLen": 6, "upper": true, "pattern": "^([A-Z]{2}[0-9]{2}([A-Z]{2})?)?$", "placeholder": "FN20",
+      "help": "Your Maidenhead locator, 4 or 6 characters, like FN20 or FN20ab. Leave empty if you are not sure."},
+    "tz": {"label": "Time zone", "type": "enum", "default": "America/New_York",
+      "enum": [
+        {"v": "America/New_York", "l": "Eastern (New York)"},
+        {"v": "America/Chicago", "l": "Central (Chicago)"},
+        {"v": "America/Denver", "l": "Mountain (Denver)"},
+        {"v": "America/Phoenix", "l": "Arizona (no daylight time)"},
+        {"v": "America/Los_Angeles", "l": "Pacific (Los Angeles)"},
+        {"v": "America/Anchorage", "l": "Alaska"},
+        {"v": "Pacific/Honolulu", "l": "Hawaii"},
+        {"v": "America/Halifax", "l": "Atlantic (Halifax)"},
+        {"v": "Europe/London", "l": "United Kingdom"},
+        {"v": "Europe/Berlin", "l": "Central Europe"},
+        {"v": "Australia/Sydney", "l": "Sydney"},
+        {"v": "UTC", "l": "UTC (no local time)"}
+      ],
+      "help": "Your local time zone. The board changes for daylight saving time by itself."},
+    "clock24": {"label": "24-hour local time", "type": "bool", "default": false,
+      "help": "On shows local time like 18:30. Off shows 6:30 PM. The UTC time is always 24-hour."},
+    "bigTime": {"label": "Big clock shows", "type": "enum", "default": "utc",
+      "enum": [{"v": "utc", "l": "UTC (Zulu)"}, {"v": "local", "l": "Local time"}],
+      "help": "Which time is shown in the large digits on the clock screen. The other one is shown smaller."},
+    "hostname": {"label": "Board name on my network", "type": "string", "default": "w2mxl", "minLen": 1, "maxLen": 24, "pattern": "^[a-z0-9-]+$", "lower": true,
+      "help": "Lets you reach this page at http://NAME.local. Small letters, numbers and dashes only. Takes effect after a restart."}
+  },
+  "screens": {
+    "enabled": {"label": "Show in rotation", "type": "bool", "default": true,
+      "help": "Turn a screen off to skip it. Screens with no fresh data skip themselves."},
+    "dwell": {"label": "Seconds on screen", "type": "int", "default": 8, "min": 3, "max": 120,
+      "help": "How long the board stays on this screen before moving on. From 3 to 120 seconds."}
+  },
+  "display": {
+    "brightDay": {"label": "Daytime brightness", "type": "int", "default": 90, "min": 1, "max": 255, "cap": 90, "slider": true,
+      "help": "How bright the board is during the day. The board has a built-in limit to keep it comfortable and cool."},
+    "brightNight": {"label": "Night brightness", "type": "int", "default": 38, "min": 1, "max": 255, "cap": 90, "slider": true, "maxKey": "brightDay",
+      "help": "How bright the board is during quiet hours. Cannot be brighter than the daytime setting."},
+    "quietStart": {"label": "Quiet hours start", "type": "time", "default": "22:00",
+      "help": "When the board dims for the night."},
+    "quietEnd": {"label": "Quiet hours end", "type": "time", "default": "07:00",
+      "help": "When the board goes back to full daytime brightness."},
+    "theme": {"label": "Main text color", "type": "enum", "default": "amber",
+      "enum": [{"v": "amber", "l": "Amber"}, {"v": "green", "l": "Green"}, {"v": "white", "l": "White"}],
+      "help": "The color of the main text. Amber is easiest on the eyes at night."},
+    "scrollSpeed": {"label": "Scroll speed", "type": "int", "default": 5, "min": 1, "max": 10, "slider": true, "lowLabel": "Slow", "highLabel": "Fast",
+      "help": "How fast long messages scroll. 1 is slowest, 10 is fastest."},
+    "customText": {"label": "My own messages", "type": "strings", "default": [], "maxItems": 8, "itemMaxLen": 64,
+      "help": "Short messages that scroll across the board, such as a club net reminder or a favorite saying. Up to 8, each up to 64 characters. Use the Screens tab to turn the messages screen on."}
+  },
+  "system": {
+    "updateChannel": {"label": "Software updates", "type": "enum", "default": "stable",
+      "enum": [{"v": "stable", "l": "Stable (recommended)"}, {"v": "beta", "l": "Beta (test versions first)"}],
+      "help": "Stable is for everyday use. Beta gets new versions earlier but may have rough edges."},
+    "pagePassword": {"label": "Password for this page", "type": "secret", "default": "", "maxLen": 32,
+      "help": "Optional. If you set one, the board asks for it before it lets you save anything. The user name is admin. The password is never shown here. Remove it to turn the check off."}
+  }
+}
