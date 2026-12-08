@@ -1,0 +1,13 @@
+.pio/
+.vscode/
+node_modules/
+.wrangler/
+.dev.vars
+*.env
+__pycache__/
+.DS_Store
+firmware/.pio/
+firmware/sim/build/
+tools/mockups/out/
+*.pyc
+.claude/settings.local.json
