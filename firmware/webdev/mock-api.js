@@ -19,7 +19,8 @@ var framesReady = framesP.then(function (f) {
   frames = f && f.frames && f.frames.length ? f.frames.map(function (x) {
     var bin = atob(x.rgb565), u = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-    return { name: x.name, screen: x.screen, main: x.main !== false, data: u };
+    return { name: x.name, screen: x.screen, main: x.main !== false, page: typeof x.page === 'number' ? x.page : null,
+      pulse: !!x.pulse, ms: x.ms || 0, data: u };
   }) : null;
   // The registered screens come from the firmware itself (sb-sim --dump-frames), so the mock never drifts.
   if (f && f.screens && f.screens.length) {
@@ -162,16 +163,42 @@ function masked() {
   return s;
 }
 
-/* ----- rotation (what is "on the board") ----- */
+/* ----- rotation (what is "on the board"), mirroring core/rotation + registry paging ----- */
+var PAGE_MIN_MS = 4000, DEMO_DWELL_MS = 6000, PULSE_FOR_MS = 10000;
+// The frames a screen shows in turn: its page frames (sb-sim --dump-frames "page"), sorted by page.
+function pageFrames(id) {
+  if (!frames) return [];
+  return frames.filter(function (f) { return f.screen === id && f.page !== null && !f.pulse; })
+    .sort(function (a, b) { return a.page - b.page; });
+}
+function sequenceMs(pf) { return pf.reduce(function (a, f) { return a + f.ms; }, 0); }   // the boot greeting
+// How long a screen stays: pages split the dwell, at least 4 s a page; one page keeps its dwell.
+function screenMs(id, dwellMs) {
+  var pf = pageFrames(id);
+  if (pf.length && pf[0].ms) return sequenceMs(pf);
+  var n = Math.max(1, pf.length);
+  return n === 1 ? dwellMs : Math.max(Math.floor(dwellMs / n), PAGE_MIN_MS) * n;
+}
+function dwellOf(id) {
+  var c = settings.screens.filter(function (x) { return x.id === id; })[0];
+  return (c ? c.dwell : 8) * 1000;
+}
+// { id, ms: time on this screen, dwell: ms }
 function currentScreen() {
   var now = Date.now();
-  if (showNow && now < showNow.until) return showNow.id;
+  if (showNow && now < showNow.until) return { id: showNow.id, ms: now - showNow.since, dwell: dwellOf(showNow.id) };
+  if (demo) {
+    var names = SCREENS.map(function (s) { return s.id; }).filter(function (id) { return !frames || frames.some(function (f) { return f.screen === id; }); });
+    var steps = names.map(function (id) { return id === 'boot' ? screenMs(id, 0) + 1000 : screenMs(id, DEMO_DWELL_MS); });
+    var tot = steps.reduce(function (a, b) { return a + b; }, 0), td = (now - t0) % Math.max(1, tot);
+    for (var j = 0; j < names.length; j++) { if (td < steps[j]) return { id: names[j], ms: td, dwell: DEMO_DWELL_MS }; td -= steps[j]; }
+  }
   var list = settings.screens.filter(function (s) { return s.enabled; });
-  if (demo) { var names = SCREENS.map(function (s) { return s.id; }).filter(function (id) { return !frames || frames.some(function (f) { return f.screen === id; }); }); return names[Math.floor(now / 4000) % names.length]; }
-  if (!list.length) return 'clock';
-  var total = list.reduce(function (a, s) { return a + s.dwell; }, 0), t = (now - t0) / 1000 % total;
-  for (var i = 0; i < list.length; i++) { if (t < list[i].dwell) return list[i].id; t -= list[i].dwell; }
-  return list[0].id;
+  if (!list.length) return { id: 'clock', ms: now - t0, dwell: 20000 };
+  var lens = list.map(function (s) { return screenMs(s.id, s.dwell * 1000); });
+  var total = lens.reduce(function (a, b) { return a + b; }, 0), t = (now - t0) % total;
+  for (var i = 0; i < list.length; i++) { if (t < lens[i]) return { id: list[i].id, ms: t, dwell: list[i].dwell * 1000 }; t -= lens[i]; }
+  return { id: list[0].id, ms: 0, dwell: list[0].dwell * 1000 };
 }
 
 /* ----- placeholder frame (used when frames.json is absent) ----- */
@@ -218,12 +245,34 @@ function placeholder(screen) {
   }
   return buf;
 }
+// The frame for this moment: the page (or boot stage) for the time on screen, and the dim half of an alert pulse
+// during the first 10 s (600 ms full, 400 ms dim).
 function currentFrame() {
-  var s = currentScreen();
+  var cur = currentScreen(), s = cur.id;
   if (frames) {
-    if (testPattern) return placeholder(s);
-    var m = frames.filter(function (f) { return f.screen === s && f.main; });
-    if (m.length) return m[Math.floor(Date.now() / 1500) % m.length].data;
+    if (testPattern) {
+      var tp = pageFrames('test');
+      if (tp.length) return tp[Math.floor((Date.now() - testPattern) / 5000) % tp.length].data;
+      return placeholder(s);
+    }
+    var pf = pageFrames(s);
+    if (pf.length) {
+      var f = pf[0];
+      if (pf[0].ms) {   // timed sequence: holds the last frame
+        var t = cur.ms;
+        for (var i = 0; i < pf.length; i++) { f = pf[i]; if (t < pf[i].ms) break; t -= pf[i].ms; }
+        return f.data;
+      }
+      var pageMs = pf.length === 1 ? cur.dwell : Math.max(Math.floor(cur.dwell / pf.length), PAGE_MIN_MS);
+      f = pf[Math.floor(cur.ms / pageMs) % pf.length];
+      if (cur.ms < PULSE_FOR_MS && cur.ms % 1000 >= 600) {
+        var dim = frames.filter(function (x) { return x.screen === s && x.pulse && x.page === f.page; })[0];
+        if (dim) return dim.data;
+      }
+      return f.data;
+    }
+    var m = frames.filter(function (x) { return x.screen === s && x.main; });
+    if (m.length) return m[0].data;
     return frames[Math.floor(Date.now() / 1500) % frames.length].data;
   }
   return placeholder(s);
@@ -254,7 +303,7 @@ function route(method, path, body, schema) {
     if (path === '/api/status') return json({
       fw: FW, channel: settings.system.updateChannel, uptimeS: Math.floor((Date.now() - t0) / 1000),
       wifi: { ssid: 'HomeNetwork', rssi: -58, ip: '192.168.1.57' }, time: { source: 'ntp', epoch: Math.floor(Date.now() / 1000) },
-      screen: currentScreen(), demo: demo, testPattern: testPattern, safeMode: false, feeds: feeds(), heapFree: 142000
+      screen: currentScreen().id, demo: demo, testPattern: !!testPattern, safeMode: false, feeds: feeds(), heapFree: 142000
     });
     if (path === '/api/frame') return new Response(currentFrame().slice().buffer, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
     if (path === '/api/backup') { var b = clone(settings); delete b.system.pagePassword; delete b.logbook.qrzKey; return new Response(JSON.stringify(b, null, 2), { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename=shack-board-settings.json' } }); }
@@ -271,10 +320,10 @@ function route(method, path, body, schema) {
     if ((m = path.match(/^\/api\/screen\/([^/]+)\/show$/))) {
       var id = decodeURIComponent(m[1]), sc = settings.screens.filter(function (s) { return s.id === id; })[0];
       if (!sc) return json({ ok: false, error: 'unknown screen' }, 404);
-      showNow = { id: id, until: Date.now() + sc.dwell * 1000 }; return json({ ok: true });
+      showNow = { id: id, since: Date.now(), until: Date.now() + screenMs(id, sc.dwell * 1000) }; return json({ ok: true });
     }
     if (path === '/api/demo') { demo = !!(body && body.on); return json({ ok: true, on: demo }); }
-    if (path === '/api/test-pattern') { testPattern = !!(body && body.on); return json({ ok: true, on: testPattern }); }
+    if (path === '/api/test-pattern') { testPattern = body && body.on ? Date.now() : false; return json({ ok: true, on: !!testPattern }); }
     if (path === '/api/update/check') return json({ started: true });
     if (path === '/api/reboot') return json({ ok: true });
     if (path === '/api/factory-reset') return body && body.confirm === 'RESET' ? json({ ok: true }) : json({ ok: false, error: 'confirm must be RESET' }, 400);

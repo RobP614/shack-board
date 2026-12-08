@@ -323,9 +323,14 @@ static void renderLoop(bool ansi) {
 }
 
 // ---------------------------------------------------------------- --dump-frames
-// Every registered screen with the demo fixture data (main: the web mock shows these for "what is on the board"),
-// plus variants: other settings, other data, the other half of a flash.
+// The web mock's preview frames. Kinds:
+//   page frames : every page of every registered screen with the demo fixture data ("page": 0-based). The mock cycles
+//                 them within the screen's dwell like the rotation; the page-1 frame is also "main": true.
+//                 "ms" (boot only) = how long that frame shows (the greeting is a timed sequence, not pages).
+//   pulse frames: the dim half of an alert pulse for a page ("pulse": true), shown 400 ms of each second for 10 s.
+//   variants    : other settings or data, no "page" (for the frame gallery and review).
 typedef void (*DataTweak)(DataStore &);
+enum DumpKind { PAGE, PULSE, VARIANT };
 struct DumpCase {
   const char *name;
   const char *screen;
@@ -333,8 +338,10 @@ struct DumpCase {
   int64_t epoch;
   TimeSource source;
   uint32_t msInScreen;
-  bool main;
+  int page;
+  DumpKind kind;
   DataTweak tweak;            // changes to the demo data (nullptr = none)
+  uint32_t showMs;            // boot sequence only
 };
 
 static void wxCode(DataStore &d, int code, bool day) {
@@ -345,80 +352,114 @@ static void wxCode(DataStore &d, int code, bool day) {
 static int dumpFrames(const std::string &out) {
   static const int64_t SUMMER = 1782938040;   // 2026-07-01 20:34 UTC = 4:34P EDT
   static const int64_t T = DEMO_EPOCH;
+  static const int64_t DAY = DEMO_EPOCH - 6 * 3600;   // 10:34 EST: bands with the day ratings
   static const TimeSource N = TimeSource::Ntp;
   static const DumpCase cases[] = {
-      {"clock", "clock", nullptr, T, N, 0, true, nullptr},
-      {"clock_24h", "clock", "{\"station\":{\"clock24\":true}}", T, N, 0, false, nullptr},
-      {"clock_local", "clock", "{\"station\":{\"bigTime\":\"local\"}}", T, N, 0, false, nullptr},
-      {"clock_local_24h", "clock", "{\"station\":{\"bigTime\":\"local\",\"clock24\":true}}", T, N, 0, false, nullptr},
-      {"clock_green", "clock", "{\"display\":{\"theme\":\"green\"}}", T, N, 0, false, nullptr},
-      {"clock_white", "clock", "{\"display\":{\"theme\":\"white\"}}", T, N, 0, false, nullptr},
-      {"clock_summer", "clock", nullptr, SUMMER, N, 0, false, nullptr},
-      {"clock_notime", "clock", nullptr, T, TimeSource::None, 0, false, nullptr},
-      {"boot_0", "boot", nullptr, T, N, 0, true, nullptr},
-      {"boot_1", "boot", nullptr, T, N, 900, true, nullptr},
-      {"boot_2", "boot", nullptr, T, N, 1800, true, nullptr},
-      {"test", "test", nullptr, T, N, 0, true, nullptr},
-      {"weather_now", "weather_now", nullptr, T, N, 0, true, nullptr},
-      {"wx_clear_day", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 0, true); }},
-      {"wx_clear_night", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 0, false); }},
-      {"wx_partly_day", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 2, true); }},
-      {"wx_partly_night", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 2, false); }},
-      {"wx_cloudy", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 3, true); }},
-      {"wx_fog", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 45, true); }},
-      {"wx_drizzle", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 53, true); }},
-      {"wx_snow", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 73, true); }},
-      {"wx_thunder", "weather_now", nullptr, T, N, 0, false, [](DataStore &d) { wxCode(d, 95, true); }},
-      {"weather_si", "weather_now", "{\"location\":{\"units\":\"si\"},\"station\":{\"clock24\":true}}", T, N, 0, false,
+      {"clock", "clock", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"clock_big", "clock", "{\"display\":{\"clockStyle\":\"big\"}}", T, N, 0, 0, VARIANT, nullptr, 0},
+      {"clock_24h", "clock", "{\"station\":{\"clock24\":true}}", T, N, 0, 0, VARIANT, nullptr, 0},
+      {"clock_local", "clock", "{\"station\":{\"bigTime\":\"local\"}}", T, N, 0, 0, VARIANT, nullptr, 0},
+      {"clock_big_local", "clock", "{\"display\":{\"clockStyle\":\"big\"},\"station\":{\"bigTime\":\"local\"}}", T, N,
+       0, 0, VARIANT, nullptr, 0},
+      {"clock_green", "clock", "{\"display\":{\"theme\":\"green\"}}", T, N, 0, 0, VARIANT, nullptr, 0},
+      {"clock_white", "clock", "{\"display\":{\"theme\":\"white\"}}", T, N, 0, 0, VARIANT, nullptr, 0},
+      {"clock_summer", "clock", nullptr, SUMMER, N, 0, 0, VARIANT, nullptr, 0},
+      {"clock_notime", "clock", nullptr, T, TimeSource::None, 0, 0, VARIANT, nullptr, 0},
+      {"boot_0", "boot", nullptr, T, N, 0, 0, PAGE, nullptr, BOOT_STAGE_MS},
+      {"boot_1", "boot", nullptr, T, N, 900, 1, PAGE, nullptr, BOOT_STAGE_MS},
+      {"boot_2", "boot", nullptr, T, N, 1800, 2, PAGE, nullptr, BOOT_STAGE_MS},
+      {"boot_end", "boot", nullptr, T, N, 2700, 3, PAGE, nullptr, BOOT_END_MS},
+      {"test", "test", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"test_p2", "test", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"test_p3", "test", nullptr, T, N, 0, 2, PAGE, nullptr, 0},
+      {"test_p4", "test", nullptr, T, N, 0, 3, PAGE, nullptr, 0},
+      {"weather_now", "weather_now", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"weather_now_p2", "weather_now", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"wx_clear", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 0, true); }, 0},
+      {"wx_clear_night", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 0, false); }, 0},
+      {"wx_partly", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 2, true); }, 0},
+      {"wx_partly_night", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 2, false); }, 0},
+      {"wx_cloudy", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 3, true); }, 0},
+      {"wx_fog", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 45, true); }, 0},
+      {"wx_drizzle", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 53, true); }, 0},
+      {"wx_snow", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 73, true); }, 0},
+      {"wx_thunder", "weather_now", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { wxCode(d, 95, true); }, 0},
+      {"weather_si", "weather_now", "{\"location\":{\"units\":\"si\"},\"station\":{\"clock24\":true}}", T, N, 0, 0,
+       VARIANT,
        [](DataStore &d) {
          d.wx.siUnits = true;
-         d.wx.cur.t = 1;
+         d.wx.cur.t = -12;
          d.wx.cur.wind = 19;
-       }},
-      {"forecast", "forecast", nullptr, T, N, 0, true, nullptr},
-      {"forecast_kinds", "forecast", nullptr, T, N, 0, false,
+       },
+       0},
+      {"weather_hot", "weather_now", nullptr, T, N, 0, 1, VARIANT,
+       [](DataStore &d) {
+         wxCode(d, 0, true);
+         d.wx.cur.t = 104;
+         d.wx.cur.rh = 100;
+       },
+       0},
+      {"forecast", "forecast", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"forecast_kinds", "forecast", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) {
          d.wx.daily[0].code = 71;
          d.wx.daily[1].code = 95;
          d.wx.daily[2].code = 45;
-       }},
-      {"sun_moon", "sun_moon", nullptr, T, N, 0, true, nullptr},
-      {"sun_moon_24h", "sun_moon", "{\"station\":{\"clock24\":true}}", T, N, 0, false, nullptr},
-      {"night_sky", "night_sky", nullptr, T, N, 0, true, nullptr},
-      {"night_nogo", "night_sky", nullptr, T, N, 0, false,
+         d.wx.daily[1].hi = -12;
+       },
+       0},
+      {"sun_moon", "sun_moon", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"sun_moon_p2", "sun_moon", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"sun_moon_24h", "sun_moon", "{\"station\":{\"clock24\":true}}", T, N, 0, 0, VARIANT, nullptr, 0},
+      {"night_sky", "night_sky", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"night_sky_p2", "night_sky", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"night_nogo", "night_sky", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) {
          for (int i = 0; i < NIGHT_HOURS; i++) d.wx.cloud[i] = 85;
          d.wx.cloudAvg = 85;
-       }},
-      {"night_unknown", "night_sky", nullptr, T, N, 0, false,
+       },
+       0},
+      {"night_unknown", "night_sky", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) {
          for (int i = 0; i < NIGHT_HOURS; i++) d.wx.cloud[i] = -1;
          d.wx.cloudAvg = -1;
-       }},
-      {"bands", "bands", nullptr, T, N, 0, true, nullptr},
-      {"bands_unknown", "bands", nullptr, T, N, 0, false,
+       },
+       0},
+      {"bands", "bands", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"bands_p2", "bands", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"bands_day", "bands", nullptr, DAY, N, 0, 0, VARIANT, nullptr, 0},
+      {"bands_day_p2", "bands", nullptr, DAY, N, 0, 1, VARIANT, nullptr, 0},
+      {"bands_unknown", "bands", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) {
          d.bands.sfi = d.bands.k = d.bands.a = -1;
          memset(d.bands.day, 0, sizeof d.bands.day);
          memset(d.bands.night, 0, sizeof d.bands.night);
-       }},
-      {"severe", "severe", nullptr, T, N, 0, true, nullptr},
-      {"severe_off", "severe", nullptr, T, N, 700, true, nullptr},
-      {"severe_amber", "severe", nullptr, T, N, 0, false,
+       },
+       0},
+      {"severe", "severe", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"severe_p2", "severe", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"severe_dim", "severe", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"severe_p2dim", "severe", nullptr, T, N, 700, 1, PULSE, nullptr, 0},
+      {"severe_amber", "severe", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) {
          snprintf(d.alerts.a[0].event, sizeof d.alerts.a[0].event, "WIND CHILL ADVISORY");
          d.alerts.a[0].sev = 2;
          d.alerts.a[0].ends = 0;
-       }},
-      {"space", "space", nullptr, T, N, 0, true, nullptr},
-      {"space_off", "space", nullptr, T, N, 700, true, nullptr},
-      {"space_red", "space", nullptr, T, N, 0, false,
+       },
+       0},
+      {"severe_tstorm", "severe", nullptr, T, N, 0, 0, VARIANT,
+       [](DataStore &d) { snprintf(d.alerts.a[0].event, sizeof d.alerts.a[0].event, "SEVERE THUNDERSTORM WARNING"); }, 0},
+      {"space", "space", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"space_p2", "space", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"space_dim", "space", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"space_red", "space", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) {
          d.space.kp = 8.3f;
          d.space.g = 4;
          snprintf(d.space.xray, sizeof d.space.xray, "X1.0");
          d.space.r = 3;
-       }},
+       },
+       0},
   };
   JsonDocument doc;
   JsonArray frames = doc["frames"].to<JsonArray>();
@@ -447,7 +488,8 @@ static int dumpFrames(const std::string &out) {
     DataStore data;
     demoFeedData(data, c.epoch);
     if (c.tweak) c.tweak(data);
-    const ScreenCtx ctx{st.get(), clk, data, c.msInScreen, true};
+    ScreenCtx ctx{st.get(), clk, data, c.msInScreen, true};
+    ctx.page = c.page;
     Frame f;
     f.clear();
     d->render(f, ctx);
@@ -456,8 +498,32 @@ static int dumpFrames(const std::string &out) {
     JsonObject o = frames.add<JsonObject>();
     o["name"] = c.name;
     o["screen"] = c.screen;
-    o["main"] = c.main;
+    o["main"] = c.kind == PAGE && c.page == 0;
+    if (c.kind != VARIANT) o["page"] = c.page;
+    if (c.kind == PULSE) o["pulse"] = true;
+    if (c.showMs) o["ms"] = c.showMs;
     o["rgb565"] = base64Encode(rgb565, sizeof rgb565);
+  }
+  // every page of every screen must be in the dump (the mock animates them)
+  {
+    SettingsStore st;
+    Clock clk;
+    clk.epoch = DEMO_EPOCH;
+    clk.source = TimeSource::Ntp;
+    DataStore data;
+    demoFeedData(data, DEMO_EPOCH);
+    const ScreenCtx ctx{st.get(), clk, data, 0, true};
+    for (size_t i = 0; i < nScreens; i++) {
+      if (all[i] == &SCREEN_BOOT) continue;
+      for (int p = 0; p < screenPages(all[i], ctx); p++) {
+        bool have = false;
+        for (const DumpCase &c : cases) have |= c.kind == PAGE && c.page == p && !strcmp(c.screen, all[i]->id);
+        if (!have) {
+          fprintf(stderr, "dump: screen %s page %d has no frame; add it to the cases\n", all[i]->id, p + 1);
+          return 1;
+        }
+      }
+    }
   }
   for (size_t i = 0; i < nScreens; i++) {
     if (!covered[i]) {
@@ -484,6 +550,7 @@ static int dumpFrames(const std::string &out) {
       o["optionsSchema"] = all[i]->optionsSchema;
       o["available"] = all[i]->available(ctx);
       o["enabledByDefault"] = screenEnabledByDefault(all[i]->id);
+      o["pages"] = screenPages(all[i], ctx);
     }
   }
   std::string json;
