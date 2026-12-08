@@ -1,0 +1,412 @@
+// W2MXL Shack Board firmware, Phase 1: panel, WiFi setup portal, NTP + RTC clock, settings on LittleFS, the setup
+// page web server + API, OTA skeleton (update-now + nightly window), crash guard, clock / boot / test-pattern screens,
+// demo mode. Everything drawn and decided lives in src/core (portable, tested natively and run by the Mac
+// simulator); this file and src/hal wire it to the ESP32. Loop structure and serial commands follow the Bills Board.
+#include <Arduino.h>
+#include <WiFi.h>
+#include <esp_wifi.h>
+#include <string.h>
+
+#include <string>
+
+#include "config.h"
+#include "core/api.h"
+#include "core/app.h"
+#include "core/brightness.h"
+#include "hal/display.h"
+#include "hal/health.h"
+#include "hal/net.h"
+#include "hal/ota.h"
+#include "hal/rtc.h"
+#include "hal/storage.h"
+#include "hal/timekeeper.h"
+#include "hal/watchdog.h"
+#include "hal/web.h"
+
+#ifndef SB_DEMO
+#define SB_DEMO 0   // -DSB_DEMO=1 boots straight into demo mode (pio env "demo")
+#endif
+
+static App app;
+static Frame shown;              // what is on the panel now (present only on change)
+static bool haveShown = false;
+static bool displayOk = false;
+static uint32_t lastTickMs = 0;
+static const uint32_t TICK_MS = 50;
+
+// Serial calibration (w): full white at calLevel, never above the cap.
+static bool calibrating = false;
+static uint8_t calLevel = CAL_START;
+
+// Night dimming: the target comes from the settings + clock, the fader walks the panel there over ~2 s.
+// `+` / `-` outside calibration take manual control until `x`.
+static BrightnessFader fader;
+static bool faderStarted = false;
+static bool manualBrightness = false;
+
+// Requests from the API, acted on in the loop after the reply has gone out.
+static uint32_t rebootAtMs = 0, factoryResetAtMs = 0;
+static bool updateCheckRequested = false;
+static const uint32_t ACTION_DELAY_MS = 1500;
+
+static int pct(uint8_t b) { return (b * 100 + 127) / 255; }
+
+// ---------------------------------------------------------------- platform for core/api
+static void applyRuntimeSettings(const Settings &s) {
+  otaSetConfig(s.updateChannel.c_str(), s.tzRule);
+}
+
+class BoardPlatform : public Platform {
+ public:
+  PlatformStatus status() override {
+    PlatformStatus st;
+    st.wifiUp = netConnected();
+    st.ssid = WiFi.SSID().c_str();
+    st.ip = WiFi.localIP().toString().c_str();
+    st.rssi = st.wifiUp ? WiFi.RSSI() : 0;
+    st.uptimeS = healthUptimeS();
+    st.heapFree = ESP.getFreeHeap();
+    st.safeMode = healthSafeMode();
+    st.clock = timeNow();
+    return st;
+  }
+  bool saveSettings(const std::string &json) override {
+    const bool ok = storageSaveSettings(json);
+    if (!ok) Serial.println("settings: SAVE FAILED (storage)");
+    return ok;
+  }
+  void requestReboot() override { rebootAtMs = millis() + ACTION_DELAY_MS; }
+  void requestFactoryReset() override { factoryResetAtMs = millis() + ACTION_DELAY_MS; }
+  void requestUpdateCheck() override { updateCheckRequested = true; }
+  void settingsApplied(const Settings &before, const Settings &after) override {
+    Serial.println("settings: saved from the setup page");
+    applyRuntimeSettings(after);
+    if (before.hostname != after.hostname) {
+      netSetHostname(after.hostname.c_str());
+      webHostnameChanged();
+    }
+  }
+};
+static BoardPlatform platform;
+
+static void loadSettings() {
+  std::string json;
+  if (!storageReadSettings(json)) {
+    Serial.println("settings: no settings.json yet, using defaults");
+    storageSaveSettings(app.settings.toJson(SettingsJson::File));
+    return;
+  }
+  const SettingsStore::LoadResult r = app.settings.load(json.data(), json.size());
+  if (r.parseError) {
+    Serial.println("settings: settings.json is not valid JSON");
+    storageQuarantineSettings();
+    storageSaveSettings(app.settings.toJson(SettingsJson::File));
+    return;
+  }
+  for (const SettingsError &e : r.errors)
+    Serial.printf("settings: %s: %s (default used)\n", e.key.c_str(), e.msg.c_str());
+  if (r.migrated) Serial.println("settings: migrated to the current version");
+  if (r.needsSave) storageSaveSettings(app.settings.toJson(SettingsJson::File));
+}
+
+// ---------------------------------------------------------------- serial
+static void printHelp() {
+  Serial.println("Commands:");
+  Serial.println("  h          help");
+  Serial.println("  s          status: screen, WiFi, time, brightness, storage");
+  Serial.println("  S          health: uptime, reset reason, heap, loop gap, crash counters, safe mode");
+  Serial.println("  d          toggle demo mode: every screen, fake clock, no network needed");
+  Serial.println("  t          toggle the test pattern (pixel strokes, fonts, color bars: first light)");
+  Serial.println("  w          calibration: full-screen white, up to BRIGHTNESS_CAP");
+  Serial.println("  + / -      brightness up / down (step 8, max = cap); pauses night dimming until x");
+  Serial.println("  c          show the cap and the day/night levels");
+  Serial.println("  x          exit calibration / test pattern / demo; resume automatic brightness");
+  Serial.println("  i          I2C scan + RTC status");
+  Serial.println("  v          version, channel, running partition, OTA state");
+  Serial.println("  u          check for a firmware update now (Enter); u! forces past the guards (Enter)");
+  Serial.println("  W          erase saved WiFi and reboot into the setup portal (same as BOOT held 5 s)");
+  Serial.println("  R          reboot");
+#ifdef SB_DEV_TOOLS
+  Serial.println("  P / H      dev only: panic reset / hang the loop 40 s (watchdog + crash guard tests)");
+#endif
+}
+
+static void printBanner() {
+  Serial.println();
+  Serial.println("=== W2MXL Shack Board ===");
+  Serial.printf("firmware %s, build channel %s%s\n", FW_VERSION, SB_CHANNEL, SB_DEMO ? " [demo build]" : "");
+  Serial.printf("flash %u MB, PSRAM %u MB, free heap %u\n", (unsigned)(ESP.getFlashChipSize() / (1024 * 1024)),
+                (unsigned)(ESP.getPsramSize() / (1024 * 1024)), (unsigned)ESP.getFreeHeap());
+  Serial.printf("panel %dx%d, ROTATE_180=%d, BRIGHTNESS_CAP=%u (%d%%)\n", PANEL_W, PANEL_H, (int)ROTATE_180,
+                (unsigned)BRIGHTNESS_CAP, pct(BRIGHTNESS_CAP));
+  printHelp();
+}
+
+static void printStatus() {
+  char buf[220];
+  const Settings &s = app.settings.get();
+  Serial.printf("screen=%s demo=%d test=%d safe=%s brightness=%u%s (day %u, night %u)\n", app.screenId().c_str(),
+                (int)app.demo(), (int)app.testPattern(), healthSafeMode() ? "ACTIVE" : "off", currentBrightness(),
+                manualBrightness ? " (manual, x resumes auto)" : "", s.brightDay, s.brightNight);
+  netDescribe(buf, sizeof buf);
+  Serial.println(buf);
+  timeDescribe(buf, sizeof buf);
+  Serial.println(buf);
+  storageDescribe(buf, sizeof buf);
+  Serial.println(buf);
+  Serial.printf("call=%s tz=%s web=%s uptime=%us heap=%u\n", s.call.c_str(), s.tz.c_str(),
+                webRunning() ? "on" : "off", (unsigned)healthUptimeS(), (unsigned)ESP.getFreeHeap());
+}
+
+static void showCalibration() {
+  setBrightnessRaw(calLevel > BRIGHTNESS_CAP ? BRIGHTNESS_CAP : calLevel);
+  Frame f;
+  f.clear(0xFFFFFF);
+  displayPresent(f);
+  haveShown = false;
+  Serial.printf("brightness=%u (%d%%)\n", calLevel, pct(calLevel));
+}
+
+static void leaveOverrides() {
+  if (calibrating) {
+    setBrightnessCapped(BRIGHTNESS_CAP);
+    Serial.printf("calibration off; brightness restored to cap %u\n", BRIGHTNESS_CAP);
+  }
+  calibrating = false;
+  app.setTestPattern(false);
+  app.setDemo(false, millis());
+  fader.jumpTo(currentBrightness());   // auto dimming fades on from whatever is on the panel now
+  manualBrightness = false;
+  haveShown = false;
+  Serial.println("back to the normal rotation, automatic brightness");
+}
+
+static void calStep(int delta) {
+  if (!calibrating) {
+    int v = (int)currentBrightness() + delta;
+    if (v < CAL_MIN) v = CAL_MIN;
+    setBrightnessCapped((uint8_t)v);
+    fader.jumpTo(currentBrightness());
+    manualBrightness = true;
+    Serial.printf("screen brightness=%u (%d%%), cap %u (automatic day/night paused; x resumes)\n", currentBrightness(),
+                  pct(currentBrightness()), BRIGHTNESS_CAP);
+    return;
+  }
+  int v = (int)calLevel + delta;
+  if (v < CAL_MIN) v = CAL_MIN;
+  if (v > CAL_MAX) v = CAL_MAX;
+  calLevel = (uint8_t)v;
+  showCalibration();
+}
+
+static void handleLine(char *line) {   // "u" or "u!"
+  char *arg = line + 1;
+  while (*arg == ' ') arg++;
+  char *end = arg + strlen(arg);
+  while (end > arg && (end[-1] == ' ' || end[-1] == '\r')) *--end = 0;
+  if (!*arg) otaRequestCheck(false);
+  else if (!strcmp(arg, "!")) otaRequestCheck(true);
+  else Serial.println("usage: u | u!");
+}
+
+static void handleChar(char c) {
+  switch (c) {
+    case 'h': case '?': printHelp(); break;
+    case 's': printStatus(); break;
+    case 'S': healthPrintSummary(); break;
+#ifdef SB_DEV_TOOLS
+    // Dev-board-only fault injection for testing the watchdog and the crash fallback (not in gift builds).
+    case 'P':
+      Serial.println("dev: abort() -> panic reset (counts as a crash)");
+      Serial.flush();
+      abort();
+      break;
+    case 'H':
+      Serial.println("dev: hanging the loop task for 40 s (task watchdog should reset at 30 s)");
+      Serial.flush();
+      { const uint32_t t0 = millis(); while (millis() - t0 < 40000) { } }
+      Serial.println("dev: hang ended WITHOUT a watchdog reset (unexpected)");
+      break;
+#endif
+    case 'd':
+      if (calibrating) leaveOverrides();
+      app.setDemo(!app.demo(), millis());
+      haveShown = false;
+      Serial.println(app.demo() ? "demo on (d again to stop)" : "demo off");
+      break;
+    case 't':
+      if (calibrating) leaveOverrides();
+      app.setTestPattern(!app.testPattern());
+      haveShown = false;
+      Serial.println(app.testPattern() ? "test pattern on (t again or x to stop): first three bars must be RED GREEN BLUE"
+                                       : "test pattern off");
+      break;
+    case 'w':
+      if (!calibrating) {
+        calibrating = true;
+        calLevel = CAL_START;
+        Serial.println("calibration: full white, max = BRIGHTNESS_CAP (raise the cap only with a USB meter, < 2.5 A)");
+      }
+      showCalibration();
+      break;
+    case '+': case '=': calStep(CAL_STEP); break;
+    case '-': case '_': calStep(-(int)CAL_STEP); break;
+    case 'c': {
+      const Settings &s = app.settings.get();
+      Serial.printf("BRIGHTNESS_CAP=%u (%d%%), day=%u night=%u, current=%u (%d%%)\n", BRIGHTNESS_CAP, pct(BRIGHTNESS_CAP),
+                    s.brightDay, s.brightNight, currentBrightness(), pct(currentBrightness()));
+      break;
+    }
+    case 'x': leaveOverrides(); break;
+    case 'i': {
+      char buf[200];
+      i2cScan(buf, sizeof buf);
+      Serial.println(buf);
+      timeDescribe(buf, sizeof buf);
+      Serial.println(buf);
+      break;
+    }
+    case 'v': otaPrintInfo(); break;
+    case 'W': netEraseAndReboot(); break;
+    case 'R':
+      Serial.println("rebooting");
+      Serial.flush();
+      ESP.restart();
+      break;
+    case '\r': case '\n': case ' ': break;
+    default: Serial.printf("unknown command '%c' (h for help)\n", c); break;
+  }
+}
+
+// Single keys act immediately (the monitor sends each keystroke); 'u' starts a line that ends at Enter. Reading
+// only what is available never blocks, so a host that closes the port (tools/serial_cmd.py) cannot stall the loop.
+static void pollSerial() {
+  static char line[16];
+  static size_t len = 0;
+  static bool lineMode = false;
+  while (Serial.available()) {
+    const char c = (char)Serial.read();
+    if (!lineMode) {
+      if (c == 'u') {
+        lineMode = true;
+        len = 0;
+        line[len++] = c;
+        Serial.print(c);
+      } else {
+        handleChar(c);
+      }
+      continue;
+    }
+    if (c == '\n' || c == '\r') {
+      Serial.println();
+      line[len] = 0;
+      lineMode = false;
+      handleLine(line);
+    } else if ((c == 8 || c == 127) && len > 1) {
+      len--;
+      Serial.print("\b \b");
+    } else if (c >= 32 && len < sizeof line - 1) {
+      line[len++] = c;
+      Serial.print(c);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- drawing
+static void presentIfChanged() {
+  if (!displayOk) return;
+  if (!haveShown || memcmp(app.frame.rgb, shown.rgb, sizeof shown.rgb) != 0) {
+    displayPresent(app.frame);
+    memcpy(shown.rgb, app.frame.rgb, sizeof shown.rgb);
+    haveShown = true;
+  }
+  otaNoteScreenPresented();   // rollback gate: this image has drawn a real screen
+}
+
+static void applyAutoBrightness(uint32_t now, const Clock &clock) {
+  if (calibrating || manualBrightness) return;
+  const uint8_t target = app.brightnessTarget(clock);
+  if (!faderStarted) {   // first pass: no fade
+    fader.begin(target);
+    faderStarted = true;
+  }
+  const uint8_t v = fader.update(target, now);
+  if (v != currentBrightness()) setBrightnessCapped(v);
+}
+
+static void drawFrame(uint32_t now) {
+  int otaPct = 0;
+  if (otaUpdating(&otaPct)) app.setOverlay(Overlay::Updating, otaPct);
+  else if (netPortalOpen()) app.setOverlay(Overlay::WifiSetup);
+  else if (healthSafeMode()) app.setOverlay(Overlay::SafeMode);
+  else app.setOverlay(Overlay::None);
+  const Clock clock = timeNow();
+  app.tick(now, clock);
+  applyAutoBrightness(now, clock);
+  presentIfChanged();
+}
+
+static void runPendingActions(uint32_t now) {
+  if (updateCheckRequested) {
+    updateCheckRequested = false;
+    otaRequestCheck(false);
+  }
+  if (factoryResetAtMs && (int32_t)(now - factoryResetAtMs) >= 0) {
+    Serial.println("factory reset: erasing settings and WiFi, rebooting into the setup portal");
+    storageEraseSettings();
+    netEraseAndReboot();   // does not return
+  }
+  if (rebootAtMs && (int32_t)(now - rebootAtMs) >= 0) {
+    Serial.println("rebooting (requested from the setup page)");
+    Serial.flush();
+    ESP.restart();
+  }
+}
+
+// ---------------------------------------------------------------- Arduino
+void setup() {
+  Serial.begin(115200);
+  healthBegin();   // classify this boot's reset reason and update the crash record (RTC memory) right away
+  wdtBegin();      // 30 s task watchdog; this (loop) task is subscribed, the OTA task subscribes itself
+  delay(1500);     // give the USB-CDC host a moment to attach so the banner is seen
+  printBanner();
+  healthLogBoot();
+
+  displayOk = displayBegin();
+  // No panel is no reason to stop: WiFi, the setup page and OTA keep working, so a fix can still arrive.
+  if (!displayOk) Serial.println("ERROR: display init failed (DMA buffer allocation?) - continuing without the panel");
+
+  storageBegin();
+  loadSettings();
+  const Settings &s = app.settings.get();
+  Serial.printf("station %s, tz %s, hostname %s.local, update channel %s\n", s.call.c_str(), s.tz.c_str(),
+                s.hostname.c_str(), s.updateChannel.c_str());
+
+  timeBegin();              // RTC -> system clock if its time is valid
+  netBegin(s.hostname.c_str());
+  applyRuntimeSettings(s);
+  otaBegin();               // rollback gate + nightly / update-now task
+  webBegin(&app, &platform);
+
+  app.begin(millis(), !healthSafeMode());   // the power-on greeting plays first (not in safe mode)
+  if (SB_DEMO && !healthSafeMode()) app.setDemo(true, millis());
+  drawFrame(millis());
+}
+
+void loop() {
+  wdtFeed();
+  wdtSupervise();   // aborts if the OTA task has been stuck in a network call too long
+  const uint32_t now = millis();
+  healthLoop(now);
+  pollSerial();
+  netLoop();
+  if (netConnected()) timeStartNtp();
+  timeLoop();
+  webLoop();
+  runPendingActions(now);
+  if (!calibrating && now - lastTickMs >= TICK_MS) {
+    lastTickMs = now;
+    drawFrame(now);
+  }
+  delay(5);
+}
