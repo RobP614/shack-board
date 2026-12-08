@@ -23,6 +23,7 @@
 #include "core/frame.h"
 #include "core/minire.h"
 #include "core/ota_policy.h"
+#include "core/pcf85063.h"
 #include "core/rotation.h"
 #include "core/schema_gen.h"
 #include "core/screens/registry.h"
@@ -1891,6 +1892,31 @@ static void test_feed_age() {
   TEST_ASSERT_EQUAL_INT64(-1, feedAgeS(f, T_MOCK - 100));   // clock behind the data
 }
 
+static void test_pcf85063_codec() {
+  uint8_t r[PCF_TIME_REGS];
+  TEST_ASSERT_TRUE(pcfEncode(T_MOCK, r));   // 2026-12-07 21:34:00 Monday
+  const uint8_t want[PCF_TIME_REGS] = {0x00, 0x34, 0x21, 0x07, 1, 0x12, 0x26};
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(want, r, PCF_TIME_REGS);
+  int64_t e = 0;
+  TEST_ASSERT_TRUE(pcfDecode(r, e));
+  TEST_ASSERT_EQUAL_INT64(T_MOCK, e);
+  for (int64_t t : {(int64_t)946684800, (int64_t)1709251199, (int64_t)4102444799}) {   // 2000, leap day, 2099
+    TEST_ASSERT_TRUE(pcfEncode(t, r));
+    TEST_ASSERT_TRUE(pcfDecode(r, e));
+    TEST_ASSERT_EQUAL_INT64(t, e);
+  }
+  TEST_ASSERT_FALSE(pcfEncode(946684799, r));   // 1999: out of the chip's range
+  // oscillator-stop flag = not valid (never set, battery flat); garbage rejected
+  uint8_t os[PCF_TIME_REGS] = {0x80, 0x34, 0x21, 0x07, 1, 0x12, 0x26};
+  TEST_ASSERT_FALSE(pcfDecode(os, e));
+  uint8_t bad1[PCF_TIME_REGS] = {0x5A, 0x34, 0x21, 0x07, 1, 0x12, 0x26};   // 0x5A not BCD
+  TEST_ASSERT_FALSE(pcfDecode(bad1, e));
+  uint8_t feb31[PCF_TIME_REGS] = {0x00, 0x00, 0x00, 0x31, 0, 0x02, 0x26};
+  TEST_ASSERT_FALSE(pcfDecode(feb31, e));
+  uint8_t ff[PCF_TIME_REGS] = {0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  TEST_ASSERT_FALSE(pcfDecode(ff, e));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_clock_matches_mockup);
@@ -1962,5 +1988,6 @@ int main() {
   RUN_TEST(test_brightness_quiet_hours);
   RUN_TEST(test_brightness_fader);
   RUN_TEST(test_feed_age);
+  RUN_TEST(test_pcf85063_codec);
   return UNITY_END();
 }
