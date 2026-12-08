@@ -3,19 +3,24 @@
 PlatformIO project (Arduino framework, pioarduino platform) for the Waveshare ESP32-S3-RGB-Matrix
 (N32R16: 32 MB flash, 16 MB PSRAM) driving the 64x32 P3 HUB75 panel. Phase 1: panel, WiFi setup portal,
 NTP + RTC clock, settings on LittleFS, the setup page and its API, OTA skeleton, crash guard, and the
-clock / boot / test-pattern screens. The source of truth is `docs/SPEC.md` and `docs/ARCHITECTURE.md`.
+clock / boot / test-pattern screens. Phase 2: relay feeds (weather, NWS alerts, band conditions, space weather),
+sun / moon / grayline / aurora math, and the weather_now, forecast, sun_moon, night_sky, bands, severe and space
+screens. The source of truth is `docs/SPEC.md` and `docs/ARCHITECTURE.md`.
 
 ```
 include/        config.h (every tunable), pins.h (HUB75 + I2C pin map)
 src/core/       portable C++17: no Arduino headers. Settings, time zones, screens, rotation, demo, the HTTP API,
-                OTA decisions, crash guard. Built by the firmware, the native tests AND the Mac simulator.
-src/hal/        ESP32-only glue: display, net (WiFi), rtc + timekeeper, storage (LittleFS), web, ota, watchdog, health
+                OTA decisions, crash guard, astro (sun/moon/grid), feeds (parsing, schedule, backoff, freshness).
+                Built by the firmware, the native tests AND the Mac simulator.
+src/hal/        ESP32-only glue: display, net (WiFi), rtc + timekeeper, storage (LittleFS), web, ota, fetch (relay
+                feeds), watchdog, health
 src/main.cpp    setup()/loop() and the serial commands
 data/           the setup web app (compiled into the app image at build time; owned by the web side, see webdev/)
 webdev/         schema.json (the ONE settings schema), mock API, frames.json (preview frames from the simulator)
-sim/            Mac simulator (plain Makefile, clang)
-test/           native Unity tests (+ generated golden frames / tz cases in test/gen)
-tools/          version.py, gen_schema.py (+ pre-script), gen_fonts.py, gen_expected.py, gen_tz_cases.py, serial_cmd.py
+sim/            Mac simulator (plain Makefile, clang, libcurl); sim/fixtures = hand-written relay payloads
+test/           native Unity tests (+ generated golden frames, tz / astro cases, fixtures in test/gen)
+tools/          version.py, gen_schema.py (+ pre-script), gen_fonts.py, gen_icons.py, gen_expected.py, gen_tz_cases.py,
+                gen_astro_cases.py, gen_fixtures.py, serial_cmd.py
 ```
 
 ## Build, test, simulate
@@ -25,12 +30,25 @@ cd firmware
 pio run -e dev                 # bench board: beta channel, dev tools (serial P / H fault injection)
 pio run -e gift                # Dad's board: stable channel, no dev tools
 pio run -e demo                # like dev, boots straight into demo mode
-pio test -e native             # host tests (golden frames, settings, time zones, API, OTA policy, ...)
+pio test -e native             # host tests (golden frames, settings, time zones, API, OTA policy, astro, feeds, ...)
 
 cd sim && make run             # simulator: http://localhost:8064 (setup page + full API + live preview)
 ./sb-sim --ansi                # also draws the panel in the terminal
+./sb-sim --fixtures fixtures   # feeds from sim/fixtures (default: ../../relay/test/fixtures/board, the relay's own)
+./sb-sim --relay http://localhost:8788   # live feeds from `cd relay && npx wrangler dev --port 8788`
 make frames                    # rewrite ../webdev/frames.json (commit it when screens change)
 ```
+
+The simulator runs the same core `FeedRunner` as the board. Offline (the default) it serves `<feed>.json`, else the
+first `<feed>_*.json`, from the fixtures folder with every timestamp moved to "now", so alerts stay in effect; wx
+files are US units and are converted when the Location tab says Celsius. Set a grid square (Station tab) or a
+latitude/longitude (Location tab) first: weather and alerts need a location. `--relay` accepts plain http (for
+`wrangler dev`); the board itself only ever uses HTTPS.
+
+`make frames` writes every registered screen with the demo data (`main: true`, what the web mock shows), variants
+(weather icons, other settings, flash on/off, no-go, unknown data) and a `screens` list with the same fields as
+`GET /api/screens`. `webdev/mock-api.js` takes its screen list from there, so the mock never drifts from the
+firmware. Rebuild the one-file demo with `python3 webdev/build_standalone.py` (writes `webdev/dist/setup-demo.html`).
 
 Every build also runs `tools/gen_webassets.py`: it gzips each file in `data/` into `src/hal/webassets_gen.*`
 (gitignored; rewritten only when `data/` changes, and checked byte-for-byte against `data/` after every run).
@@ -44,9 +62,16 @@ Golden frames and font tables are generated from the Python mockup code in `tool
 
 ```sh
 tools/.venv/bin/python firmware/tools/gen_fonts.py       # src/core/fonts_gen.* from fonts.py + ham.py overrides
+tools/.venv/bin/python firmware/tools/gen_icons.py      # src/core/icons_gen.* (weather, forecast, moon icons)
 tools/.venv/bin/python firmware/tools/gen_expected.py    # test/gen/expected_frames.h from the mockups
 python3 firmware/tools/gen_tz_cases.py                   # test/gen/tz_cases.h from the Mac's tz database
+python3 firmware/tools/gen_astro_cases.py                # test/gen/astro_cases.h from USNO tables (network, once)
+python3 firmware/tools/gen_fixtures.py                   # test/gen/fixtures.h from relay + sim fixtures
 ```
+
+Mockups for the Phase 2 screens are in `assets/mockups/raw/` (`weather_now`, `forecast`, `night_sky`, `bands`, and
+the new designs `sun_moon_raw.png`, `severe_raw.png` + `severe.gif`, `space_raw.png` + `space.gif`), with LED
+previews in `assets/mockups/led/`. Regenerate with `tools/.venv/bin/python tools/mockups/ham.py`.
 
 ## Flash over USB
 
@@ -80,7 +105,7 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 
 ## Serial commands
 
-`h` help, `s` status, `S` health, `d` demo on/off, `t` test pattern on/off, `w` full-white calibration,
+`h` help, `s` status (includes one feeds line: relay URL, polls, failures, each feed's age and last error), `S` health, `d` demo on/off, `t` test pattern on/off, `w` full-white calibration,
 `+` / `-` brightness (never above the cap), `c` cap and levels, `x` back to normal, `i` I2C scan + RTC,
 `v` version / partition / OTA state, `u` + Enter check for an update (`u!` forces), `W` forget WiFi,
 `R` reboot. Dev builds only: `P` panic reset, `H` hang the loop 40 s (watchdog test).
@@ -97,13 +122,22 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 - **Settings**: `/settings.json` on LittleFS. A file that is not JSON is kept as `/settings.bad.json` and defaults
   are used; a bad single key falls back to its default. Saves go to `/settings.tmp`, then rename; if only
   `/settings.tmp` exists at boot (power cut mid-save), it is loaded and saved back.
-- **OTA**: manifest `https://github.com/RobP614/shack-board/releases/download/channels/<channel>.json`. Nightly from
+- **Feeds**: a FreeRTOS task on core 0 (`hal/fetch.cpp`) polls the relay (`SB_RELAY_BASE` in `config.h`) one feed at
+  a time over HTTPS with the core CA bundle (never insecure), each GET under the 75 s block guard. Poll rates follow
+  the relay's `poll` (never below 5 min for weather/space, 1 min for alerts, 10 min for bands); failures back off
+  10/20/40/60 s; WiFi returning polls everything at once. Old data is kept with its age; a screen drops out when its
+  data is older than 2 h (weather), 15 min (alerts), 6 h (bands) or 1 h (space). The loop task and the fetch task
+  share `app.data` / `app.settings` under one recursive mutex (`DataLock`).
+- **Alert screens** (severe, space) go first in the rotation and interrupt it when they newly come on.
+- **OTA**: manifest from the relay (`/v1/firmware/<channel>.json`) first; on any non-2xx or a bad body it falls back
+  to `https://github.com/RobP614/shack-board/releases/download/channels/<channel>.json`. Nightly from
   03:00 + random 0-45 min in `station.tz`, retries until 04:30; owner update-now switch checked every 5 min
-  (`.github/workflows/update-now.yml`). A new image must draw a screen and get one good manifest poll within 20 min
-  or it rolls back; a version is given up after 3 installs that never validated.
+  (`.github/workflows/update-now.yml`). A new image must draw a screen and get one good relay poll (a feed, or the
+  relay's manifest) within 20 min or it rolls back; a version is given up after 3 installs that never validated.
 - **Crash guard**: 3 abnormal resets in 10 min = safe mode (safe-mode screen; WiFi, setup page and OTA keep running);
   normal again after 30 min without a crash.
-- **Watchdog**: 30 s task watchdog; long network calls in the OTA task step off it under a 75 s supervised limit.
+- **Watchdog**: 30 s task watchdog; long network calls in the OTA and fetch tasks step off it under a 75 s
+  supervised limit.
 
 ## First light checklist (Friday)
 
@@ -127,6 +161,11 @@ Everything below is **UNVERIFIED** on the P3 panel and this exact board until ch
 9. **WiFi portal**: join W2MXL-BOARD from a phone, pick the network; the board reboots onto it. Then open
    `http://w2mxl.local/`, save the Station tab, and watch the preview follow the panel.
 10. **BOOT 5 s** reopens the portal. **Settings survive** a reboot (`R`) and a reflash.
+11. **Relay over TLS** (needs the relay deployed): set the grid square, then press `s`. The feeds line should show
+    `polls` rising, `fails=0` and `wx=ok`, `bands=ok`, `space=ok` within a minute. `fails` rising with `-1` errors =
+    TLS / CA bundle or DNS problem; `404` = wrong `SB_RELAY_BASE`. The setup page status line shows the same ages.
+12. **Weather screens**: weather_now, forecast, sun_moon and night_sky show up in the rotation; check sunrise and
+    sunset against a published table for the location (they should agree within a minute).
 
 ## What we reused from the Bills Board, and what changed
 
@@ -145,17 +184,19 @@ Copied and adapted (no cross-repo imports):
 
 Changed or new:
 
-- **No relay yet**: "one good poll" for the OTA rollback gate is one good manifest fetch; the board fetches
-  manifests straight from the GitHub "channels" release. Game/kickoff guards removed.
+- **Relay**: `shack-relay` (this repo's `relay/`) with feed paths per ARCHITECTURE section 7. "One good poll" for
+  the OTA rollback gate is one good relay poll; manifests come from the relay first, the GitHub "channels" release
+  as fallback. Game/kickoff guards removed.
 - **Nightly OTA window follows `station.tz`** (a POSIX rule evaluated in core) instead of hard-coded Eastern time.
 - **Settings**: new. One JSON file on LittleFS, generated from `webdev/schema.json`, with validation, migration,
   unknown keys kept, secrets masked, all-or-nothing POST.
-- **Web server**: new. The built-in Arduino `WebServer` (synchronous, driven from the loop task, so no locking and no
-  extra library) serving the embedded setup page plus `core/api.cpp`; mDNS `<hostname>.local`.
+- **Web server**: new. The built-in Arduino `WebServer` (synchronous, driven from the loop task, no extra library)
+  serving the embedded setup page plus `core/api.cpp`; mDNS `<hostname>.local`. It runs under the same data lock as
+  the fetch task.
 - **Deviation from SPEC section 8** ("served from LittleFS"): the setup page lives in the app image (gzipped at
   build time), so every OTA update also updates it, and LittleFS holds only settings, which therefore survive any
   reflash or update. The simulator still serves `firmware/data/` from disk for a fast edit-reload loop.
 - **RTC**: new (PCF85063A behind `RtcChip`; Bills had no RTC).
 - **Core layer is fully portable** and also runs in the Mac simulator, so the API and screens are identical on both.
-- **Health**: Bills' soak statistics (relay counters) left out until there is a feed task.
+- **Health**: Bills' soak statistics left out; the feeds line in `s` has the poll and failure counters.
 - **Screens**: registry + rotation + demo with a fake clock (Bills chose screens from game state).
