@@ -392,7 +392,9 @@ def decode_call(call="K9ABC", snr="-07"):
     is at 2x, or B8 when 2x is wider than 62 px (compound calls). The report is left out: the call is the news."""
     pages = []
     for suf, on in (('', True), ('_dim', False)):
-        cv = Canvas(); bar(cv, YEL35 if on else pct35(YEL35)); ctext(cv, "CALLING YOU", ROW[0], WHT)
+        # "CALLING YOU" is 63 px in B8: a 3 px word gap (not the 4 px space) makes it 62, x 1..62 (edge rule)
+        cv = Canvas(); bar(cv, YEL35 if on else pct35(YEL35))
+        cv.text("CALLING", 1, ROW[0], WHT); cv.text("YOU", 1 + tw("CALLING") + 3, ROW[0], WHT)
         if tw(call, B8, 2) <= 62: ctext(cv, call, 13, YEL, B8, scale=2)
         else: ctext(cv, call, 17, YEL)
         pages.append((suf, cv, 600 if on else 400))
