@@ -1,0 +1,58 @@
+{
+  "v": 1,
+  "ts": 1796699820,
+  "poll": 600,
+  "stale": false,
+  "cur": {
+    "t": 42,
+    "feels": 34,
+    "rh": 57,
+    "wind": 8,
+    "gust": 24,
+    "dir": "WNW",
+    "code": 0,
+    "day": false
+  },
+  "daily": [
+    {
+      "dow": "MON",
+      "hi": 66,
+      "lo": 40,
+      "code": 63,
+      "pop": 100
+    },
+    {
+      "dow": "TUE",
+      "hi": 47,
+      "lo": 35,
+      "code": 3,
+      "pop": 0
+    },
+    {
+      "dow": "WED",
+      "hi": 48,
+      "lo": 35,
+      "code": 3,
+      "pop": 0
+    }
+  ],
+  "night": {
+    "cloud": [
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "cloudAvg": 0
+  },
+  "utcOffset": -18000
+}

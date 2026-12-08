@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "ts": 1796699820,
+  "poll": 180,
+  "stale": false,
+  "alerts": [
+    {
+      "event": "FLOOD WARNING",
+      "sev": "Severe",
+      "urg": "Immediate",
+      "onset": 1796692680,
+      "ends": 0
+    },
+    {
+      "event": "HIGH WIND WATCH",
+      "sev": "Severe",
+      "urg": "Future",
+      "onset": 1796756400,
+      "ends": 1796842800
+    }
+  ]
+}
