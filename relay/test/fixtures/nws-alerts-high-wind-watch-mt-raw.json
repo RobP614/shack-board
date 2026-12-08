@@ -1,0 +1,157 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "@vocab": "https://api.weather.gov/ontology#"
+        }
+    ],
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.18f32c1022f285091a177e075788d563588b7ecf.003.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.18f32c1022f285091a177e075788d563588b7ecf.003.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.18f32c1022f285091a177e075788d563588b7ecf.003.1",
+                "areaDesc": "Eastern Toole and Liberty; Eastern Pondera and Eastern Teton; Western and Central Chouteau County; Bears Paw Mountains and Southern Blaine; Cascade County below 5000ft; Judith Basin County and Judith Gap; Fergus County below 4500ft; Upper Blackfoot and MacDonald Pass; Gates of the Mountains; Little Belt and Highwood Mountains; Helena Valley; Big Belt, Bridger and Castle Mountains",
+                "geocode": {
+                    "SAME": [
+                        "030101",
+                        "030051",
+                        "030073",
+                        "030099",
+                        "030015",
+                        "030041",
+                        "030005",
+                        "030013",
+                        "030045",
+                        "030027",
+                        "030049",
+                        "030059",
+                        "030007",
+                        "030031"
+                    ],
+                    "UGC": [
+                        "MTZ304",
+                        "MTZ309",
+                        "MTZ310",
+                        "MTZ311",
+                        "MTZ312",
+                        "MTZ313",
+                        "MTZ314",
+                        "MTZ315",
+                        "MTZ316",
+                        "MTZ317",
+                        "MTZ319",
+                        "MTZ320"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/MTZ304",
+                    "https://api.weather.gov/zones/forecast/MTZ309",
+                    "https://api.weather.gov/zones/forecast/MTZ310",
+                    "https://api.weather.gov/zones/forecast/MTZ311",
+                    "https://api.weather.gov/zones/forecast/MTZ312",
+                    "https://api.weather.gov/zones/forecast/MTZ313",
+                    "https://api.weather.gov/zones/forecast/MTZ314",
+                    "https://api.weather.gov/zones/forecast/MTZ315",
+                    "https://api.weather.gov/zones/forecast/MTZ316",
+                    "https://api.weather.gov/zones/forecast/MTZ317",
+                    "https://api.weather.gov/zones/forecast/MTZ319",
+                    "https://api.weather.gov/zones/forecast/MTZ320"
+                ],
+                "references": [
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f71d7271b1fc872bd5eafdb774abd5604927098a.003.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.f71d7271b1fc872bd5eafdb774abd5604927098a.003.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-07T11:17:00-07:00"
+                    },
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f71d7271b1fc872bd5eafdb774abd5604927098a.004.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.f71d7271b1fc872bd5eafdb774abd5604927098a.004.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-07T11:17:00-07:00"
+                    },
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6259b0bfbfefd6d55f9d46dfbd7633c5c650ea28.002.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.6259b0bfbfefd6d55f9d46dfbd7633c5c650ea28.002.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-07T00:19:00-07:00"
+                    },
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6259b0bfbfefd6d55f9d46dfbd7633c5c650ea28.003.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.6259b0bfbfefd6d55f9d46dfbd7633c5c650ea28.003.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-07T00:19:00-07:00"
+                    }
+                ],
+                "sent": "2026-12-07T14:59:00-07:00",
+                "effective": "2026-12-07T14:59:00-07:00",
+                "onset": "2026-12-08T12:00:00-07:00",
+                "expires": "2026-12-08T06:00:00-07:00",
+                "ends": "2026-12-09T12:00:00-07:00",
+                "status": "Actual",
+                "messageType": "Update",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Possible",
+                "urgency": "Future",
+                "event": "High Wind Watch",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Great Falls MT",
+                "headline": "High Wind Watch issued December 7 at 2:59PM MST until December 9 at 12:00PM MST by NWS Great Falls MT",
+                "description": "* WHAT...Westerly winds 30 to 40 mph with gusts up to 65 mph\npossible. The wind direction will become more northwesterly late\nTuesday night into Wednesday morning.\n\n* WHERE...Portions of central and north central Montana.\n\n* WHEN...From Tuesday afternoon through Wednesday morning.\n\n* IMPACTS...Damaging winds could blow down trees and power lines.\nWidespread power outages are possible. Travel could be difficult,\nespecially for high profile vehicles.\n\n* ADDITIONAL DETAILS...A second period of strong winds is expected\nWednesday night into Friday.",
+                "instruction": "Monitor the latest forecasts and warnings for updates.",
+                "response": "Prepare",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "NPWTFX"
+                    ],
+                    "WMOidentifier": [
+                        "WWUS75 KTFX 072159"
+                    ],
+                    "NWSheadline": [
+                        "HIGH WIND WATCH REMAINS IN EFFECT FROM TUESDAY AFTERNOON THROUGH WEDNESDAY MORNING"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.CON.KTFX.HW.A.0035.261208T1900Z-261209T1900Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-09T12:00:00-07:00"
+                    ],
+                    "expiredReferences": [
+                        "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.4c7dcf4904a466a1ac11574b0c78313c54af420c.001.1,2026-12-06T13:30:00-07:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "HWA"
+                    ],
+                    "NationalWeatherService": [
+                        "HWA"
+                    ]
+                }
+            }
+        }
+    ],
+    "title": "Current watches, warnings, and advisories for 47.5 N, 111.3 W",
+    "updated": "2026-12-08T03:13:34+00:00"
+}

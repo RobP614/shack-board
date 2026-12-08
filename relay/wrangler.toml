@@ -1,0 +1,8 @@
+name = "shack-relay"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+[vars]
+# GitHub repo whose release tagged "channels" holds the OTA manifests beta.json / stable.json
+# (written by CI). Served at /v1/firmware/<channel>.json.
+FW_REPO = "RobP614/shack-board"

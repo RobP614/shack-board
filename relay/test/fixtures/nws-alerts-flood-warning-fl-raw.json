@@ -1,0 +1,127 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "@vocab": "https://api.weather.gov/ontology#"
+        }
+    ],
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.798c586f17848f9cc0e4471509295a5c9c307d3f.001.1",
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -81.23,
+                            28.7
+                        ],
+                        [
+                            -81.39,
+                            28.9
+                        ],
+                        [
+                            -81.31,
+                            28.93
+                        ],
+                        [
+                            -81.17,
+                            28.79
+                        ],
+                        [
+                            -81.23,
+                            28.7
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.798c586f17848f9cc0e4471509295a5c9c307d3f.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.798c586f17848f9cc0e4471509295a5c9c307d3f.001.1",
+                "areaDesc": "Seminole, FL",
+                "geocode": {
+                    "SAME": [
+                        "012117"
+                    ],
+                    "UGC": [
+                        "FLC117"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/county/FLC117"
+                ],
+                "references": [
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.0765fdcc39b3453683fa98fc3b04737d472a9b14.001.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.0765fdcc39b3453683fa98fc3b04737d472a9b14.001.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-07T11:22:00-05:00"
+                    }
+                ],
+                "sent": "2026-12-07T20:18:00-05:00",
+                "effective": "2026-12-07T20:18:00-05:00",
+                "onset": "2026-12-07T20:18:00-05:00",
+                "expires": "2026-12-08T12:00:00-05:00",
+                "ends": null,
+                "status": "Actual",
+                "messageType": "Update",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Observed",
+                "urgency": "Immediate",
+                "event": "Flood Warning",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Melbourne FL",
+                "headline": "Flood Warning issued December 7 at 8:18PM EST by NWS Melbourne FL",
+                "description": "...The Flood Warning continues for the following rivers in Florida...\n\nSt Johns River Near Sanford affecting Seminole County.\n\n.Prior heavy rainfall working through the St Johns River basin caused\nwater levels at Sanford to exceed the previous record flood stage.\nThe river is forecast to continue to decline very slowly, and it will\nbe several weeks before levels drop below Major Flood Stage.\n\nFor the St. Johns River...including Sanford...Major flooding is\nforecast.\n\n* WHAT...Major flooding is occurring and forecast. The crest around\n9.24 feet on December 1, 2026, exceeded the previous flood of\nrecord.\n\n* WHERE...St Johns River near Sanford.\n\n* WHEN...Until further notice.\n\n* IMPACTS...At 9.0 feet, Flooding becomes more significant to the\nSanford waterfront area. Water approaches low lying areas on the\nwaterfront.\n\n* ADDITIONAL DETAILS...\n- At 7:30 PM EST Monday the stage was 9.0 feet.\n- Bankfull stage is 4.2 feet.\n- Recent Activity...The maximum river stage in the 24 hours ending\nat 7:30 PM EST Monday was 9.1 feet.\n- Forecast...The river is expected to decline very slowly to around\n8.7 feet next week, and remain in Major Flood Stage for the\nseveral weeks.\n- Flood stage is 5.5 feet.\n- http://www.weather.gov/safety/flood",
+                "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nMotorists should not attempt to drive around barricades or drive cars\nthrough flooded areas.\n\nCaution is urged when walking near riverbanks.\n\nAdditional information is available at www.weather.gov.\n\nThe next statement will be issued Tuesday afternoon at noon EST.",
+                "response": "Avoid",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "FLSMLB"
+                    ],
+                    "WMOidentifier": [
+                        "WGUS82 KMLB 080118"
+                    ],
+                    "NWSheadline": [
+                        "FLOOD WARNING REMAINS IN EFFECT UNTIL FURTHER NOTICE"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.CON.KMLB.FL.W.0010.000000T0000Z-000000T0000Z/"
+                    ],
+                    "expiredReferences": [
+                        "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.bf25d3053b4d925bb33369a555203dc059227dab.001.1,2026-12-06T21:16:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.f66c5c9ed8423d32cf4d6289ed6fc2c5dc6fc190.001.1,2026-12-06T10:38:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.31eba54a00986c4d4ee8d34fa74fa94f0ac6338b.001.1,2026-12-05T20:09:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.b71faa7b14c61c1c4656ae14380a40967e0677e2.001.1,2026-12-05T10:47:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.006e021bb75230c4b391c14c20b0134a5baf4470.001.1,2026-12-04T20:22:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.b86ee3373cc89c0f11d1a86e87668e0bb3e71bc7.001.1,2026-12-04T20:17:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.d73a07a123d8060fa216ed2ccb5ce5fbbad692d0.001.1,2026-12-04T09:45:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.591df81296c615ed6b7c28475e7f736bbba9fe06.001.1,2026-12-03T09:09:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.a852fb0a9a779bf82a4c42e25720ae6b109aa053.001.1,2026-12-03T20:05:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.3c1781a445ac224b5c52b15ed0d5d38142d56876.001.1,2026-12-02T20:29:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.0f24daf3cef72d3d4760b52fa86142dccc1137c8.001.1,2026-12-02T08:43:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.a41694102cfe07be32b0acb453cdb325c47a2163.001.1,2026-12-01T20:01:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.bbffb91a18e98f3162ca9055333d02f660b68dc9.001.1,2026-12-01T13:27:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.d311d5b8b43088084ad65e1ef624a899512a5135.001.1,2026-12-01T09:50:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.282f441161069309ec0e2eac6bb8a52b658c03f0.001.1,2026-11-30T19:48:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.d02e459f70fbdf3f2e519e839940ea2471e661f9.001.1,2026-11-30T09:00:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.2332ef86e8393e5f99e9e9be6e67670daa8b29ee.001.1,2026-11-29T19:39:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.d34faa0d1df6567f712ec806d753d0653a41a2a9.001.1,2026-11-29T08:16:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.fcbc210d50e88f97384b6fced687e3e97221adf2.001.1,2026-11-28T20:29:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.041dc4427e714ae03a683508bf2be1eef212864a.001.1,2026-11-28T08:28:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e8b2c38c9a84de5cfc4c0a5b88c60847cb878316.001.1,2026-11-27T20:47:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.3bfa11dc453338513b85ad753a7562454ffcee9a.001.1,2026-11-27T08:57:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.160c8c8ffd425e02dc126832cf89e52b61e29dae.001.1,2026-11-26T20:47:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.06fc286eb034547be1fd1d14173387b1b79dcd3f.001.1,2026-11-26T08:54:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.f63a1ccc12c929289d335108c6a81a99f0ee81b6.001.1,2026-11-25T20:30:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c4b9c1263bca0d692b9974e5ae8d3e8cd7f57265.001.1,2026-11-25T14:28:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.6884e4e766e2568ea0f8ca00a64727d2cb83e421.001.1,2026-11-25T09:48:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.23070c4dc2cc1be701abb14167bb6e83589562ad.001.1,2026-11-24T20:27:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c6db6cb7fd3030efd7a98e7e413ed3bdc5b447a2.001.1,2026-11-24T11:53:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.9093fd5805d9ed007a31ddba741f1719c9da917e.001.1,2026-11-24T09:29:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.29365daa0462fd3fb00f3ded9d41fa2bcf4552d9.001.1,2026-11-23T20:52:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.2d4b8037008440d8c7607304a8fe098f6ce9f648.001.1,2026-11-23T10:02:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ab28835a25dcb085e7ac37ba54bab64072031577.001.1,2026-11-22T21:29:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.8cf54c16ce26daf03267dc9765377096875981bd.001.1,2026-11-22T14:52:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.bd92fac3a8231f45f90f1b1e98cf82bf8dee294d.001.1,2026-11-22T09:08:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.54d707ba929816c75bd2e216944c0e782533a8f2.001.1,2026-11-21T20:30:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c87a4c49fd0ad32e034b10ff3b1d0346fabf2aa3.001.1,2026-11-21T08:09:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.41c6358dd0ce92693ed4455b06c4aeadee642d0e.001.1,2026-11-21T13:55:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1cb138f2e181c23e22210eeae5af809f99ffeadf.001.1,2026-11-20T21:12:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.7dd45b1d3c9e93a4097a89e8d5b47502bc3e7048.001.1,2026-11-20T14:32:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c8bbda7c5ef010428fd9cd052079d8bca0bd5bab.001.1,2026-11-20T09:12:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.d5fb5dce47005fef2586aa7c6958efb41fcda6ac.001.1,2026-11-19T20:40:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.68b3f72cefef5b2bc2ec6fa24afa8dd7f2bdd21f.001.1,2026-11-19T14:09:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.aefb42c2ace7076b0ff79de76e045bd9491d3e8d.001.1,2026-11-19T08:53:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.35c5ab8377089903e8de15f1492172f66a76ba7e.001.1,2026-11-18T20:12:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.a5d25eb743e99b90e175fa3b90d8c61bf28f9161.001.1,2026-11-18T15:28:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.4e7d1096871e13a3225cd7b40fc6d377cda87cee.001.1,2026-11-18T09:28:00-05:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "FLS"
+                    ],
+                    "NationalWeatherService": [
+                        "FLW"
+                    ]
+                }
+            }
+        }
+    ],
+    "title": "Current watches, warnings, and advisories for 28.8 N, 81.27 W",
+    "updated": "2026-12-08T03:13:34+00:00"
+}
