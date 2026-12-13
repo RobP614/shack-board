@@ -207,7 +207,17 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     return jsonReply(d);
   }
   if (post && path == "/api/chime-test") {
-    if (!pf.chimeTest()) return error(503, "The speaker is not working on this board.");
+    int vol = app.settings.get().volume;   // no body / {} = the saved volume; {"volume":N} tries N without saving it
+    if (!body.empty()) {
+      JsonDocument d;
+      if (deserializeJson(d, body)) return error(400, "Send {\"volume\": 0 to 100}, or nothing to use the saved volume.");
+      if (!d["volume"].isNull()) {
+        if (!d["volume"].is<int>() || d["volume"].is<bool>() || d["volume"].as<int>() < 0 || d["volume"].as<int>() > 100)
+          return error(400, "Volume must be a whole number from 0 to 100.");
+        vol = d["volume"].as<int>();
+      }
+    }
+    if (!pf.chimeTest(vol)) return error(503, "The speaker is not working on this board.");
     return okReply();
   }
   if (post && path == "/api/reboot") {

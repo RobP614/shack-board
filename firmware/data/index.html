@@ -20,6 +20,15 @@
   <section class="card preview">
     <canvas id="preview" width="640" height="320" aria-label="Live picture of what the board is showing"></canvas>
     <p id="statusLine" class="status">Connecting to the board...</p>
+    <div id="volRow" class="volrow" hidden>
+      <label for="volSlider" class="vollab">Chime volume</label>
+      <div class="row nowrap volctl">
+        <input id="volSlider" type="range" min="0" max="100" step="1" value="50" aria-label="Chime volume">
+        <span id="volVal" class="rangeval">50</span>
+        <button id="volTest" class="btn small" type="button">Test</button>
+      </div>
+      <p id="volNote" class="help" hidden></p>
+    </div>
     <div id="pwNudge" class="nudge" hidden>
       <span>No page password yet. Anyone on your home WiFi could change this board's settings.</span>
       <button id="pwSetBtn" class="btn small" type="button">Set one</button>

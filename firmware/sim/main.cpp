@@ -157,8 +157,8 @@ class SimPlatform : public Platform {
     pendingRestartMs = millisNow() + 1500;
   }
   void requestUpdateCheck() override { printf("sim: update check requested (the board would fetch its manifest)\n"); }
-  bool chimeTest() override {
-    printf("sim: test chime requested (the board would play it; the simulator has no speaker)\n");
+  bool chimeTest(int volume) override {
+    printf("sim: test chime requested at volume %d (the board would play it; the simulator has no speaker)\n", volume);
     return true;
   }
   void settingsApplied(const Settings &, const Settings &after) override {

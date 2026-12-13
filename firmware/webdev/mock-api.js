@@ -56,7 +56,7 @@ var settings = {
   contests: { builtin: true, own: [] },
   events: {},
   display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', clockStyle: 'callsign', theme: 'amber', scrollSpeed: 5, customText: [] },
-  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 30, chimeCalling: true, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true }, messages: {},
+  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 50, chimeCalling: true, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true }, messages: {},
   system: { updateChannel: 'stable', pagePassword: '' }
 };
 var testPattern = false, demo = false, showNow = null;
@@ -401,7 +401,13 @@ function route(method, path, body, schema) {
     if (path === '/api/demo') { demo = !!(body && body.on); return json({ ok: true, on: demo }); }
     if (path === '/api/test-pattern') { testPattern = body && body.on ? Date.now() : false; return json({ ok: true, on: !!testPattern }); }
     if (path === '/api/update/check') return json({ started: true });
-    if (path === '/api/chime-test') return json({ ok: true });
+    if (path === '/api/chime-test') {
+      var cv = body && body.volume;
+      if (cv !== undefined && cv !== null && !(typeof cv === 'number' && cv % 1 === 0 && cv >= 0 && cv <= 100)) return json({ ok: false, error: 'Volume must be a whole number from 0 to 100.' }, 400);
+      if (window.__MOCK_NO_SPEAKER__) return json({ ok: false, error: 'The speaker is not working on this board.' }, 503);
+      (window.__MOCK_CHIMES__ = window.__MOCK_CHIMES__ || []).push(cv === undefined ? settings.alerts.volume : cv);
+      return json({ ok: true });
+    }
     if (path === '/api/reboot') return json({ ok: true });
     if (path === '/api/factory-reset') return body && body.confirm === 'RESET' ? json({ ok: true }) : json({ ok: false, error: 'confirm must be RESET' }, 400);
   }

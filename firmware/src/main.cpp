@@ -90,9 +90,8 @@ class BoardPlatform : public Platform {
   void requestReboot() override { rebootAtMs = millis() + ACTION_DELAY_MS; }
   void requestFactoryReset() override { factoryResetAtMs = millis() + ACTION_DELAY_MS; }
   void requestUpdateCheck() override { updateCheckRequested = true; }
-  bool chimeTest() override {   // loop task (web handlers run there)
+  bool chimeTest(int vol) override {   // loop task (web handlers run there)
     if (!audioOk()) return false;
-    const int vol = app.settings.get().volume;
     Serial.printf("chime: test from the setup page (volume %d%s)\n", vol, audioPlay(ChimeKind::Test, vol) ? "" : ", busy: skipped");
     return true;
   }

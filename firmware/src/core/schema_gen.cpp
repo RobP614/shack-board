@@ -70,7 +70,7 @@ const SchemaKey SCHEMA_KEYS[] = {
   {"alerts", "kThreshold", "Geomagnetic storm alert at Kp", SType::Int, "5", true, 1, true, 9, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
   {"alerts", "flareClass", "Solar flare alert at class", SType::Enum, "\"M\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_alerts_flareClass, 3, -1, -1, -1, nullptr, 9, 0, nullptr},
   {"alerts", "chime", "Play chimes", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
-  {"alerts", "volume", "Chime volume", SType::Int, "30", true, 0, true, 100, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "volume", "Chime volume", SType::Int, "50", true, 0, true, 100, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
   {"alerts", "chimeCalling", "Chime when someone calls me", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
   {"alerts", "chimeWatch", "Chime for stations I watch", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
   {"alerts", "chimeNet", "Chime before a net", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
@@ -261,7 +261,7 @@ const char SCHEMA_JSON[] =
   "put reaches this flare class. M and X flares can black out HF on the daylight side of the earth for "
   "minutes to hours.\"},\"chime\":{\"label\":\"Play chimes\",\"type\":\"bool\",\"default\":true,\"help\":\"Master switc"
   "h. Off keeps the board silent whatever the choices below say.\"},\"volume\":{\"label\":\"Chime volume\",\"ty"
-  "pe\":\"int\",\"default\":30,\"min\":0,\"max\":100,\"slider\":true,\"lowLabel\":\"Quiet\",\"highLabel\":\"Loud\",\"help\":"
+  "pe\":\"int\",\"default\":50,\"min\":0,\"max\":100,\"slider\":true,\"lowLabel\":\"Quiet\",\"highLabel\":\"Loud\",\"help\":"
   "\"How loud the chime is. Use Test chime to hear it.\"},\"chimeCalling\":{\"label\":\"Chime when someone cal"
   "ls me\",\"type\":\"bool\",\"default\":true,\"help\":\"A station answers your CQ in WSJT-X.\"},\"chimeWatch\":{\"la"
   "bel\":\"Chime for stations I watch\",\"type\":\"bool\",\"default\":true,\"help\":\"A watched call, country, park"

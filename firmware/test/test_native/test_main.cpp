@@ -830,7 +830,7 @@ static void test_p4_defaults() {
   TEST_ASSERT_TRUE(s.contestsBuiltin);
   TEST_ASSERT_TRUE(s.ownContests.empty());
   TEST_ASSERT_TRUE(s.chime);
-  TEST_ASSERT_EQUAL(30, s.volume);
+  TEST_ASSERT_EQUAL(50, s.volume);
   TEST_ASSERT_TRUE(s.chimeCalling && s.chimeWatch && s.chimeNet && s.chimeSevere && s.chimeMilestone);
   JsonDocument d = parse(SettingsStore().toJson(SettingsJson::File));
   for (const char *p : {"logbook", "spots", "nets", "contests"}) TEST_ASSERT_TRUE_MESSAGE(d[p].is<JsonObject>(), p);
@@ -851,7 +851,7 @@ static void test_p4_old_file_loads_with_defaults() {
   TEST_ASSERT_EQUAL(2240, st.get().wsjtxPort);
   TEST_ASSERT_EQUAL(10000, st.get().milestone);
   TEST_ASSERT_EQUAL(7, (int)st.get().spotBands.size());
-  TEST_ASSERT_EQUAL(30, st.get().volume);
+  TEST_ASSERT_EQUAL(50, st.get().volume);
   TEST_ASSERT_TRUE(st.get().chimeNet);
 }
 
@@ -1059,7 +1059,7 @@ static void test_p4_chimes() {
     TEST_ASSERT_FALSE_MESSAGE(postS(st, bad).ok, bad);
     SettingsStore ld;
     TEST_ASSERT_FALSE_MESSAGE(loadS(ld, bad).errors.empty(), bad);
-    TEST_ASSERT_EQUAL_MESSAGE(30, ld.get().volume, bad);
+    TEST_ASSERT_EQUAL_MESSAGE(50, ld.get().volume, bad);
     TEST_ASSERT_TRUE_MESSAGE(ld.get().chime && ld.get().chimeNet && ld.get().chimeSevere, bad);
   }
   TEST_ASSERT_EQUAL(5, SettingsStore().get().kThreshold);   // the existing alert settings are untouched
@@ -1432,8 +1432,10 @@ class FakePlatform : public Platform {
   void requestUpdateCheck() override { checks++; }
   bool chimeOk = false;
   int chimes = 0;
-  bool chimeTest() override {
+  int lastChimeVol = -1;
+  bool chimeTest(int volume) override {
     chimes++;
+    lastChimeVol = volume;
     return chimeOk;
   }
   void settingsApplied(const Settings &, const Settings &) override { applied++; }
@@ -1599,6 +1601,31 @@ static void test_api_status_frame_screens_and_actions() {
   TEST_ASSERT_EQUAL(404, call(app, pf, "GET", "/api/nope").status);
   TEST_ASSERT_EQUAL(405, call(app, pf, "DELETE", "/api/settings").status);
   TEST_ASSERT_EQUAL(200, call(app, pf, "GET", "/api/status?x=1").status);   // query strings ignored
+}
+
+static void test_p4_chime_test_volume_param() {
+  App app;
+  FakePlatform pf;
+  pf.chimeOk = true;
+  call(app, pf, "POST", "/api/chime-test", "");
+  TEST_ASSERT_EQUAL(50, pf.lastChimeVol);   // no body: the saved volume (default 50)
+  call(app, pf, "POST", "/api/chime-test", "{}");
+  TEST_ASSERT_EQUAL(50, pf.lastChimeVol);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/chime-test", "{\"volume\":80}").status);
+  TEST_ASSERT_EQUAL(80, pf.lastChimeVol);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/chime-test", "{\"volume\":0}").status);
+  TEST_ASSERT_EQUAL(0, pf.lastChimeVol);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/chime-test", "{\"volume\":100}").status);
+  TEST_ASSERT_EQUAL(100, pf.lastChimeVol);
+  TEST_ASSERT_EQUAL(50, app.settings.get().volume);   // trying a volume never saves it
+  TEST_ASSERT_EQUAL(0, pf.saves);
+  const int before = pf.chimes;
+  for (const char *bad : {"{\"volume\":101}", "{\"volume\":-1}", "{\"volume\":\"loud\"}", "{\"volume\":true}", "{\"volume\":12.5}", "not json"}) {
+    HttpReply r = call(app, pf, "POST", "/api/chime-test", bad);
+    TEST_ASSERT_EQUAL_MESSAGE(400, r.status, bad);
+    TEST_ASSERT_TRUE_MESSAGE(parse(r.body)["error"].is<const char *>(), bad);
+  }
+  TEST_ASSERT_EQUAL(before, pf.chimes);   // none of them reached the speaker
 }
 
 static void test_p4_chime_test_route() {
@@ -2543,6 +2570,7 @@ int main() {
   RUN_TEST(test_p4_contests);
   RUN_TEST(test_p4_chimes);
   RUN_TEST(test_p4_chime_test_route);
+  RUN_TEST(test_p4_chime_test_volume_param);
   RUN_TEST(test_p4_schema_shape);
   RUN_TEST(test_minire);
   RUN_TEST(test_minire_schema_patterns);

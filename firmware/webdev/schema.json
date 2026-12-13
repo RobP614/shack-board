@@ -129,7 +129,7 @@
       "enum": [{"v": "C", "l": "C (small, frequent)"}, {"v": "M", "l": "M (medium)"}, {"v": "X", "l": "X (large, rare)"}],
       "help": "The space weather screen comes on when the sun's X-ray output reaches this flare class. M and X flares can black out HF on the daylight side of the earth for minutes to hours."},
     "chime": {"label": "Play chimes", "type": "bool", "default": true, "help": "Master switch. Off keeps the board silent whatever the choices below say."},
-    "volume": {"label": "Chime volume", "type": "int", "default": 30, "min": 0, "max": 100, "slider": true, "lowLabel": "Quiet", "highLabel": "Loud", "help": "How loud the chime is. Use Test chime to hear it."},
+    "volume": {"label": "Chime volume", "type": "int", "default": 50, "min": 0, "max": 100, "slider": true, "lowLabel": "Quiet", "highLabel": "Loud", "help": "How loud the chime is. Use Test chime to hear it."},
     "chimeCalling": {"label": "Chime when someone calls me", "type": "bool", "default": true, "help": "A station answers your CQ in WSJT-X."},
     "chimeWatch": {"label": "Chime for stations I watch", "type": "bool", "default": true, "help": "A watched call, country, park or grid shows up."},
     "chimeNet": {"label": "Chime before a net", "type": "bool", "default": true, "help": "Sounds when the net warning appears."},

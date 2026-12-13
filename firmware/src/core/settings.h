@@ -72,7 +72,7 @@ struct Settings {
   bool compactDecodes = false;  // decodes screen: v1 four-line S5 view instead of the callsign view
   // alerts: chimes (the speaker work is a later step; these are read when it exists)
   bool chime = true;
-  int volume = 30;   // 0-100
+  int volume = 50;   // 0-100
   bool chimeCalling = true, chimeWatch = true, chimeNet = true, chimeSevere = true, chimeMilestone = true;
   // logbook: the board counts on its own (source "manual"); WSJT-X-logged QSOs are added on top of startTotal
   std::string logbookSource = "manual";

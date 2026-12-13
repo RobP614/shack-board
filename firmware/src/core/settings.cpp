@@ -712,7 +712,7 @@ void SettingsStore::rebuild() {
     s.ownContests.push_back(c);
   }
   s.chime = al["chime"] | true;
-  s.volume = al["volume"] | 30;
+  s.volume = al["volume"] | 50;
   s.chimeCalling = al["chimeCalling"] | true;
   s.chimeWatch = al["chimeWatch"] | true;
   s.chimeNet = al["chimeNet"] | true;

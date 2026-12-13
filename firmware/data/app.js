@@ -42,6 +42,7 @@ function setReach(ok, why) {
   $('offline').hidden = !off;
   if (off && why) $('offlineMsg').textContent = why;
   updateNudge();
+  volRowUpdate(false);
 }
 // Returns {ok, status, data}. Throws only when the board cannot be reached.
 function api(method, path, body, raw) {
@@ -59,6 +60,63 @@ function api(method, path, body, raw) {
 
 /* ---------- state ---------- */
 var S = { schema: null, settings: null, screens: null, status: null, tab: null, view: null };
+
+/* ---------- chime test (shared by the main-page volume row and the Alerts tab) ---------- */
+// Plays the test chime at `vol` (0-100) without saving it. cb(kind): 'ok' | 'nospeaker' | 'unsupported' | 'fail' | 'offline'.
+function chimeTest(vol, cb) {
+  api('POST', '/api/chime-test', { volume: vol }).then(function (r) {
+    cb(r.status === 501 ? 'unsupported' : r.status === 503 ? 'nospeaker' : r.ok ? 'ok' : 'fail');
+  }, function () { cb('offline'); });
+}
+var CHIME_MSG = {
+  unsupported: 'The chime is not built into this board yet.',
+  nospeaker: 'The speaker is not working. Check that it is plugged into the board.',
+  fail: 'The board would not play the chime.',
+  offline: 'Could not reach the board.'
+};
+
+/* ---------- chime volume row on the main page ---------- */
+var volSaving = false, speakerBad = false;
+function savedVolume() { var a = S.settings && S.settings.alerts; return a && typeof a.volume === 'number' ? a.volume : 50; }
+function volRowUpdate(fromSettings) {
+  var row = $('volRow'); if (!row) return;
+  var al = S.settings && S.settings.alerts;
+  row.hidden = !al || fails >= 2;
+  if (!al) return;
+  var sl = $('volSlider');
+  if (fromSettings && !volSaving && document.activeElement !== sl) { sl.value = savedVolume(); $('volVal').textContent = sl.value; }
+  var audioBad = speakerBad || (S.status && S.status.audio && S.status.audio.ok === false);
+  var note = $('volNote');
+  var msg = audioBad ? 'Speaker not working — check it is plugged in' : al.chime === false ? 'Chimes are off (Alerts tab)' : '';
+  note.textContent = msg; note.hidden = !msg; note.className = 'help' + (audioBad ? ' warn' : '');
+}
+function volRowInit() {
+  var sl = $('volSlider'), val = $('volVal');
+  sl.addEventListener('input', function () { val.textContent = sl.value; });
+  function play() {
+    chimeTest(parseInt(sl.value, 10), function (k) {
+      if (k === 'ok') { speakerBad = false; volRowUpdate(false); return; }
+      if (k === 'nospeaker') { speakerBad = true; volRowUpdate(false); return; }
+      toast(CHIME_MSG[k], true);
+    });
+  }
+  sl.addEventListener('change', function () {
+    var v = parseInt(sl.value, 10);
+    play();
+    volSaving = true;
+    api('POST', '/api/settings', { alerts: { volume: v } }).then(function (r) {
+      volSaving = false;
+      var d = r.data;
+      if (d && d.settings && !(d.errors || []).length) {
+        S.settings = d.settings;
+        if (S.view && S.view.external) S.view.external('alerts', 'volume', d.settings.alerts.volume);
+        volRowUpdate(true);
+        toast('Saved — on the board now');
+      } else { toast('Not saved. The board did not accept that volume.', true); }
+    }, function () { volSaving = false; toast('Could not reach the board. The volume was not saved.', true); });
+  });
+  $('volTest').addEventListener('click', play);
+}
 
 /* ---------- page password nudge ---------- */
 // Shown only while the board is reachable and reports no page password. "Not now" hides it for 30 days.
@@ -148,7 +206,7 @@ function feedBits(feeds) {
 }
 function statusPoll() {
   return api('GET', '/api/status').then(function (r) {
-    if (r.ok && r.data) { setReach(true); S.status = r.data; renderStatusLine(); statusListeners.forEach(function (f) { f(r.data); }); }
+    if (r.ok && r.data) { setReach(true); S.status = r.data; renderStatusLine(); volRowUpdate(false); statusListeners.forEach(function (f) { f(r.data); }); }
     else setReach(false);
   }, function () { setReach(false, 'Check that it is plugged in and on your Wi-Fi. Trying again every few seconds.'); });
 }
@@ -324,6 +382,15 @@ function FormView(tab) {
   self.dirty = function () { return !same(values, base); };
   self.root = root;
 
+  // Another part of the page saved `key` (the main-page volume row): follow it, but never overwrite an unsaved edit of that field.
+  self.external = function (sec, key, v) {
+    if (sec !== section || !(key in base)) return;
+    var untouched = same(values[key], base[key]);
+    base[key] = v;
+    if (untouched) { values[key] = v; rebuild(); }
+    markDirty();
+  };
+
   function markDirty() { if (saveBtn) { note.textContent = self.dirty() ? 'You have changes that are not saved yet.' : ''; } updateDot(); }
 
   function field(key) {
@@ -367,7 +434,7 @@ function FormView(tab) {
       if (!d) { toast('The board did not understand that. Nothing was saved.', true); return; }
       var errors = d.errors || [];
       if (d.settings) {
-        S.settings = d.settings; updateNudge();
+        S.settings = d.settings; updateNudge(); volRowUpdate(true);
         base = clone(d.settings[section] || {});
         // keep what was typed for fields with problems, take the board's value for the rest
         Object.keys(base).forEach(function (k) { if (!errors.some(function (e) { return String(e.key).split('.').pop() === k; })) values[k] = clone(base[k]); });
@@ -658,20 +725,18 @@ function contestsLayout(L) {
 function alertsLayout(L) {
   var testBtn = h('button', { class: 'btn', type: 'button', onclick: function () {
     testBtn.disabled = true;
-    api('POST', '/api/chime-test', {}).then(function (r) {
+    var v = parseInt(L.values.volume, 10);
+    chimeTest(isNaN(v) ? savedVolume() : v, function (k) {
       testBtn.disabled = false;
-      if (r.status === 501) toast('The chime is not built into this board yet.', true);
-      else if (r.status === 503) toast('The speaker is not working. Check that it is plugged into the board.', true);
-      else if (r.ok) toast('Playing the chime now');
-      else toast('The board would not play the chime.', true);
-    }, function () { testBtn.disabled = false; toast('Could not reach the board.', true); });
+      if (k === 'ok') toast('Playing the chime now'); else toast(CHIME_MSG[k], true);
+    });
   } }, 'Test chime');
   return [
     h('h2', null, 'Space weather'),
     L.field('kThreshold'), L.field('flareClass'),
     h('h2', null, 'Chimes'),
     L.field('chime'), L.field('volume'),
-    h('div', { class: 'field stack' }, h('div', { class: 'lbl' }, 'Hear it'), h('p', { class: 'help' }, 'Plays the chime at the volume above so you can set it. Save first if you just changed the volume.'), testBtn),
+    h('div', { class: 'field stack' }, h('div', { class: 'lbl' }, 'Hear it'), h('p', { class: 'help' }, 'Plays the chime at the volume above so you can set it.'), testBtn),
     L.field('chimeCalling'), L.field('chimeWatch'), L.field('chimeNet'), L.field('chimeSevere'), L.field('chimeMilestone'),
     L.general, L.bar
   ];
@@ -730,6 +795,7 @@ function loadAll() {
     setReach(true);
     updateNudge();
     renderStatusLine();
+    volRowUpdate(true);
     $('callTitle').textContent = (S.settings.station && S.settings.station.call) || '';
   });
 }
@@ -748,5 +814,6 @@ function start() {
     setTimeout(start, 4000);
   });
 }
+volRowInit();
 start();
 })();

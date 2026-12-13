@@ -161,7 +161,7 @@ static void test_request() {
   chimeBind(&st, fakePlayer);
   TEST_ASSERT_TRUE(chimeRequest(ChimeKind::Calling, 1000));
   TEST_ASSERT_EQUAL(1, (int)played.size());
-  TEST_ASSERT_EQUAL(30, playedVol[0]);                          // default volume
+  TEST_ASSERT_EQUAL(50, playedVol[0]);                          // default volume
   TEST_ASSERT_FALSE(chimeRequest(ChimeKind::Watch, 5000));      // inside 10 s
   // a busy player drops the request and it does not count
   playerBusy = true;

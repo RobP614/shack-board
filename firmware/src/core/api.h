@@ -39,8 +39,8 @@ class Platform {
   virtual void requestReboot() = 0;
   virtual void requestFactoryReset() = 0;                   // erase settings + WiFi, reboot
   virtual void requestUpdateCheck() = 0;
-  // Plays the Test chime at the saved volume, ignoring the chime switches (setup page button). false = no audio.
-  virtual bool chimeTest() { return false; }
+  // Plays the Test chime at `volume` (0-100, already validated; the page sends the saved one if none is given), ignoring the chime switches (setup page button). false = no audio.
+  virtual bool chimeTest(int /*volume*/) { return false; }
   virtual void settingsApplied(const Settings &before, const Settings &after) { (void)before; (void)after; }
 };
 
