@@ -17,3 +17,6 @@ class RtcChip {
 
 RtcChip &boardRtc();          // the PCF85063A implementation
 void i2cScan(char *out, int n);   // "0x51 0x70 ..." (serial `i`)
+// Starts the shared on-board I2C bus once (Wire, SDA 47 / SCL 48, 100 kHz, 50 ms timeout). The RTC and the audio
+// codec (hal/es8311) both use it; nobody else calls Wire.begin().
+void i2cBusBegin();

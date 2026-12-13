@@ -14,7 +14,9 @@
 #include "core/api.h"
 #include "core/app.h"
 #include "core/brightness.h"
+#include "core/chime.h"
 #include "core/screens/system.h"
+#include "hal/audio.h"
 #include "hal/display.h"
 #include "hal/fetch.h"
 #include "hal/health.h"
@@ -76,6 +78,8 @@ class BoardPlatform : public Platform {
     st.safeMode = healthSafeMode();
     st.clock = timeNow();
     st.wsjtxListen = wsjtxUdpListen();
+    st.audioOk = audioOk();
+    st.audioError = audioLastError();
     return st;
   }
   bool saveSettings(const std::string &json) override {
@@ -86,6 +90,12 @@ class BoardPlatform : public Platform {
   void requestReboot() override { rebootAtMs = millis() + ACTION_DELAY_MS; }
   void requestFactoryReset() override { factoryResetAtMs = millis() + ACTION_DELAY_MS; }
   void requestUpdateCheck() override { updateCheckRequested = true; }
+  bool chimeTest() override {   // loop task (web handlers run there)
+    if (!audioOk()) return false;
+    const int vol = app.settings.get().volume;
+    Serial.printf("chime: test from the setup page (volume %d%s)\n", vol, audioPlay(ChimeKind::Test, vol) ? "" : ", busy: skipped");
+    return true;
+  }
   void settingsApplied(const Settings &before, const Settings &after) override {
     Serial.println("settings: saved from the setup page");
     applyRuntimeSettings(after);
@@ -159,6 +169,7 @@ static void printHelp() {
   Serial.println("  c          show the cap and the day/night levels");
   Serial.println("  x          exit calibration / test pattern / demo; resume automatic brightness");
   Serial.println("  i          I2C scan + RTC status");
+  Serial.println("  a          play the test chime at the saved volume (ignores the chime switches)");
   Serial.println("  v          version, channel, running partition, OTA state");
   Serial.println("  u          check for a firmware update now (Enter); u! forces past the guards (Enter)");
   Serial.println("  W          erase saved WiFi and reboot into the setup portal (BOOT held 5 s also clears the page password)");
@@ -201,6 +212,8 @@ static void printStatus() {
     const std::string w = wsjtxStatusJson(app.settings.get(), app.data.wsjtx, millis(), wsjtxUdpListen());
     Serial.printf("wsjtx state: %s\n", w.c_str());
   }
+  Serial.printf("audio: %s%s%s, volume %d, chimes %s\n", audioOk() ? "ok" : "off", *audioLastError() ? ", last error: " : "",
+                audioLastError(), s.volume, s.chime ? "on" : "off");
   Serial.printf("call=%s tz=%s web=%s uptime=%us heap=%u\n", s.call.c_str(), s.tz.c_str(),
                 webRunning() ? "on" : "off", (unsigned)healthUptimeS(), (unsigned)ESP.getFreeHeap());
 }
@@ -317,6 +330,14 @@ static void handleChar(char c) {
       Serial.println(buf);
       break;
     }
+    case 'a': {
+      const int vol = app.settings.get().volume;
+      if (!audioOk()) Serial.printf("audio: not working (%s)\n", audioLastError());
+      else if (vol <= 0) Serial.println("chime: volume is 0 (Alerts tab), nothing to play");
+      else if (!audioPlay(ChimeKind::Test, vol)) Serial.println("chime: busy, try again in a second");
+      else Serial.printf("chime: test, %u ms at volume %d\n", (unsigned)chimePatternMs(ChimeKind::Test), vol);
+      break;
+    }
     case 'v': otaPrintInfo(); break;
     case 'W': netEraseAndReboot(); break;
     case 'R':
@@ -421,6 +442,7 @@ static void runPendingActions(uint32_t now) {
 
 // ---------------------------------------------------------------- Arduino
 void setup() {
+  audioAmpOff();   // amp enable LOW before anything slow: no hiss or pop from the speaker while booting
   Serial.begin(115200);
   healthBegin();   // classify this boot's reset reason and update the crash record (RTC memory) right away
   wdtBegin();      // 30 s task watchdog; this (loop) task is subscribed, the OTA task subscribes itself
@@ -440,6 +462,8 @@ void setup() {
                 s.hostname.c_str(), s.updateChannel.c_str());
 
   timeBegin();              // RTC -> system clock if its time is valid
+  audioBegin();             // ES8311 on the same I2C bus; a missing codec only disables the chimes
+  chimeBind(&app.settings, audioPlay);
   netOnBootHold(bootHoldClearPassword);
   netBegin(s.hostname.c_str());
   applyRuntimeSettings(s);

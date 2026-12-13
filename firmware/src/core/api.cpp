@@ -163,6 +163,9 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
       lb["frac"] = li.frac;
       lb["wsjtxAdded"] = li.wsjtxAdded;
     }
+    JsonObject au = d["audio"].to<JsonObject>();
+    au["ok"] = st.audioOk;
+    au["lastError"] = st.audioError;
     d["heapFree"] = st.heapFree;
     return jsonReply(d);
   }
@@ -203,7 +206,10 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     d["started"] = true;
     return jsonReply(d);
   }
-  if (post && path == "/api/chime-test") return error(501, "The chime is not built yet.");
+  if (post && path == "/api/chime-test") {
+    if (!pf.chimeTest()) return error(503, "The speaker is not working on this board.");
+    return okReply();
+  }
   if (post && path == "/api/reboot") {
     pf.requestReboot();
     return okReply();

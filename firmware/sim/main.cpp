@@ -139,6 +139,7 @@ class SimPlatform : public Platform {
       std::lock_guard<std::mutex> lock(wsjtxMu);
       st.wsjtxListen = wsjtxListenDesc;
     }
+    st.audioOk = true;   // pretend, so the setup page's Test chime button can be tried
     return st;
   }
   bool saveSettings(const std::string &json) override {
@@ -156,6 +157,10 @@ class SimPlatform : public Platform {
     pendingRestartMs = millisNow() + 1500;
   }
   void requestUpdateCheck() override { printf("sim: update check requested (the board would fetch its manifest)\n"); }
+  bool chimeTest() override {
+    printf("sim: test chime requested (the board would play it; the simulator has no speaker)\n");
+    return true;
+  }
   void settingsApplied(const Settings &, const Settings &after) override {
     printf("sim: settings applied (call %s, tz %s)\n", after.call.c_str(), after.tz.c_str());
   }

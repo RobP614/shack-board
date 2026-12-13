@@ -1430,6 +1430,12 @@ class FakePlatform : public Platform {
   void requestReboot() override { reboots++; }
   void requestFactoryReset() override { resets++; }
   void requestUpdateCheck() override { checks++; }
+  bool chimeOk = false;
+  int chimes = 0;
+  bool chimeTest() override {
+    chimes++;
+    return chimeOk;
+  }
   void settingsApplied(const Settings &, const Settings &) override { applied++; }
 };
 
@@ -1579,6 +1585,16 @@ static void test_api_status_frame_screens_and_actions() {
   TEST_ASSERT_EQUAL(0, pf.resets);
   TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/factory-reset", "{\"confirm\":\"RESET\"}").status);
   TEST_ASSERT_EQUAL(1, pf.resets);
+  // chime test: 503 without audio, 200 with; the status reports the audio state
+  TEST_ASSERT_EQUAL(503, call(app, pf, "POST", "/api/chime-test", "{}").status);
+  pf.chimeOk = true;
+  TEST_ASSERT_TRUE(parse(call(app, pf, "POST", "/api/chime-test", "{}").body)["ok"].as<bool>());
+  TEST_ASSERT_EQUAL(2, pf.chimes);
+  pf.st.audioOk = false;
+  pf.st.audioError = "ES8311 did not answer at 0x18";
+  d = parse(call(app, pf, "GET", "/api/status").body);
+  TEST_ASSERT_FALSE(d["audio"]["ok"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("ES8311 did not answer at 0x18", d["audio"]["lastError"]);
   // unknown
   TEST_ASSERT_EQUAL(404, call(app, pf, "GET", "/api/nope").status);
   TEST_ASSERT_EQUAL(405, call(app, pf, "DELETE", "/api/settings").status);
@@ -1588,12 +1604,14 @@ static void test_api_status_frame_screens_and_actions() {
 static void test_p4_chime_test_route() {
   App app;
   FakePlatform pf;
-  TEST_ASSERT_EQUAL(501, call(app, pf, "POST", "/api/chime-test", "{}").status);
+  pf.chimeOk = true;
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/chime-test", "{}").status);
   TEST_ASSERT_EQUAL(404, call(app, pf, "GET", "/api/chime-test").status);
   call(app, pf, "POST", "/api/settings", "{\"system\":{\"pagePassword\":\"s3cret\"}}");
   TEST_ASSERT_EQUAL(401, call(app, pf, "POST", "/api/chime-test", "{}").status);   // behind the page password
   const std::string good = "Basic " + base64Encode((const uint8_t *)"admin:s3cret", 12);
-  TEST_ASSERT_EQUAL(501, call(app, pf, "POST", "/api/chime-test", "{}", good.c_str()).status);
+  TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/chime-test", "{}", good.c_str()).status);
+  TEST_ASSERT_EQUAL(2, pf.chimes);   // the refused request never reached the speaker
 }
 
 static void test_base64() {
