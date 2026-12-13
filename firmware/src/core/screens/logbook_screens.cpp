@@ -35,7 +35,7 @@ void logbookCfm(uint32_t n, char *out, size_t sz) {
 
 bool buildLogbook(const ScreenCtx &c, LogbookView &v) {
   LogbookInfo li = c.data.ev.logbook;
-  if (c.demo) {   // the mockup: 9,842 QSOS, 158 TO 10K, 5,544 CFM
+  if (c.demo && !li.total) {   // the mockup: 9,842 QSOS, 158 TO 10K, 5,544 CFM
     li = LogbookInfo();
     li.total = 9842;
     li.hasConfirmed = true;
@@ -107,7 +107,7 @@ static bool milestoneAvailable(const ScreenCtx &c) {
 }
 
 static void milestoneRender(Frame &f, const ScreenCtx &c) {
-  const uint32_t value = c.demo ? 10000 : c.data.ev.milestone.value;
+  const uint32_t value = c.demo && !c.data.ev.milestone.value ? 10000 : c.data.ev.milestone.value;
   char n[16];
   fmtThousands(value, n, sizeof n);
   drawMilestone(f, n, pulseBright(c.msInScreen));

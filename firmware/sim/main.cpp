@@ -238,6 +238,8 @@ static int fixtureGet(const FeedRequest &req, std::string &body) {
     for (const char *k : {"onset", "ends"})
       if (a[k].is<int64_t>() && a[k].as<int64_t>() > 0) a[k] = a[k].as<int64_t>() + shift;
   }
+  for (JsonObject s : doc["spots"].as<JsonArray>())   // pota / dx: spot ages stay as recorded
+    if (s["time"].is<int64_t>()) s["time"] = s["time"].as<int64_t>() + shift;
   if (req.id == FEED_WX && req.siUnits) {   // fixture files are US units, like the relay's default
     for (const char *k : {"t", "feels"}) toCelsius(doc["cur"][k]);
     for (const char *k : {"wind", "gust"}) toKmh(doc["cur"][k]);
@@ -502,6 +504,36 @@ static void wxCode(DataStore &d, int code, bool day) {
   d.wx.cur.day = day;
 }
 
+static void spotTweak(Spot &s, uint32_t khz10, const char *mode) {
+  s.freqKhz10 = khz10;
+  snprintf(s.mode, sizeof s.mode, "%s", mode);
+}
+static void dxLong(DataStore &d) {
+  Spot &s = d.dx.s[0];
+  snprintf(s.call, sizeof s.call, "VP2V/W2MXL");
+  countryShort("Tristan da Cunha & Gough Islands", s.country, sizeof s.country);
+  snprintf(s.tag, sizeof s.tag, "10M");
+  spotTweak(s, 280740, "FT8");
+  s.time = DEMO_EPOCH - 59 * 60;
+}
+static void logbookTweak(DataStore &d, uint32_t total, uint32_t cfm, uint32_t next) {
+  LogbookInfo &l = d.ev.logbook;
+  l.total = total;
+  l.hasConfirmed = cfm > 0;
+  l.confirmed = cfm;
+  l.next = next;
+  l.toGo = next - total;
+}
+// Demo time: Monday 2026-12-07 16:34 EST (21:34Z).
+static const char NET_LONG[] = "{\"nets\":{\"list\":[{\"name\":\"W2MXL SUNDAY NET\",\"day\":\"mon\",\"time\":\"17:19\","
+                               "\"freq\":\"147.255\",\"offset\":\"+\",\"tone\":\"123.0\"}]}}";
+static const char NET_SIMPLEX[] = "{\"station\":{\"clock24\":true},\"nets\":{\"list\":[{\"name\":\"ARES NET\",\"day\":"
+                                  "\"tue\",\"time\":\"20:00\",\"freq\":\"3.920\"}]}}";
+static const char CONTEST_LIVE[] = "{\"contests\":{\"builtin\":false,\"own\":[{\"name\":\"ARRL DX SSB\",\"start\":"
+                                   "\"2026-12-07T12:00Z\",\"end\":\"2026-12-08T03:34Z\"}]}}";
+static const char CONTEST_LONG[] = "{\"contests\":{\"builtin\":false,\"own\":[{\"name\":\"WINTER FIELD DAY\",\"start\":"
+                                   "\"2026-12-09T03:34Z\",\"end\":\"2026-12-10T03:34Z\"}]}}";
+
 static int dumpFrames(const std::string &out) {
   static const int64_t SUMMER = 1782938040;   // 2026-07-01 20:34 UTC = 4:34P EDT
   static const int64_t T = DEMO_EPOCH;
@@ -640,6 +672,53 @@ static int dumpFrames(const std::string &out) {
       {"logged", "logged", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
       {"logged_long", "logged", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) { snprintf(d.wsjtx.logged.call, sizeof d.wsjtx.logged.call, "KH6/W9XYZ/P"); }, 0},
+      // Phase 4 (demo: N1ABC at US-1234, JA1XYZ, watched N1ABC and VP8PJ, ARES NET, CQ WW CW, 9,842 QSOs)
+      {"pota", "pota", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"pota_p2", "pota", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"pota_rtty", "pota", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { spotTweak(d.pota.s[0], 280740, "RTTY"); }, 0},
+      {"pota_msk", "pota", nullptr, T, N, 0, 0, VARIANT,
+       [](DataStore &d) {
+         spotTweak(d.pota.s[0], 280740, "MSK144");
+         d.pota.s[0].tag[0] = 0;
+       },
+       0},
+      {"pota_watch", "pota_watch", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"pota_watch_p2", "pota_watch", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"pota_watch_dim", "pota_watch", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"pota_watch_p2dim", "pota_watch", nullptr, T, N, 700, 1, PULSE, nullptr, 0},
+      {"pota_watch_park", "pota_watch", nullptr, T, N, 0, 1, VARIANT, [](DataStore &d) { d.ev.potaWatch.park = true; }, 0},
+      {"dx_spot", "dx_spot", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"dx_spot_p2", "dx_spot", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"dx_long", "dx_spot", nullptr, T, N, 0, 0, VARIANT, dxLong, 0},
+      {"dx_long_p2", "dx_spot", nullptr, T, N, 0, 1, VARIANT, dxLong, 0},
+      {"dx_watch", "dx_watch", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"dx_watch_p2", "dx_watch", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"dx_watch_dim", "dx_watch", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"dx_watch_p2dim", "dx_watch", nullptr, T, N, 700, 1, PULSE, nullptr, 0},
+      {"net", "net", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"net_p2", "net", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"net_long", "net", NET_LONG, T, N, 0, 0, VARIANT, nullptr, 0},
+      {"net_long_p2", "net", NET_LONG, T, N, 0, 1, VARIANT, nullptr, 0},
+      {"net_simplex", "net", NET_SIMPLEX, T, N, 0, 0, VARIANT, nullptr, 0},
+      {"net_simplex_p2", "net", NET_SIMPLEX, T, N, 0, 1, VARIANT, nullptr, 0},
+      {"net_soon", "net_soon", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"net_soon_p2", "net_soon", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"net_soon_dim", "net_soon", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"net_soon_p2dim", "net_soon", nullptr, T, N, 700, 1, PULSE, nullptr, 0},
+      {"contest", "contest", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"contest_live", "contest", CONTEST_LIVE, T, N, 0, 0, VARIANT, nullptr, 0},
+      {"contest_long", "contest", CONTEST_LONG, T, N, 0, 0, VARIANT, nullptr, 0},
+      {"contest_long_p2", "contest", CONTEST_LONG, T, N, 0, 1, VARIANT, nullptr, 0},
+      {"milestone", "milestone", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"milestone_dim", "milestone", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
+      {"milestone_million", "milestone", nullptr, T, N, 0, 0, VARIANT,
+       [](DataStore &d) { d.ev.milestone.value = 1000000; }, 0},
+      {"logbook", "logbook", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"logbook_p2", "logbook", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
+      {"logbook_total", "logbook", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { logbookTweak(d, 9842, 0, 10000); },
+       0},
+      {"logbook_big", "logbook", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { logbookTweak(d, 12345, 0, 20000); },
+       0},
   };
   // System screens (not in the rotation): for the frame gallery and review only, "screen": "system".
   struct SysCase {

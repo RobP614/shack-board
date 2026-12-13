@@ -150,7 +150,7 @@ const ScreenDef SCREEN_NET_SOON = {"net_soon", "Net starting soon", Tier::Alert,
 
 // ---------------------------------------------------------------- contest
 bool buildContest(const ScreenCtx &c, ContestView &v) {
-  if (c.demo) {   // the mockup
+  if (c.demo && c.s.ownContests.empty()) {   // the mockup (his own contests, when set, show as they are)
     v.nRows = nameRows("CQ WW CW", v.rows);
     snprintf(v.when, sizeof v.when, "IN 3 DAYS");
     v.live = false;
