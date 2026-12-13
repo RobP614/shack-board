@@ -71,8 +71,11 @@ static bool startListening(const Settings &s) {
     snprintf(listenDesc, sizeof listenDesc, "unicast %s:%d", WiFi.localIP().toString().c_str(), s.wsjtxPort);
   } else {
     IPAddress group;
-    ok = group.fromString(s.wsjtxAddr.c_str()) &&
-         udp.listenMulticast(group, (uint16_t)s.wsjtxPort, 1, TCPIP_ADAPTER_IF_STA);
+    ok = group.fromString(s.wsjtxAddr.c_str());
+    // 224.0.0.1 is the all-hosts group: every host is always a member and lwIP refuses to join it (igmp_joingroup
+    // returns ERR_VAL, found on first light). Packets to it reach a socket bound to any address, so just listen.
+    if (ok && group == IPAddress(224, 0, 0, 1)) ok = udp.listen((uint16_t)s.wsjtxPort);
+    else if (ok) ok = udp.listenMulticast(group, (uint16_t)s.wsjtxPort, 1, TCPIP_ADAPTER_IF_STA);
     snprintf(listenDesc, sizeof listenDesc, "%s:%d", s.wsjtxAddr.c_str(), s.wsjtxPort);
   }
   if (!ok) listenDesc[0] = 0;
