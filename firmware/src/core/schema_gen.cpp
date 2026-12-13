@@ -5,53 +5,98 @@ static const char *const ENUM_station_tz[] = {"America/New_York", "America/Chica
 static const char *const ENUM_station_bigTime[] = {"utc", "local"};
 static const char *const ENUM_location_units[] = {"us", "si"};
 static const char *const ENUM_wsjtx_mode[] = {"multicast", "unicast"};
+static const char *const ENUM_logbook_source[] = {"manual"};
+static const char *const ENUM_spots_bands[] = {"160", "80", "60", "40", "30", "20", "17", "15", "12", "10", "6"};
+static const char *const ENUM_spots_modes[] = {"CW", "SSB", "DATA"};
+static const char *const ENUM_nets_list_day[] = {"daily", "mon", "tue", "wed", "thu", "fri", "sat", "sun"};
+static const char *const ENUM_nets_list_offset[] = {"none", "+", "-"};
 static const char *const ENUM_display_clockStyle[] = {"callsign", "big"};
 static const char *const ENUM_display_theme[] = {"amber", "green", "white"};
 static const char *const ENUM_alerts_flareClass[] = {"C", "M", "X"};
 static const char *const ENUM_system_updateChannel[] = {"stable", "beta"};
 
 const SchemaKey SCHEMA_KEYS[] = {
-  {"station", "call", "My call sign", SType::String, "\"W2MXL\"", false, 0, false, 0, 3, 10, "^[A-Z0-9/]+$", true, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"station", "prevCalls", "Earlier call signs", SType::Calls, "[\"WN2MXL\",\"WA2MXL\"]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 6, 10, -1, nullptr},
-  {"station", "licensedDate", "Licensed since", SType::Date, "\"1969-01-01\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"station", "name", "My name", SType::String, "\"\"", false, 0, false, 0, -1, 24, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"station", "grid", "Grid square", SType::String, "\"\"", false, 0, false, 0, -1, 6, "^([A-Z]{2}[0-9]{2}([A-Z]{2})?)?$", true, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"station", "tz", "Time zone", SType::Enum, "\"America/New_York\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_station_tz, 12, -1, -1, -1, nullptr},
-  {"station", "clock24", "24-hour local time", SType::Bool, "false", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"station", "bigTime", "Big clock shows", SType::Enum, "\"utc\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_station_bigTime, 2, -1, -1, -1, nullptr},
-  {"station", "hostname", "Board name on my network", SType::String, "\"w2mxl\"", false, 0, false, 0, 1, 24, "^[a-z0-9-]+$", false, true, nullptr, 0, -1, -1, -1, nullptr},
-  {"location", "lat", "Latitude", SType::String, "\"\"", false, 0, false, 0, -1, 11, "^(-?(90(\\.0{1,6})?|[0-8]?[0-9](\\.[0-9]{1,6})?))?$", false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"location", "lon", "Longitude", SType::String, "\"\"", false, 0, false, 0, -1, 11, "^(-?(180(\\.0{1,6})?|(1[0-7][0-9]|[0-9]?[0-9])(\\.[0-9]{1,6})?))?$", false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"location", "units", "Units", SType::Enum, "\"us\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_location_units, 2, -1, -1, -1, nullptr},
-  {"location", "nwsAlerts", "Severe weather alerts", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"location", "imagingCloudMax", "Clear enough for astrophotography", SType::Int, "30", true, 0, true, 100, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"wsjtx", "enabled", "Show WSJT-X on the board", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"wsjtx", "mode", "How WSJT-X reaches the board", SType::Enum, "\"multicast\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_wsjtx_mode, 2, -1, -1, -1, nullptr},
-  {"wsjtx", "addr", "Shared address", SType::String, "\"224.0.0.1\"", false, 0, false, 0, -1, 15, "^(22[4-9]|23[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$", false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"wsjtx", "port", "UDP port", SType::Int, "2237", true, 1024, true, 65535, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"wsjtx", "highlightCall", "Also alert me for this call", SType::String, "\"\"", false, 0, false, 0, -1, 10, "^[A-Z0-9/]*$", true, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"wsjtx", "watchCalls", "Stations to watch for", SType::Calls, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 20, 10, -1, nullptr},
-  {"wsjtx", "watchDxcc", "Countries to watch for (call prefixes)", SType::Strings, "[]", false, 0, false, 0, -1, -1, "^[A-Z0-9]{1,5}$", true, false, nullptr, 0, 20, 5, -1, nullptr},
-  {"wsjtx", "watchGrids", "Grid squares to watch for", SType::Strings, "[]", false, 0, false, 0, -1, -1, "^[A-R]{2}([0-9]{2})?$", true, false, nullptr, 0, 20, 4, -1, nullptr},
-  {"wsjtx", "compactDecodes", "Small-print decodes", SType::Bool, "false", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"display", "brightDay", "Daytime brightness", SType::Int, "90", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, nullptr},
-  {"display", "brightNight", "Night brightness", SType::Int, "38", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, "brightDay"},
-  {"display", "quietStart", "Quiet hours start", SType::Time, "\"22:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"display", "quietEnd", "Quiet hours end", SType::Time, "\"07:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"display", "clockStyle", "Clock style", SType::Enum, "\"callsign\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_display_clockStyle, 2, -1, -1, -1, nullptr},
-  {"display", "theme", "Main text color", SType::Enum, "\"amber\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_display_theme, 3, -1, -1, -1, nullptr},
-  {"display", "scrollSpeed", "Scroll speed", SType::Int, "5", true, 1, true, 10, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"display", "customText", "My own messages", SType::Strings, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 8, 64, -1, nullptr},
-  {"alerts", "kThreshold", "Geomagnetic storm alert at Kp", SType::Int, "5", true, 1, true, 9, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"alerts", "flareClass", "Solar flare alert at class", SType::Enum, "\"M\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_alerts_flareClass, 3, -1, -1, -1, nullptr},
-  {"system", "updateChannel", "Software updates", SType::Enum, "\"stable\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_system_updateChannel, 2, -1, -1, -1, nullptr},
-  {"system", "pagePassword", "Password for this page", SType::Secret, "\"\"", false, 0, false, 0, -1, 32, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"station", "call", "My call sign", SType::String, "\"W2MXL\"", false, 0, false, 0, 3, 10, "^[A-Z0-9/]+$", true, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"station", "prevCalls", "Earlier call signs", SType::Calls, "[\"WN2MXL\",\"WA2MXL\"]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 6, 10, -1, nullptr, 0, 0, nullptr},
+  {"station", "licensedDate", "Licensed since", SType::Date, "\"1969-01-01\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"station", "name", "My name", SType::String, "\"\"", false, 0, false, 0, -1, 24, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"station", "grid", "Grid square", SType::String, "\"\"", false, 0, false, 0, -1, 6, "^([A-Z]{2}[0-9]{2}([A-Z]{2})?)?$", true, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"station", "tz", "Time zone", SType::Enum, "\"America/New_York\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_station_tz, 12, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"station", "clock24", "24-hour local time", SType::Bool, "false", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"station", "bigTime", "Big clock shows", SType::Enum, "\"utc\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_station_bigTime, 2, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"station", "hostname", "Board name on my network", SType::String, "\"w2mxl\"", false, 0, false, 0, 1, 24, "^[a-z0-9-]+$", false, true, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"location", "lat", "Latitude", SType::String, "\"\"", false, 0, false, 0, -1, 11, "^(-?(90(\\.0{1,6})?|[0-8]?[0-9](\\.[0-9]{1,6})?))?$", false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"location", "lon", "Longitude", SType::String, "\"\"", false, 0, false, 0, -1, 11, "^(-?(180(\\.0{1,6})?|(1[0-7][0-9]|[0-9]?[0-9])(\\.[0-9]{1,6})?))?$", false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"location", "units", "Units", SType::Enum, "\"us\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_location_units, 2, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"location", "nwsAlerts", "Severe weather alerts", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"location", "imagingCloudMax", "Clear enough for astrophotography", SType::Int, "30", true, 0, true, 100, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "enabled", "Show WSJT-X on the board", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "mode", "How WSJT-X reaches the board", SType::Enum, "\"multicast\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_wsjtx_mode, 2, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "addr", "Shared address", SType::String, "\"224.0.0.1\"", false, 0, false, 0, -1, 15, "^(22[4-9]|23[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$", false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "port", "UDP port", SType::Int, "2237", true, 1024, true, 65535, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "highlightCall", "Also alert me for this call", SType::String, "\"\"", false, 0, false, 0, -1, 10, "^[A-Z0-9/]*$", true, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "watchCalls", "Stations to watch for", SType::Calls, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 20, 10, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "watchDxcc", "Countries to watch for (call prefixes)", SType::Strings, "[]", false, 0, false, 0, -1, -1, "^[A-Z0-9]{1,5}$", true, false, nullptr, 0, 20, 5, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "watchGrids", "Grid squares to watch for", SType::Strings, "[]", false, 0, false, 0, -1, -1, "^[A-R]{2}([0-9]{2})?$", true, false, nullptr, 0, 20, 4, -1, nullptr, 0, 0, nullptr},
+  {"wsjtx", "compactDecodes", "Small-print decodes", SType::Bool, "false", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"logbook", "source", "Where the count comes from", SType::Enum, "\"manual\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_logbook_source, 1, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"logbook", "startTotal", "Your QSO total today", SType::Int, "0", true, 0, true, 999999, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"logbook", "startConfirmed", "Confirmed so far (optional)", SType::Int, "0", true, 0, true, 999999, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"logbook", "milestone", "Next big goal", SType::Int, "10000", true, 100, true, 1000000, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"logbook", "showConfirmed", "Show the confirmed count", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"logbook", "countWsjtx", "Add contacts WSJT-X logs", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"logbook", "qrzKey", "QRZ Logbook key", SType::Secret, "\"\"", false, 0, false, 0, -1, 64, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"spots", "potaEnabled", "Parks on the Air spots", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"spots", "dxEnabled", "DX spots", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"spots", "bands", "Bands to show", SType::Multi, "[\"40\",\"30\",\"20\",\"17\",\"15\",\"12\",\"10\"]", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_spots_bands, 11, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"spots", "modes", "Modes to show", SType::Multi, "[\"CW\",\"SSB\",\"DATA\"]", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_spots_modes, 3, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"spots", "potaWatch", "Parks and stations to watch (POTA)", SType::Strings, "[]", false, 0, false, 0, -1, -1, "^([A-Z0-9/]{3,10}|[A-Z0-9]{1,3}-[0-9]{4,5})$", true, false, nullptr, 0, 20, 10, -1, nullptr, 0, 0, nullptr},
+  {"spots", "dxWatchCalls", "DX stations to watch for", SType::Calls, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 20, 10, -1, nullptr, 0, 0, nullptr},
+  {"spots", "dxWatchDxcc", "DX countries to watch for (call prefixes)", SType::Strings, "[]", false, 0, false, 0, -1, -1, "^[A-Z0-9]{1,5}$", true, false, nullptr, 0, 20, 5, -1, nullptr, 0, 0, nullptr},
+  {"spots", "maxSpotAgeMin", "Forget spots after (minutes)", SType::Int, "15", true, 5, true, 60, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"spots", "hideRbn", "Hide automatic (skimmer) POTA spots", SType::Bool, "false", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"nets", "list", "Nets", SType::Table, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 8, -1, -1, nullptr, 0, 6, nullptr},
+  {"nets", "alertMin", "Warn me before a net (minutes)", SType::Int, "5", true, 0, true, 30, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 6, 0, nullptr},
+  {"contests", "builtin", "Show major HF contests", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 6, 0, nullptr},
+  {"contests", "own", "My own contests", SType::Table, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 8, -1, -1, nullptr, 6, 3, nullptr},
+  {"display", "brightDay", "Daytime brightness", SType::Int, "90", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, nullptr, 9, 0, nullptr},
+  {"display", "brightNight", "Night brightness", SType::Int, "38", true, 1, true, 255, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, 90, "brightDay", 9, 0, nullptr},
+  {"display", "quietStart", "Quiet hours start", SType::Time, "\"22:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"display", "quietEnd", "Quiet hours end", SType::Time, "\"07:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"display", "clockStyle", "Clock style", SType::Enum, "\"callsign\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_display_clockStyle, 2, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"display", "theme", "Main text color", SType::Enum, "\"amber\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_display_theme, 3, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"display", "scrollSpeed", "Scroll speed", SType::Int, "5", true, 1, true, 10, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"display", "customText", "My own messages", SType::Strings, "[]", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, 8, 64, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "kThreshold", "Geomagnetic storm alert at Kp", SType::Int, "5", true, 1, true, 9, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "flareClass", "Solar flare alert at class", SType::Enum, "\"M\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_alerts_flareClass, 3, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "chime", "Play chimes", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "volume", "Chime volume", SType::Int, "30", true, 0, true, 100, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "chimeCalling", "Chime when someone calls me", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "chimeWatch", "Chime for stations I watch", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "chimeNet", "Chime before a net", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "chimeSevere", "Chime for severe weather", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"alerts", "chimeMilestone", "Chime for a logbook goal", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"system", "updateChannel", "Software updates", SType::Enum, "\"stable\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_system_updateChannel, 2, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"system", "pagePassword", "Password for this page", SType::Secret, "\"\"", false, 0, false, 0, -1, 32, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
 };
 const size_t SCHEMA_KEY_COUNT = sizeof(SCHEMA_KEYS) / sizeof(SCHEMA_KEYS[0]);
 
+const SchemaKey COLUMN_KEYS[] = {
+  {"nets.list", "name", "Name", SType::String, "\"\"", false, 0, false, 0, 1, 16, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"nets.list", "day", "Day", SType::Enum, "\"daily\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_nets_list_day, 8, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"nets.list", "time", "Time", SType::Time, "\"19:00\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"nets.list", "freq", "Frequency (MHz)", SType::String, "\"\"", false, 0, false, 0, -1, 9, "^[0-9]{1,4}(\\.[0-9]{1,4})?$", false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"nets.list", "offset", "Offset (repeaters)", SType::Enum, "\"none\"", false, 0, false, 0, -1, -1, nullptr, false, false, ENUM_nets_list_offset, 3, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"nets.list", "tone", "Tone (optional)", SType::String, "\"\"", false, 0, false, 0, -1, 5, "^([0-9]{2,3}\\.[0-9])?$", false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"contests.own", "name", "Name", SType::String, "\"\"", false, 0, false, 0, 1, 16, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"contests.own", "start", "Starts (UTC)", SType::UtcDateTime, "\"\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, nullptr},
+  {"contests.own", "end", "Ends (UTC)", SType::UtcDateTime, "\"\"", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 0, 0, "start"},
+};
+const size_t COLUMN_KEY_COUNT = 9;
+
 const SchemaKey SCREEN_KEYS[] = {
-  {"screens", "enabled", "Show in rotation", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
-  {"screens", "dwell", "Seconds on screen", SType::Int, "8", true, 3, true, 120, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr},
+  {"screens", "enabled", "Show in rotation", SType::Bool, "true", false, 0, false, 0, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
+  {"screens", "dwell", "Seconds on screen", SType::Int, "8", true, 3, true, 120, -1, -1, nullptr, false, false, nullptr, 0, -1, -1, -1, nullptr, 9, 0, nullptr},
 };
 const size_t SCREEN_KEY_COUNT = sizeof(SCREEN_KEYS) / sizeof(SCREEN_KEYS[0]);
 
@@ -129,39 +174,106 @@ const char SCHEMA_JSON[] =
   "p to 20.\"},\"compactDecodes\":{\"label\":\"Small-print decodes\",\"type\":\"bool\",\"default\":false,\"help\":\"Off"
   " shows three stations in large letters: the ones calling CQ, the ones you watch for, and anyone call"
   "ing you. On shows the last four full messages in tiny letters, like the WSJT-X window. The tiny lett"
-  "ers are much harder to read from your chair.\"}},\"screens\":{\"enabled\":{\"label\":\"Show in rotation\",\"ty"
-  "pe\":\"bool\",\"default\":true,\"help\":\"Turn a screen off to skip it. Screens with no fresh data skip them"
-  "selves.\"},\"dwell\":{\"label\":\"Seconds on screen\",\"type\":\"int\",\"default\":8,\"min\":3,\"max\":120,\"help\":\"Ho"
-  "w long the board stays on this screen before moving on. From 3 to 120 seconds.\"}},\"display\":{\"bright"
-  "Day\":{\"label\":\"Daytime brightness\",\"type\":\"int\",\"default\":90,\"min\":1,\"max\":255,\"cap\":90,\"slider\":tru"
-  "e,\"help\":\"How bright the board is during the day. The board has a built-in limit to keep it comforta"
-  "ble and cool.\"},\"brightNight\":{\"label\":\"Night brightness\",\"type\":\"int\",\"default\":38,\"min\":1,\"max\":25"
-  "5,\"cap\":90,\"slider\":true,\"maxKey\":\"brightDay\",\"help\":\"How bright the board is during quiet hours. Ca"
-  "nnot be brighter than the daytime setting.\"},\"quietStart\":{\"label\":\"Quiet hours start\",\"type\":\"time\""
-  ",\"default\":\"22:00\",\"help\":\"When the board dims for the night.\"},\"quietEnd\":{\"label\":\"Quiet hours end"
-  "\",\"type\":\"time\",\"default\":\"07:00\",\"help\":\"When the board goes back to full daytime brightness.\"},\"cl"
-  "ockStyle\":{\"label\":\"Clock style\",\"type\":\"enum\",\"default\":\"callsign\",\"enum\":[{\"v\":\"callsign\",\"l\":\"Cal"
-  "l sign on top, time below\"},{\"v\":\"big\",\"l\":\"Giant time, no call sign\"}],\"help\":\"Call sign on top sho"
-  "ws your call in a bar over the time. Giant time drops the call sign so the time can be as large as t"
-  "he board allows, easiest to read from across the room.\"},\"theme\":{\"label\":\"Main text color\",\"type\":\""
-  "enum\",\"default\":\"amber\",\"enum\":[{\"v\":\"amber\",\"l\":\"Amber\"},{\"v\":\"green\",\"l\":\"Green\"},{\"v\":\"white\",\"l\""
-  ":\"White\"}],\"help\":\"The color of the main text. Amber is easiest on the eyes at night.\"},\"scrollSpeed"
-  "\":{\"label\":\"Scroll speed\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":10,\"slider\":true,\"lowLabel\":\"Slow\","
-  "\"highLabel\":\"Fast\",\"help\":\"How fast long messages scroll. 1 is slowest, 10 is fastest.\"},\"customText"
-  "\":{\"label\":\"My own messages\",\"type\":\"strings\",\"default\":[],\"maxItems\":8,\"itemMaxLen\":64,\"help\":\"Shor"
-  "t messages that scroll across the board, such as a club net reminder or a favorite saying. Up to 8, "
-  "each up to 64 characters. Use the Screens tab to turn the messages screen on.\"}},\"alerts\":{\"kThresho"
-  "ld\":{\"label\":\"Geomagnetic storm alert at Kp\",\"type\":\"int\",\"default\":5,\"min\":1,\"max\":9,\"help\":\"The sp"
-  "ace weather screen comes on when the planetary K index reaches this number. 5 is a minor storm (NOAA"
-  " G1): HF gets noisy and aurora may be seen up north. Lower it to hear about smaller disturbances.\"},"
-  "\"flareClass\":{\"label\":\"Solar flare alert at class\",\"type\":\"enum\",\"default\":\"M\",\"enum\":[{\"v\":\"C\",\"l\":"
-  "\"C (small, frequent)\"},{\"v\":\"M\",\"l\":\"M (medium)\"},{\"v\":\"X\",\"l\":\"X (large, rare)\"}],\"help\":\"The space"
-  " weather screen comes on when the sun's X-ray output reaches this flare class. M and X flares can bl"
-  "ack out HF on the daylight side of the earth for minutes to hours.\"}},\"system\":{\"updateChannel\":{\"la"
-  "bel\":\"Software updates\",\"type\":\"enum\",\"default\":\"stable\",\"enum\":[{\"v\":\"stable\",\"l\":\"Stable (recommen"
-  "ded)\"},{\"v\":\"beta\",\"l\":\"Beta (test versions first)\"}],\"help\":\"Stable is for everyday use. Beta gets "
-  "new versions earlier but may have rough edges.\"},\"pagePassword\":{\"label\":\"Password for this page\",\"t"
-  "ype\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional. If you set one, the board asks for it befor"
-  "e it lets you save anything. The user name is admin. The password is never shown here. Remove it to "
-  "turn the check off. Forgot it? Hold the BOOT button on the back of the board for 5 seconds: that cle"
-  "ars the password and the WiFi (set WiFi up again from your phone); every other setting stays.\"}}}";
+  "ers are much harder to read from your chair.\"}},\"logbook\":{\"source\":{\"label\":\"Where the count comes "
+  "from\",\"type\":\"enum\",\"default\":\"manual\",\"enum\":[{\"v\":\"manual\",\"l\":\"Count it here (no account needed)\""
+  "}],\"soon\":[\"QRZ logbook\",\"LoTW\"],\"help\":\"The board keeps the count itself. Linking QRZ or LoTW will "
+  "come in a later update.\"},\"startTotal\":{\"label\":\"Your QSO total today\",\"type\":\"int\",\"default\":0,\"min"
+  "\":0,\"max\":999999,\"help\":\"How many contacts are in your log right now. The board adds new ones on top"
+  " of this.\"},\"startConfirmed\":{\"label\":\"Confirmed so far (optional)\",\"type\":\"int\",\"default\":0,\"min\":0"
+  ",\"max\":999999,\"help\":\"How many of those are confirmed (QSL, LoTW or eQSL). Leave at 0 if you do not "
+  "keep track.\"},\"milestone\":{\"label\":\"Next big goal\",\"type\":\"int\",\"default\":10000,\"min\":100,\"max\":1000"
+  "000,\"help\":\"The logbook screen counts down to this number of contacts, like 10000.\"},\"showConfirmed\""
+  ":{\"label\":\"Show the confirmed count\",\"type\":\"bool\",\"default\":true,\"help\":\"On shows how many contacts"
+  " are confirmed on the logbook screen.\"},\"countWsjtx\":{\"label\":\"Add contacts WSJT-X logs\",\"type\":\"boo"
+  "l\",\"default\":true,\"help\":\"On adds one to the total each time WSJT-X logs a contact. WSJT-X must be s"
+  "ending to the board (see the WSJT-X tab).\"},\"qrzKey\":{\"label\":\"QRZ Logbook key\",\"type\":\"secret\",\"def"
+  "ault\":\"\",\"maxLen\":64,\"hidden\":true,\"help\":\"Kept for a later update. Not used yet.\"}},\"spots\":{\"potaE"
+  "nabled\":{\"label\":\"Parks on the Air spots\",\"type\":\"bool\",\"default\":true,\"help\":\"On shows stations tha"
+  "t are on the air from a park (POTA).\"},\"dxEnabled\":{\"label\":\"DX spots\",\"type\":\"bool\",\"default\":true,"
+  "\"help\":\"On shows rare and distant stations other hams have spotted on the DX cluster.\"},\"bands\":{\"la"
+  "bel\":\"Bands to show\",\"type\":\"multi\",\"default\":[\"40\",\"30\",\"20\",\"17\",\"15\",\"12\",\"10\"],\"enum\":[{\"v\":\"160"
+  "\",\"l\":\"160 m\"},{\"v\":\"80\",\"l\":\"80 m\"},{\"v\":\"60\",\"l\":\"60 m\"},{\"v\":\"40\",\"l\":\"40 m\"},{\"v\":\"30\",\"l\":\"30 m"
+  "\"},{\"v\":\"20\",\"l\":\"20 m\"},{\"v\":\"17\",\"l\":\"17 m\"},{\"v\":\"15\",\"l\":\"15 m\"},{\"v\":\"12\",\"l\":\"12 m\"},{\"v\":\"10\""
+  ",\"l\":\"10 m\"},{\"v\":\"6\",\"l\":\"6 m\"}],\"help\":\"Only spots on the bands you pick are shown. Tap a band to "
+  "turn it on or off.\"},\"modes\":{\"label\":\"Modes to show\",\"type\":\"multi\",\"default\":[\"CW\",\"SSB\",\"DATA\"],\""
+  "enum\":[{\"v\":\"CW\",\"l\":\"CW\"},{\"v\":\"SSB\",\"l\":\"Voice (SSB)\"},{\"v\":\"DATA\",\"l\":\"Digital (FT8 and others)\"}"
+  "],\"help\":\"Only spots in the modes you pick are shown.\"},\"potaWatch\":{\"label\":\"Parks and stations to "
+  "watch (POTA)\",\"type\":\"strings\",\"default\":[],\"maxItems\":20,\"itemMaxLen\":10,\"upper\":true,\"pattern\":\"^("
+  "[A-Z0-9/]{3,10}|[A-Z0-9]{1,3}-[0-9]{4,5})$\",\"charset\":\"A-Z0-9/-\",\"addLabel\":\"+ Add a park or call\",\""
+  "placeholder\":\"US-1234\",\"help\":\"A call sign or a park number like US-1234. A spot that matches is fla"
+  "gged on the board. Up to 20.\"},\"dxWatchCalls\":{\"label\":\"DX stations to watch for\",\"type\":\"calls\",\"de"
+  "fault\":[],\"maxItems\":20,\"itemMaxLen\":10,\"addLabel\":\"+ Add a call sign\",\"help\":\"A DX spot for one of "
+  "these calls is flagged on the board. Up to 20.\"},\"dxWatchDxcc\":{\"label\":\"DX countries to watch for ("
+  "call prefixes)\",\"type\":\"strings\",\"default\":[],\"maxItems\":20,\"itemMaxLen\":5,\"upper\":true,\"pattern\":\"^"
+  "[A-Z0-9]{1,5}$\",\"addLabel\":\"+ Add a prefix\",\"placeholder\":\"JA\",\"help\":\"The start of a call sign, suc"
+  "h as JA for Japan or VK for Australia. A DX spot from that country is flagged. Up to 20.\"},\"maxSpotA"
+  "geMin\":{\"label\":\"Forget spots after (minutes)\",\"type\":\"int\",\"default\":15,\"min\":5,\"max\":60,\"help\":\"Sp"
+  "ots older than this are not shown. From 5 to 60 minutes.\"},\"hideRbn\":{\"label\":\"Hide automatic (skimm"
+  "er) POTA spots\",\"type\":\"bool\",\"default\":false,\"help\":\"On hides spots made by listening robots, not b"
+  "y a person.\"}},\"nets\":{\"list\":{\"label\":\"Nets\",\"type\":\"table\",\"default\":[],\"maxItems\":8,\"addLabel\":\"+"
+  " Add a net\",\"itemLabel\":\"Net\",\"help\":\"Your regular nets. Times are your local time. The board shows "
+  "the next one and warns you before it starts. Up to 8.\",\"columns\":{\"name\":{\"label\":\"Name\",\"type\":\"str"
+  "ing\",\"default\":\"\",\"minLen\":1,\"maxLen\":16,\"placeholder\":\"Club net\"},\"day\":{\"label\":\"Day\",\"type\":\"enum"
+  "\",\"default\":\"daily\",\"enum\":[{\"v\":\"daily\",\"l\":\"Every day\"},{\"v\":\"mon\",\"l\":\"Monday\"},{\"v\":\"tue\",\"l\":\"T"
+  "uesday\"},{\"v\":\"wed\",\"l\":\"Wednesday\"},{\"v\":\"thu\",\"l\":\"Thursday\"},{\"v\":\"fri\",\"l\":\"Friday\"},{\"v\":\"sat\","
+  "\"l\":\"Saturday\"},{\"v\":\"sun\",\"l\":\"Sunday\"}]},\"time\":{\"label\":\"Time\",\"type\":\"time\",\"default\":\"19:00\"},\""
+  "freq\":{\"label\":\"Frequency (MHz)\",\"type\":\"string\",\"default\":\"\",\"maxLen\":9,\"pattern\":\"^[0-9]{1,4}(\\\\.["
+  "0-9]{1,4})?$\",\"placeholder\":\"3.950\"},\"offset\":{\"label\":\"Offset (repeaters)\",\"type\":\"enum\",\"default\":"
+  "\"none\",\"enum\":[{\"v\":\"none\",\"l\":\"None\"},{\"v\":\"+\",\"l\":\"Plus (+)\"},{\"v\":\"-\",\"l\":\"Minus (-)\"}]},\"tone\":{"
+  "\"label\":\"Tone (optional)\",\"type\":\"string\",\"default\":\"\",\"maxLen\":5,\"pattern\":\"^([0-9]{2,3}\\\\.[0-9])?$"
+  "\",\"placeholder\":\"100.0\"}}},\"alertMin\":{\"label\":\"Warn me before a net (minutes)\",\"type\":\"int\",\"defaul"
+  "t\":5,\"min\":0,\"max\":30,\"help\":\"The board announces a net this many minutes before it starts. 0 turns "
+  "the warning off.\"}},\"contests\":{\"builtin\":{\"label\":\"Show major HF contests\",\"type\":\"bool\",\"default\":"
+  "true,\"help\":\"On includes the big yearly HF contests, with their dates worked out by the board.\"},\"ow"
+  "n\":{\"label\":\"My own contests\",\"type\":\"table\",\"default\":[],\"maxItems\":8,\"addLabel\":\"+ Add a contest\","
+  "\"itemLabel\":\"Contest\",\"help\":\"Add a contest or event of your own, like a club sprint. Start and end "
+  "are in UTC (Zulu), written like 2026-12-19T14:00Z. Up to 8.\",\"columns\":{\"name\":{\"label\":\"Name\",\"type"
+  "\":\"string\",\"default\":\"\",\"minLen\":1,\"maxLen\":16,\"placeholder\":\"Club sprint\"},\"start\":{\"label\":\"Starts"
+  " (UTC)\",\"type\":\"utcdatetime\",\"default\":\"\",\"placeholder\":\"2026-12-19T14:00Z\"},\"end\":{\"label\":\"Ends (U"
+  "TC)\",\"type\":\"utcdatetime\",\"default\":\"\",\"afterKey\":\"start\",\"placeholder\":\"2026-12-20T14:00Z\"}}}},\"scr"
+  "eens\":{\"enabled\":{\"label\":\"Show in rotation\",\"type\":\"bool\",\"default\":true,\"help\":\"Turn a screen off "
+  "to skip it. Screens with no fresh data skip themselves.\"},\"dwell\":{\"label\":\"Seconds on screen\",\"type"
+  "\":\"int\",\"default\":8,\"min\":3,\"max\":120,\"help\":\"How long the board stays on this screen before moving "
+  "on. From 3 to 120 seconds.\"}},\"display\":{\"brightDay\":{\"label\":\"Daytime brightness\",\"type\":\"int\",\"def"
+  "ault\":90,\"min\":1,\"max\":255,\"cap\":90,\"slider\":true,\"help\":\"How bright the board is during the day. Th"
+  "e board has a built-in limit to keep it comfortable and cool.\"},\"brightNight\":{\"label\":\"Night bright"
+  "ness\",\"type\":\"int\",\"default\":38,\"min\":1,\"max\":255,\"cap\":90,\"slider\":true,\"maxKey\":\"brightDay\",\"help\""
+  ":\"How bright the board is during quiet hours. Cannot be brighter than the daytime setting.\"},\"quietS"
+  "tart\":{\"label\":\"Quiet hours start\",\"type\":\"time\",\"default\":\"22:00\",\"help\":\"When the board dims for t"
+  "he night.\"},\"quietEnd\":{\"label\":\"Quiet hours end\",\"type\":\"time\",\"default\":\"07:00\",\"help\":\"When the b"
+  "oard goes back to full daytime brightness.\"},\"clockStyle\":{\"label\":\"Clock style\",\"type\":\"enum\",\"defa"
+  "ult\":\"callsign\",\"enum\":[{\"v\":\"callsign\",\"l\":\"Call sign on top, time below\"},{\"v\":\"big\",\"l\":\"Giant ti"
+  "me, no call sign\"}],\"help\":\"Call sign on top shows your call in a bar over the time. Giant time drop"
+  "s the call sign so the time can be as large as the board allows, easiest to read from across the roo"
+  "m.\"},\"theme\":{\"label\":\"Main text color\",\"type\":\"enum\",\"default\":\"amber\",\"enum\":[{\"v\":\"amber\",\"l\":\"Am"
+  "ber\"},{\"v\":\"green\",\"l\":\"Green\"},{\"v\":\"white\",\"l\":\"White\"}],\"help\":\"The color of the main text. Amber"
+  " is easiest on the eyes at night.\"},\"scrollSpeed\":{\"label\":\"Scroll speed\",\"type\":\"int\",\"default\":5,\""
+  "min\":1,\"max\":10,\"slider\":true,\"lowLabel\":\"Slow\",\"highLabel\":\"Fast\",\"help\":\"How fast long messages sc"
+  "roll. 1 is slowest, 10 is fastest.\"},\"customText\":{\"label\":\"My own messages\",\"type\":\"strings\",\"defau"
+  "lt\":[],\"maxItems\":8,\"itemMaxLen\":64,\"help\":\"Short messages that scroll across the board, such as a c"
+  "lub net reminder or a favorite saying. Up to 8, each up to 64 characters. Use the Screens tab to tur"
+  "n the messages screen on.\"}},\"alerts\":{\"kThreshold\":{\"label\":\"Geomagnetic storm alert at Kp\",\"type\":"
+  "\"int\",\"default\":5,\"min\":1,\"max\":9,\"help\":\"The space weather screen comes on when the planetary K ind"
+  "ex reaches this number. 5 is a minor storm (NOAA G1): HF gets noisy and aurora may be seen up north."
+  " Lower it to hear about smaller disturbances.\"},\"flareClass\":{\"label\":\"Solar flare alert at class\",\""
+  "type\":\"enum\",\"default\":\"M\",\"enum\":[{\"v\":\"C\",\"l\":\"C (small, frequent)\"},{\"v\":\"M\",\"l\":\"M (medium)\"},{\""
+  "v\":\"X\",\"l\":\"X (large, rare)\"}],\"help\":\"The space weather screen comes on when the sun's X-ray output"
+  " reaches this flare class. M and X flares can black out HF on the daylight side of the earth for min"
+  "utes to hours.\"},\"chime\":{\"label\":\"Play chimes\",\"type\":\"bool\",\"default\":true,\"help\":\"Master switch. "
+  "Off keeps the board silent whatever the choices below say.\"},\"volume\":{\"label\":\"Chime volume\",\"type\""
+  ":\"int\",\"default\":30,\"min\":0,\"max\":100,\"slider\":true,\"lowLabel\":\"Quiet\",\"highLabel\":\"Loud\",\"help\":\"Ho"
+  "w loud the chime is. Use Test chime to hear it.\"},\"chimeCalling\":{\"label\":\"Chime when someone calls "
+  "me\",\"type\":\"bool\",\"default\":true,\"help\":\"A station answers your CQ in WSJT-X.\"},\"chimeWatch\":{\"label"
+  "\":\"Chime for stations I watch\",\"type\":\"bool\",\"default\":true,\"help\":\"A watched call, country, park or"
+  " grid shows up.\"},\"chimeNet\":{\"label\":\"Chime before a net\",\"type\":\"bool\",\"default\":true,\"help\":\"Soun"
+  "ds when the net warning appears.\"},\"chimeSevere\":{\"label\":\"Chime for severe weather\",\"type\":\"bool\",\""
+  "default\":true,\"help\":\"Sounds for a National Weather Service warning.\"},\"chimeMilestone\":{\"label\":\"Ch"
+  "ime for a logbook goal\",\"type\":\"bool\",\"default\":true,\"help\":\"Sounds when you reach your goal.\"}},\"sy"
+  "stem\":{\"updateChannel\":{\"label\":\"Software updates\",\"type\":\"enum\",\"default\":\"stable\",\"enum\":[{\"v\":\"st"
+  "able\",\"l\":\"Stable (recommended)\"},{\"v\":\"beta\",\"l\":\"Beta (test versions first)\"}],\"help\":\"Stable is f"
+  "or everyday use. Beta gets new versions earlier but may have rough edges.\"},\"pagePassword\":{\"label\":"
+  "\"Password for this page\",\"type\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional. If you set one, "
+  "the board asks for it before it lets you save anything. The user name is admin. The password is neve"
+  "r shown here. Remove it to turn the check off. Forgot it? Hold the BOOT button on the back of the bo"
+  "ard for 5 seconds: that clears the password and the WiFi (set WiFi up again from your phone); every "
+  "other setting stays.\"}}}";

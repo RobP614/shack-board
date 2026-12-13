@@ -498,7 +498,7 @@ static void test_settings_defaults() {
     snprintf(msg, sizeof msg, "%s.%s", SCHEMA_KEYS[i].section, SCHEMA_KEYS[i].key);
     TEST_ASSERT_FALSE_MESSAGE(d[SCHEMA_KEYS[i].section][SCHEMA_KEYS[i].key].isNull(), msg);
   }
-  for (const char *sec : {"station", "location", "wsjtx", "logbook", "spots", "events", "display", "alerts", "messages", "system"})
+  for (const char *sec : {"station", "location", "wsjtx", "logbook", "spots", "nets", "contests", "events", "display", "alerts", "messages", "system"})
     TEST_ASSERT_TRUE_MESSAGE(d[sec].is<JsonObject>(), sec);
   TEST_ASSERT_TRUE(d["screens"].is<JsonArray>());
   // display.clockStyle: "callsign" (default) or "big"
@@ -806,6 +806,281 @@ static void test_settings_migrate() {
   JsonDocument f = parse(st.toJson(SettingsJson::File));
   TEST_ASSERT_EQUAL(7, f["v"].as<int>());
   TEST_ASSERT_EQUAL(1, f["station"]["newKey"].as<int>());
+}
+
+// ---- Phase 4 settings: logbook, spots, nets, contests, chimes
+static void test_p4_defaults() {
+  const Settings s = SettingsStore().get();
+  TEST_ASSERT_EQUAL_STRING("manual", s.logbookSource.c_str());
+  TEST_ASSERT_EQUAL(0, s.startTotal);
+  TEST_ASSERT_EQUAL(0, s.startConfirmed);
+  TEST_ASSERT_EQUAL(10000, s.milestone);
+  TEST_ASSERT_TRUE(s.showConfirmed);
+  TEST_ASSERT_TRUE(s.countWsjtx);
+  TEST_ASSERT_TRUE(s.potaEnabled && s.dxEnabled);
+  TEST_ASSERT_FALSE(s.hideRbn);
+  TEST_ASSERT_EQUAL(7, (int)s.spotBands.size());
+  TEST_ASSERT_EQUAL(40, s.spotBands[0]);
+  TEST_ASSERT_EQUAL(10, s.spotBands[6]);
+  TEST_ASSERT_TRUE(s.spotModeCw && s.spotModeSsb && s.spotModeData);
+  TEST_ASSERT_TRUE(s.potaWatch.empty() && s.dxWatchCalls.empty() && s.dxWatchDxcc.empty());
+  TEST_ASSERT_EQUAL(15, s.maxSpotAgeMin);
+  TEST_ASSERT_TRUE(s.nets.empty());
+  TEST_ASSERT_EQUAL(5, s.netAlertMin);
+  TEST_ASSERT_TRUE(s.contestsBuiltin);
+  TEST_ASSERT_TRUE(s.ownContests.empty());
+  TEST_ASSERT_TRUE(s.chime);
+  TEST_ASSERT_EQUAL(30, s.volume);
+  TEST_ASSERT_TRUE(s.chimeCalling && s.chimeWatch && s.chimeNet && s.chimeSevere && s.chimeMilestone);
+  JsonDocument d = parse(SettingsStore().toJson(SettingsJson::File));
+  for (const char *p : {"logbook", "spots", "nets", "contests"}) TEST_ASSERT_TRUE_MESSAGE(d[p].is<JsonObject>(), p);
+  TEST_ASSERT_TRUE(d["nets"]["list"].is<JsonArray>());
+  TEST_ASSERT_TRUE(d["contests"]["own"].is<JsonArray>());
+}
+
+static void test_p4_old_file_loads_with_defaults() {
+  // a file from before these sections existed: loads, new keys come in as defaults, the old values stay
+  SettingsStore st;
+  const SettingsStore::LoadResult r =
+      loadS(st, "{\"v\":1,\"station\":{\"call\":\"K1ABC\"},\"alerts\":{\"kThreshold\":6},\"wsjtx\":{\"port\":2240}}");
+  TEST_ASSERT_FALSE(r.parseError);
+  TEST_ASSERT_TRUE(r.errors.empty());
+  TEST_ASSERT_TRUE(r.needsSave);   // the new defaults are written back
+  TEST_ASSERT_EQUAL_STRING("K1ABC", st.get().call.c_str());
+  TEST_ASSERT_EQUAL(6, st.get().kThreshold);
+  TEST_ASSERT_EQUAL(2240, st.get().wsjtxPort);
+  TEST_ASSERT_EQUAL(10000, st.get().milestone);
+  TEST_ASSERT_EQUAL(7, (int)st.get().spotBands.size());
+  TEST_ASSERT_EQUAL(30, st.get().volume);
+  TEST_ASSERT_TRUE(st.get().chimeNet);
+}
+
+static void test_p4_logbook() {
+  const Settings s = settingsWith("{\"logbook\":{\"startTotal\":8123,\"startConfirmed\":4000,\"milestone\":9000,\"showConfirmed\":false,\"countWsjtx\":false}}");
+  TEST_ASSERT_EQUAL(8123, s.startTotal);
+  TEST_ASSERT_EQUAL(4000, s.startConfirmed);
+  TEST_ASSERT_EQUAL(9000, s.milestone);
+  TEST_ASSERT_FALSE(s.showConfirmed);
+  TEST_ASSERT_FALSE(s.countWsjtx);
+  for (const char *bad : {"{\"logbook\":{\"startTotal\":-1}}", "{\"logbook\":{\"startTotal\":1000000}}", "{\"logbook\":{\"startTotal\":\"9\"}}",
+                          "{\"logbook\":{\"startConfirmed\":1000000}}", "{\"logbook\":{\"milestone\":99}}", "{\"logbook\":{\"milestone\":1000001}}",
+                          "{\"logbook\":{\"source\":\"qrz\"}}", "{\"logbook\":{\"source\":\"nope\"}}", "{\"logbook\":{\"showConfirmed\":1}}",
+                          "{\"logbook\":{\"countWsjtx\":\"yes\"}}"}) {
+    SettingsStore st;
+    TEST_ASSERT_FALSE_MESSAGE(postS(st, bad).ok, bad);   // a post with a bad value applies nothing
+    SettingsStore ld;   // loading the same bad value falls back to the default for that key
+    TEST_ASSERT_FALSE_MESSAGE(loadS(ld, bad).errors.empty(), bad);
+    TEST_ASSERT_EQUAL_MESSAGE(0, ld.get().startTotal, bad);
+    TEST_ASSERT_EQUAL_MESSAGE(0, ld.get().startConfirmed, bad);
+    TEST_ASSERT_EQUAL_MESSAGE(10000, ld.get().milestone, bad);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("manual", ld.get().logbookSource.c_str(), bad);
+    TEST_ASSERT_TRUE_MESSAGE(ld.get().showConfirmed && ld.get().countWsjtx, bad);
+  }
+  TEST_ASSERT_EQUAL(999999, settingsWith("{\"logbook\":{\"startTotal\":999999}}").startTotal);
+  TEST_ASSERT_EQUAL(100, settingsWith("{\"logbook\":{\"milestone\":100}}").milestone);
+  TEST_ASSERT_EQUAL(1000000, settingsWith("{\"logbook\":{\"milestone\":1000000}}").milestone);
+}
+
+static void test_p4_qrz_key_is_a_secret() {
+  SettingsStore st;
+  TEST_ASSERT_TRUE(postS(st, "{\"logbook\":{\"qrzKey\":\"ABCD-1234\"}}").ok);
+  TEST_ASSERT_EQUAL_STRING("ABCD-1234", st.get().qrzKey.c_str());
+  TEST_ASSERT_EQUAL_STRING("set", parse(st.toJson(SettingsJson::Masked))["logbook"]["qrzKey"]);
+  TEST_ASSERT_TRUE(parse(st.toJson(SettingsJson::Backup))["logbook"]["qrzKey"].isNull());
+  // posting the masked "set" back keeps the key; "" clears it
+  TEST_ASSERT_TRUE(postS(st, "{\"logbook\":{\"qrzKey\":\"set\",\"startTotal\":5}}").ok);
+  TEST_ASSERT_EQUAL_STRING("ABCD-1234", st.get().qrzKey.c_str());
+  TEST_ASSERT_EQUAL(5, st.get().startTotal);
+  TEST_ASSERT_FALSE(postS(st, "{\"logbook\":{\"qrzKey\":123}}").ok);
+  TEST_ASSERT_TRUE(postS(st, "{\"logbook\":{\"qrzKey\":\"\"}}").ok);
+  TEST_ASSERT_EQUAL_STRING("", st.get().qrzKey.c_str());
+  TEST_ASSERT_EQUAL_STRING("", parse(st.toJson(SettingsJson::Masked))["logbook"]["qrzKey"]);
+}
+
+static void test_p4_spots() {
+  const Settings s = settingsWith(
+      "{\"spots\":{\"potaEnabled\":false,\"dxEnabled\":false,\"bands\":[\"20\",\"6\",\"160\",\"20\"],\"modes\":[\"CW\"],"
+      "\"potaWatch\":[\"us-1234\",\"w1aw\",\"K-0001\"],\"dxWatchCalls\":[\"vp8dx\"],\"dxWatchDxcc\":[\"ja\",\"VP8\"],"
+      "\"maxSpotAgeMin\":60,\"hideRbn\":true}}");
+  TEST_ASSERT_FALSE(s.potaEnabled);
+  TEST_ASSERT_FALSE(s.dxEnabled);
+  TEST_ASSERT_EQUAL(3, (int)s.spotBands.size());   // the repeated 20 is dropped
+  TEST_ASSERT_EQUAL(20, s.spotBands[0]);
+  TEST_ASSERT_EQUAL(6, s.spotBands[1]);
+  TEST_ASSERT_EQUAL(160, s.spotBands[2]);
+  TEST_ASSERT_TRUE(s.spotModeCw);
+  TEST_ASSERT_FALSE(s.spotModeSsb || s.spotModeData);
+  TEST_ASSERT_EQUAL(3, (int)s.potaWatch.size());
+  TEST_ASSERT_EQUAL_STRING("US-1234", s.potaWatch[0].c_str());   // upper-cased
+  TEST_ASSERT_EQUAL_STRING("W1AW", s.potaWatch[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("K-0001", s.potaWatch[2].c_str());
+  TEST_ASSERT_EQUAL_STRING("VP8DX", s.dxWatchCalls[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("JA", s.dxWatchDxcc[0].c_str());
+  TEST_ASSERT_EQUAL(60, s.maxSpotAgeMin);
+  TEST_ASSERT_TRUE(s.hideRbn);
+  TEST_ASSERT_EQUAL(5, settingsWith("{\"spots\":{\"maxSpotAgeMin\":5}}").maxSpotAgeMin);
+  TEST_ASSERT_TRUE(settingsWith("{\"spots\":{\"bands\":[],\"modes\":[]}}").spotBands.empty());   // none selected is allowed
+  for (const char *bad : {"{\"spots\":{\"bands\":[\"25\"]}}", "{\"spots\":{\"bands\":[40]}}", "{\"spots\":{\"bands\":\"40\"}}",
+                          "{\"spots\":{\"modes\":[\"FM\"]}}", "{\"spots\":{\"potaWatch\":[\"US 1234\"]}}", "{\"spots\":{\"potaWatch\":[\"US-12\"]}}",
+                          "{\"spots\":{\"potaWatch\":[\"AB\"]}}", "{\"spots\":{\"dxWatchCalls\":[\"X\"]}}", "{\"spots\":{\"dxWatchDxcc\":[\"TOOLONG\"]}}",
+                          "{\"spots\":{\"dxWatchDxcc\":[\"J-A\"]}}", "{\"spots\":{\"maxSpotAgeMin\":4}}", "{\"spots\":{\"maxSpotAgeMin\":61}}",
+                          "{\"spots\":{\"hideRbn\":\"no\"}}", "{\"spots\":{\"potaEnabled\":0}}"}) {
+    SettingsStore st;
+    TEST_ASSERT_FALSE_MESSAGE(postS(st, bad).ok, bad);
+    SettingsStore ld;
+    TEST_ASSERT_FALSE_MESSAGE(loadS(ld, bad).errors.empty(), bad);
+    const Settings &d = ld.get();   // the bad key is back at its default
+    TEST_ASSERT_EQUAL_MESSAGE(7, (int)d.spotBands.size(), bad);
+    TEST_ASSERT_TRUE_MESSAGE(d.spotModeCw && d.spotModeSsb && d.spotModeData, bad);
+    TEST_ASSERT_TRUE_MESSAGE(d.potaWatch.empty() && d.dxWatchCalls.empty() && d.dxWatchDxcc.empty(), bad);
+    TEST_ASSERT_EQUAL_MESSAGE(15, d.maxSpotAgeMin, bad);
+    TEST_ASSERT_TRUE_MESSAGE(d.potaEnabled && !d.hideRbn, bad);
+  }
+  std::string many = "{\"spots\":{\"potaWatch\":[";
+  for (int i = 0; i < 21; i++) many += (i ? ",\"US-1234\"" : "\"US-1234\"");
+  many += "]}}";
+  SettingsStore st;
+  TEST_ASSERT_FALSE(postS(st, many.c_str()).ok);
+}
+
+static void test_p4_nets() {
+  const Settings s = settingsWith(
+      "{\"nets\":{\"alertMin\":10,\"list\":["
+      "{\"name\":\"Club net\",\"day\":\"wed\",\"time\":\"20:30\",\"freq\":\"146.940\",\"offset\":\"-\",\"tone\":\"100.0\",\"junk\":1},"
+      "{\"name\":\"Sunday 80\",\"day\":\"sun\",\"time\":\"08:00\",\"freq\":\"3.950\"}]}}");
+  TEST_ASSERT_EQUAL(10, s.netAlertMin);
+  TEST_ASSERT_EQUAL(2, (int)s.nets.size());
+  TEST_ASSERT_EQUAL_STRING("Club net", s.nets[0].name.c_str());
+  TEST_ASSERT_EQUAL_STRING("wed", s.nets[0].day.c_str());
+  TEST_ASSERT_EQUAL(20 * 60 + 30, s.nets[0].timeMin);
+  TEST_ASSERT_EQUAL_STRING("146.940", s.nets[0].freq.c_str());
+  TEST_ASSERT_EQUAL_STRING("-", s.nets[0].offset.c_str());
+  TEST_ASSERT_EQUAL_STRING("100.0", s.nets[0].tone.c_str());
+  TEST_ASSERT_EQUAL_STRING("none", s.nets[1].offset.c_str());   // missing optional columns take their defaults
+  TEST_ASSERT_EQUAL_STRING("", s.nets[1].tone.c_str());
+  SettingsStore st;   // unknown row keys are dropped from the stored document
+  TEST_ASSERT_TRUE(postS(st, "{\"nets\":{\"list\":[{\"name\":\"A\",\"day\":\"daily\",\"time\":\"07:00\",\"freq\":\"7.2\",\"junk\":1}]}}").ok);
+  TEST_ASSERT_TRUE(parse(st.toJson(SettingsJson::File))["nets"]["list"][0]["junk"].isNull());
+  TEST_ASSERT_TRUE(postS(st, "{\"nets\":{\"list\":[]}}").ok);   // a posted list replaces the old one
+  TEST_ASSERT_TRUE(st.get().nets.empty());
+  TEST_ASSERT_EQUAL(0, settingsWith("{\"nets\":{\"alertMin\":0}}").netAlertMin);
+  TEST_ASSERT_EQUAL(30, settingsWith("{\"nets\":{\"alertMin\":30}}").netAlertMin);
+  const char *ok = "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3.950\"}";
+  const char *badRows[] = {
+      "{\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3.950\"}",                                            // no name
+      "{\"name\":\"\",\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3.950\"}",                               // empty name
+      "{\"name\":\"This name is far too long\",\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3.950\"}",    // over 16
+      "{\"name\":\"N\",\"day\":\"funday\",\"time\":\"19:00\",\"freq\":\"3.950\"}",                           // day
+      "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"25:00\",\"freq\":\"3.950\"}",                              // time
+      "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"7pm\",\"freq\":\"3.950\"}",
+      "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"19:00\"}",                                                  // no freq
+      "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3,950\"}",                              // freq
+      "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3.950 MHz\"}",
+      "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3.950\",\"offset\":\"x\"}",             // offset
+      "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3.950\",\"tone\":\"100\"}",             // tone
+      "{\"name\":\"N\",\"day\":\"mon\",\"time\":\"19:00\",\"freq\":\"3.950\",\"tone\":\"abc\"}",
+      "\"just text\"", "42"};
+  for (const char *row : badRows) {
+    const std::string body = std::string("{\"nets\":{\"list\":[") + ok + "," + row + "]}}";
+    SettingsStore p;
+    const SettingsStore::ApplyResult r = postS(p, body.c_str());
+    TEST_ASSERT_FALSE_MESSAGE(r.ok, row);
+    TEST_ASSERT_TRUE_MESSAGE(hasError(r.errors, "nets.list"), row);
+    TEST_ASSERT_TRUE_MESSAGE(p.get().nets.empty(), row);   // nothing applied
+    SettingsStore ld;   // a bad list in a stored file falls back to the default (empty) list
+    TEST_ASSERT_FALSE_MESSAGE(loadS(ld, body.c_str()).errors.empty(), row);
+    TEST_ASSERT_TRUE_MESSAGE(ld.get().nets.empty(), row);
+  }
+  SettingsStore e;   // the row number is in the message
+  const SettingsStore::ApplyResult r = postS(e, (std::string("{\"nets\":{\"list\":[") + ok + "," + badRows[3] + "]}}").c_str());
+  TEST_ASSERT_TRUE(r.errors[0].msg.find("row 2") != std::string::npos);
+  TEST_ASSERT_FALSE(postS(e, "{\"nets\":{\"list\":{}}}").ok);
+  std::string nine = "{\"nets\":{\"list\":[";
+  for (int i = 0; i < 9; i++) nine += std::string(i ? "," : "") + ok;
+  nine += "]}}";
+  TEST_ASSERT_FALSE(postS(e, nine.c_str()).ok);
+  std::string eight = "{\"nets\":{\"list\":[";
+  for (int i = 0; i < 8; i++) eight += std::string(i ? "," : "") + ok;
+  eight += "]}}";
+  TEST_ASSERT_TRUE(postS(e, eight.c_str()).ok);
+  TEST_ASSERT_EQUAL(8, (int)e.get().nets.size());
+  TEST_ASSERT_FALSE(postS(e, "{\"nets\":{\"alertMin\":31}}").ok);
+  TEST_ASSERT_FALSE(postS(e, "{\"nets\":{\"alertMin\":-1}}").ok);
+}
+
+static void test_p4_contests() {
+  const Settings s = settingsWith(
+      "{\"contests\":{\"builtin\":false,\"own\":[{\"name\":\"Club sprint\",\"start\":\"2026-12-19T14:00Z\",\"end\":\"2026-12-20T14:00Z\"}]}}");
+  TEST_ASSERT_FALSE(s.contestsBuiltin);
+  TEST_ASSERT_EQUAL(1, (int)s.ownContests.size());
+  TEST_ASSERT_EQUAL_STRING("Club sprint", s.ownContests[0].name.c_str());
+  TEST_ASSERT_EQUAL_STRING("2026-12-19T14:00Z", s.ownContests[0].start.c_str());
+  TEST_ASSERT_EQUAL_STRING("2026-12-20T14:00Z", s.ownContests[0].end.c_str());
+  const char *badRows[] = {
+      "{\"name\":\"X\",\"start\":\"2026-12-19T14:00Z\"}",                                          // no end
+      "{\"name\":\"\",\"start\":\"2026-12-19T14:00Z\",\"end\":\"2026-12-20T14:00Z\"}",             // no name
+      "{\"name\":\"X\",\"start\":\"2026-12-19 14:00\",\"end\":\"2026-12-20T14:00Z\"}",             // format
+      "{\"name\":\"X\",\"start\":\"2026-12-19T14:00\",\"end\":\"2026-12-20T14:00Z\"}",             // no Z
+      "{\"name\":\"X\",\"start\":\"2026-13-19T14:00Z\",\"end\":\"2026-12-20T14:00Z\"}",            // month
+      "{\"name\":\"X\",\"start\":\"2026-02-30T14:00Z\",\"end\":\"2026-12-20T14:00Z\"}",            // day
+      "{\"name\":\"X\",\"start\":\"2026-12-19T24:00Z\",\"end\":\"2026-12-20T14:00Z\"}",            // hour
+      "{\"name\":\"X\",\"start\":\"2026-12-19T14:00Z\",\"end\":\"2026-12-19T14:00Z\"}",            // end == start
+      "{\"name\":\"X\",\"start\":\"2026-12-20T14:00Z\",\"end\":\"2026-12-19T14:00Z\"}",            // end before start
+      "{\"name\":\"This name is far too long\",\"start\":\"2026-12-19T14:00Z\",\"end\":\"2026-12-20T14:00Z\"}"};
+  for (const char *row : badRows) {
+    const std::string body = std::string("{\"contests\":{\"own\":[") + row + "]}}";
+    SettingsStore p;
+    const SettingsStore::ApplyResult r = postS(p, body.c_str());
+    TEST_ASSERT_FALSE_MESSAGE(r.ok, row);
+    TEST_ASSERT_TRUE_MESSAGE(hasError(r.errors, "contests.own"), row);
+    SettingsStore ld;
+    TEST_ASSERT_FALSE_MESSAGE(loadS(ld, body.c_str()).errors.empty(), row);
+    TEST_ASSERT_TRUE_MESSAGE(ld.get().ownContests.empty(), row);
+    TEST_ASSERT_TRUE_MESSAGE(ld.get().contestsBuiltin, row);
+  }
+  SettingsStore e;
+  TEST_ASSERT_FALSE(postS(e, "{\"contests\":{\"builtin\":\"yes\"}}").ok);
+  std::string nine = "{\"contests\":{\"own\":[";
+  for (int i = 0; i < 9; i++) nine += std::string(i ? "," : "") + "{\"name\":\"X\",\"start\":\"2026-12-19T14:00Z\",\"end\":\"2026-12-20T14:00Z\"}";
+  nine += "]}}";
+  TEST_ASSERT_FALSE(postS(e, nine.c_str()).ok);
+}
+
+static void test_p4_chimes() {
+  const Settings s = settingsWith(
+      "{\"alerts\":{\"chime\":false,\"volume\":0,\"chimeCalling\":false,\"chimeWatch\":false,\"chimeNet\":false,\"chimeSevere\":false,\"chimeMilestone\":false}}");
+  TEST_ASSERT_FALSE(s.chime);
+  TEST_ASSERT_EQUAL(0, s.volume);
+  TEST_ASSERT_FALSE(s.chimeCalling || s.chimeWatch || s.chimeNet || s.chimeSevere || s.chimeMilestone);
+  TEST_ASSERT_EQUAL(100, settingsWith("{\"alerts\":{\"volume\":100}}").volume);
+  for (const char *bad : {"{\"alerts\":{\"volume\":101}}", "{\"alerts\":{\"volume\":-1}}", "{\"alerts\":{\"volume\":\"loud\"}}",
+                          "{\"alerts\":{\"chime\":\"on\"}}", "{\"alerts\":{\"chimeNet\":1}}", "{\"alerts\":{\"chimeSevere\":null}}"}) {
+    SettingsStore st;
+    TEST_ASSERT_FALSE_MESSAGE(postS(st, bad).ok, bad);
+    SettingsStore ld;
+    TEST_ASSERT_FALSE_MESSAGE(loadS(ld, bad).errors.empty(), bad);
+    TEST_ASSERT_EQUAL_MESSAGE(30, ld.get().volume, bad);
+    TEST_ASSERT_TRUE_MESSAGE(ld.get().chime && ld.get().chimeNet && ld.get().chimeSevere, bad);
+  }
+  TEST_ASSERT_EQUAL(5, SettingsStore().get().kThreshold);   // the existing alert settings are untouched
+}
+
+static void test_p4_schema_shape() {
+  bool nets = false, own = false;   // tables carry their columns; every column pattern compiles
+  for (size_t i = 0; i < SCHEMA_KEY_COUNT; i++) {
+    const SchemaKey &k = SCHEMA_KEYS[i];
+    if (k.type != SType::Table) continue;
+    TEST_ASSERT_TRUE(k.colCount > 0);
+    TEST_ASSERT_TRUE(k.colFirst + k.colCount <= (int)COLUMN_KEY_COUNT);
+    nets = nets || !strcmp(k.section, "nets");
+    own = own || !strcmp(k.section, "contests");
+    for (int c = 0; c < k.colCount; c++) {
+      const SchemaKey &col = COLUMN_KEYS[k.colFirst + c];
+      TEST_ASSERT_TRUE(col.type != SType::Table);
+      if (col.pattern) TEST_ASSERT_TRUE_MESSAGE(minireValid(col.pattern), col.pattern);
+    }
+  }
+  TEST_ASSERT_TRUE(nets && own);
 }
 
 static void test_minire() {
@@ -1308,6 +1583,17 @@ static void test_api_status_frame_screens_and_actions() {
   TEST_ASSERT_EQUAL(404, call(app, pf, "GET", "/api/nope").status);
   TEST_ASSERT_EQUAL(405, call(app, pf, "DELETE", "/api/settings").status);
   TEST_ASSERT_EQUAL(200, call(app, pf, "GET", "/api/status?x=1").status);   // query strings ignored
+}
+
+static void test_p4_chime_test_route() {
+  App app;
+  FakePlatform pf;
+  TEST_ASSERT_EQUAL(501, call(app, pf, "POST", "/api/chime-test", "{}").status);
+  TEST_ASSERT_EQUAL(404, call(app, pf, "GET", "/api/chime-test").status);
+  call(app, pf, "POST", "/api/settings", "{\"system\":{\"pagePassword\":\"s3cret\"}}");
+  TEST_ASSERT_EQUAL(401, call(app, pf, "POST", "/api/chime-test", "{}").status);   // behind the page password
+  const std::string good = "Basic " + base64Encode((const uint8_t *)"admin:s3cret", 12);
+  TEST_ASSERT_EQUAL(501, call(app, pf, "POST", "/api/chime-test", "{}", good.c_str()).status);
 }
 
 static void test_base64() {
@@ -2230,6 +2516,16 @@ int main() {
   RUN_TEST(test_settings_ranges_cap_and_case);
   RUN_TEST(test_settings_screens);
   RUN_TEST(test_settings_migrate);
+  RUN_TEST(test_p4_defaults);
+  RUN_TEST(test_p4_old_file_loads_with_defaults);
+  RUN_TEST(test_p4_logbook);
+  RUN_TEST(test_p4_qrz_key_is_a_secret);
+  RUN_TEST(test_p4_spots);
+  RUN_TEST(test_p4_nets);
+  RUN_TEST(test_p4_contests);
+  RUN_TEST(test_p4_chimes);
+  RUN_TEST(test_p4_chime_test_route);
+  RUN_TEST(test_p4_schema_shape);
   RUN_TEST(test_minire);
   RUN_TEST(test_minire_schema_patterns);
   RUN_TEST(test_minire_js_semantics);

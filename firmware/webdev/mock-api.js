@@ -47,10 +47,16 @@ var settings = {
     { id: 'boot', enabled: false, order: 1, dwell: 8, options: {} }
   ],
   wsjtx: { enabled: true, mode: 'multicast', addr: '224.0.0.1', port: 2237, highlightCall: '', watchCalls: [], watchDxcc: [], watchGrids: [], compactDecodes: false },
-  logbook: { qrzKey: '', milestone: 10000, showConfirmed: true },
-  spots: {}, events: {},
+  logbook: { source: 'manual', startTotal: 0, startConfirmed: 0, milestone: 10000, showConfirmed: true, countWsjtx: true, qrzKey: '' },
+  spots: { potaEnabled: true, dxEnabled: true, bands: ['40', '30', '20', '17', '15', '12', '10'], modes: ['CW', 'SSB', 'DATA'], potaWatch: [], dxWatchCalls: [], dxWatchDxcc: [], maxSpotAgeMin: 15, hideRbn: false },
+  nets: { list: [
+    { name: 'Club net', day: 'wed', time: '20:00', freq: '146.940', offset: '-', tone: '100.0' },
+    { name: 'Sunday 80 m net', day: 'sun', time: '08:00', freq: '3.950', offset: 'none', tone: '' }
+  ], alertMin: 5 },
+  contests: { builtin: true, own: [] },
+  events: {},
   display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', clockStyle: 'callsign', theme: 'amber', scrollSpeed: 5, customText: [] },
-  alerts: { kThreshold: 5, flareClass: 'M' }, messages: {},
+  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 30, chimeCalling: true, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true }, messages: {},
   system: { updateChannel: 'stable', pagePassword: '' }
 };
 var testPattern = false, demo = false, showNow = null;
@@ -67,6 +73,8 @@ function schemaVal(d, v) {
   switch (d.type) {
     case 'string':
       if (typeof v !== 'string') return L + ' must be text.';
+      if (d.minLen === 1 && v.length === 0) return L + ' cannot be empty.';
+      if (d.minLen != null && v.length < d.minLen) return L + ' must be at least ' + d.minLen + ' characters.';
       if (d.maxLen != null && v.length > d.maxLen) return L + ' can be at most ' + d.maxLen + ' characters.';
       if (d.pattern && !new RegExp(d.pattern).test(v)) return L + ' has characters or a format that is not allowed here.';
       return '';
@@ -75,6 +83,27 @@ function schemaVal(d, v) {
       if (!isInt(v)) return L + ' must be a whole number.';
       return v >= d.min && v <= d.max ? '' : L + ' must be from ' + d.min + ' to ' + d.max + '.';
     case 'enum': return (d.enum || []).some(function (o) { return (o.v || o) === v; }) ? '' : L + ': pick one of the choices in the list.';
+    case 'time': return typeof v === 'string' && isTime(v) ? '' : L + ': use a time like 22:00.';
+    case 'utcdatetime': return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\dZ$/.test(v) && isDate(v.slice(0, 10)) ? '' : L + ': use a UTC date and time like 2026-12-19T14:00Z.';
+    case 'secret': return typeof v === 'string' && (d.maxLen == null || v.length <= d.maxLen) ? '' : L + ' can be at most ' + d.maxLen + ' characters.';
+    case 'multi':
+      if (!Array.isArray(v)) return L + ' must be a list.';
+      for (var m = 0; m < v.length; m++) if (!(d.enum || []).some(function (o) { return o.v === v[m]; })) return L + ': pick only from the choices shown.';
+      return '';
+    case 'table':
+      if (!Array.isArray(v)) return L + ' must be a list.';
+      if (d.maxItems != null && v.length > d.maxItems) return L + ': no more than ' + d.maxItems + ' entries.';
+      for (var r = 0; r < v.length; r++) {
+        var row = v[r];
+        if (!row || typeof row !== 'object' || Array.isArray(row)) return L + ': row ' + (r + 1) + ' must be a group of values.';
+        for (var ck in d.columns) {
+          var cd = d.columns[ck], cv = row[ck] === undefined ? cd.default : row[ck];
+          var cm = schemaVal(cd, cv);
+          if (cm) return L + ', row ' + (r + 1) + ': ' + cm;
+          if (cd.afterKey && !(cv > (row[cd.afterKey] === undefined ? '' : row[cd.afterKey]))) return L + ', row ' + (r + 1) + ': ' + cd.label + ' must be after ' + d.columns[cd.afterKey].label + '.';
+        }
+      }
+      return '';
     case 'calls': case 'strings':
       if (!Array.isArray(v)) return L + ' must be a list.';
       if (d.maxItems != null && v.length > d.maxItems) return L + ': no more than ' + d.maxItems + ' entries.';
@@ -120,7 +149,17 @@ function ctxVal(section, key, v, cur, schema) {
       if (typeof v !== 'string' || v.length > 32) return bad('The password can be up to 32 characters.');
       return { value: v === 'set' ? cur : v };
   }
-  if ((section === 'location' || section === 'alerts' || section === 'wsjtx') && d) {
+  if (d && d.type === 'secret') { var sm = schemaVal(d, v); return sm ? bad(sm) : { value: v === 'set' ? cur : v }; }
+  if (d && d.type === 'table' && Array.isArray(v)) {   // rows keep only their known columns, missing ones take the default
+    var tm = schemaVal(d, v);
+    if (tm) return bad(tm);
+    return { value: v.map(function (row) { var o = {}; for (var c in d.columns) o[c] = row[c] === undefined ? d.columns[c].default : row[c]; return o; }) };
+  }
+  if (d && d.type === 'multi' && Array.isArray(v)) {
+    var mm = schemaVal(d, v);
+    return mm ? bad(mm) : { value: v.filter(function (x, i) { return v.indexOf(x) === i; }) };
+  }
+  if ((section === 'location' || section === 'alerts' || section === 'wsjtx' || section === 'logbook' || section === 'spots' || section === 'nets' || section === 'contests') && d) {
     if (d.upper && typeof v === 'string') v = v.toUpperCase();
     if (d.upper && Array.isArray(v)) v = v.map(function (x) { return typeof x === 'string' ? x.toUpperCase() : x; });
     var m = schemaVal(d, v); return m ? bad(m) : { value: v };
@@ -362,6 +401,7 @@ function route(method, path, body, schema) {
     if (path === '/api/demo') { demo = !!(body && body.on); return json({ ok: true, on: demo }); }
     if (path === '/api/test-pattern') { testPattern = body && body.on ? Date.now() : false; return json({ ok: true, on: !!testPattern }); }
     if (path === '/api/update/check') return json({ started: true });
+    if (path === '/api/chime-test') return json({ ok: false, error: 'The chime is not built yet.' }, 501);
     if (path === '/api/reboot') return json({ ok: true });
     if (path === '/api/factory-reset') return body && body.confirm === 'RESET' ? json({ ok: true }) : json({ ok: false, error: 'confirm must be RESET' }, 400);
   }
