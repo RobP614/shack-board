@@ -18,3 +18,4 @@ firmware/sim/sb-sim
 firmware/webdev/dist/
 firmware/src/hal/webassets_gen.h
 firmware/src/hal/webassets_gen.cpp
+.claude/worktrees/
