@@ -220,6 +220,8 @@ describe("/v1/alerts specifics", () => {
   });
 
   it("active alert and no alert", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Date.parse("2026-12-08T03:17:00Z")));   // the fixture's flood warning expires 2026-12-08T17:00Z
     const active = await expectEnvelope(await get("/v1/alerts?lat=28.80&lon=-81.27"));
     expect(active.alerts).toHaveLength(1);
     expect(active.alerts[0]).toMatchObject({ event: "FLOOD WARNING", sev: "Severe" });
