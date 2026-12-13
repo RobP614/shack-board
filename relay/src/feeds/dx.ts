@@ -1,6 +1,6 @@
 /** /v1/dx: HamQTH v2 DX cluster spots (HF + 6 m) -> newest 20, optional filters, watch flags. Data provided by HamQTH.com. */
 import { UpstreamError, fetchJson, isObj, isoToEpoch, numOrNull } from "../http";
-import { BASE_CAP, HF_BANDS, MAX_COMMENT, MAX_SPOTS, MAX_SPOT_AGE_S, bandOf, callWatched, clip, modeMatches, watchedFirst, type SpotQuery } from "./spots";
+import { BASE_CAP, HF_BANDS, MAX_COMMENT, MAX_SPOTS, MAX_SPOT_AGE_S, bandOf, callWatched, clip, prefixWatched, modeMatches, watchedFirst, type SpotQuery } from "./spots";
 
 /** HamQTH asks for no more than one request per 15 s; one per minute for the whole relay. */
 export const DX_TTL_S = 60;
@@ -60,7 +60,7 @@ export function filterDx(spots: DxSpot[], q: SpotQuery, nowS: number): DxSpot[] 
     .filter((s) => q.modes.size === 0 || modeMatches(s.mode, q.modes))
     .map((s) => {
       const { watch: _w, ...rest } = s;
-      return q.dxcc.has(s.dxcc) || callWatched(s.call, q.calls) ? { ...rest, watch: true as const } : rest;
+      return q.dxcc.has(s.dxcc) || callWatched(s.call, q.calls) || prefixWatched(s.call, q.pfx) ? { ...rest, watch: true as const } : rest;
     });
   return watchedFirst(flagged).slice(0, MAX_SPOTS); // watched spots are never cut by the cap
 }

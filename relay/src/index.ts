@@ -12,7 +12,7 @@ import { FIRMWARE_TTL_S, dropNow, fetchManifest, type Channel } from "./firmware
 
 type Env = Cloudflare.Env;
 
-const ENDPOINTS = ["/v1/wx?lat&lon&units=us|si", "/v1/alerts?lat&lon", "/v1/bands", "/v1/space", "/v1/pota?bands&modes&rbn&calls", "/v1/dx?bands&modes&dxcc&calls", "/v1/firmware/beta.json", "/v1/firmware/stable.json"];
+const ENDPOINTS = ["/v1/wx?lat&lon&units=us|si", "/v1/alerts?lat&lon", "/v1/bands", "/v1/space", "/v1/pota?bands&modes&rbn&calls", "/v1/dx?bands&modes&dxcc&calls&pfx", "/v1/firmware/beta.json", "/v1/firmware/stable.json"];
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

@@ -61,6 +61,8 @@ export interface SpotQuery {
   /** DX only: watch lists (flag only, never filter). */
   dxcc: Set<number>;
   calls: Set<string>;
+  /** DX only: call prefixes ("JA", "VP8"), matched against the spot call's DX part (dxPart); flag only. */
+  pfx: Set<string>;
 }
 
 /** Parse the optional filters. Returns an error string for a bad value (-> HTTP 400). */
@@ -89,13 +91,37 @@ export function parseSpotQuery(sp: URLSearchParams): SpotQuery | { error: string
     if (!/^[A-Z0-9/-]{2,14}$/.test(c)) return { error: `calls: bad callsign "${c}"` };
     calls.add(c);
   }
-  return { bands, modes, rbn: rbnRaw !== "0", dxcc, calls };
+  const pfx = new Set<string>();
+  for (const p of listParam(sp, "pfx")) {
+    if (!/^[A-Z0-9]{1,5}$/.test(p)) return { error: `pfx: bad prefix "${p}"` };
+    pfx.add(p);
+  }
+  return { bands, modes, rbn: rbnRaw !== "0", dxcc, calls, pfx };
 }
 
 /** Does `call` match a watched callsign, including portable forms (DL/OK2CQR, OK2CQR/P)? */
 export function callWatched(call: string, calls: Set<string>): boolean {
   if (calls.has(call)) return true;
   return call.split("/").some((part) => part.length >= 3 && calls.has(part));
+}
+
+/**
+ * The part of a call that says where the station is (the board's dxccPart, firmware core/wsjtx): "PJ4/K1ABC" -> "PJ4",
+ * "K1ABC/P" -> "K1ABC", "VP2V/W2MXL" -> "VP2V", "JA1XYZ" -> "JA1XYZ".
+ */
+export function dxPart(call: string): string {
+  const c = call.toUpperCase();
+  const base = baseCall(c);
+  const slash = c.indexOf("/");
+  return slash > 0 && !c.startsWith(base) ? c.slice(0, slash) : base;
+}
+
+/** Does the spot's DX part start with one of the watched prefixes? */
+export function prefixWatched(call: string, pfx: Set<string>): boolean {
+  if (pfx.size === 0) return false;
+  const part = dxPart(call);
+  for (const p of pfx) if (part.startsWith(p)) return true;
+  return false;
 }
 
 const NOT_A_CALL = new Set(["P", "M", "MM", "AM", "QRP", "QRPP", "A", "B", "LH", "T"]);
