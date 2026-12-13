@@ -17,3 +17,10 @@ void storageQuarantineSettings(bool fromTmp = false);
 bool storageSaveSettings(const std::string &json);
 void storageEraseSettings();               // factory reset
 void storageDescribe(char *out, size_t n);
+
+// /logbook.json (core/logbook.h): same atomic tmp + rename and quarantine (/logbook.bad.json) as the settings.
+// Only a factory reset erases it (storageEraseLogbook); the BOOT hold and OTA never touch it.
+bool storageReadLogbook(std::string &out);
+void storageQuarantineLogbook();
+bool storageSaveLogbook(const std::string &json);
+void storageEraseLogbook();

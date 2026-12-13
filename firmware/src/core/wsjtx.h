@@ -204,6 +204,7 @@ struct WsjtxLoggedQso {
   uint32_t ms = 0;
   char call[16] = "", grid[8] = "", band[6] = "", mode[12] = "";
   uint64_t hz = 0;
+  int64_t offEpoch = 0;   // time off (UTC epoch s) from the message, 0 = not sent; the logbook dedupes on it
 };
 
 class WsjtxState {

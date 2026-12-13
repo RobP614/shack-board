@@ -129,6 +129,23 @@ static void loadSettings() {
   if (r.needsSave || fromTmp) storageSaveSettings(app.settings.toJson(SettingsJson::File));
 }
 
+// /logbook.json: a missing file starts at 0; a bad one is kept as logbook.bad.json and the count restarts at 0.
+static void loadLogbook() {
+  std::string json;
+  if (!storageReadLogbook(json)) return;
+  if (!app.logbook.fromJson(json.data(), json.size())) {
+    Serial.println("logbook: logbook.json is not usable, counting from 0");
+    storageQuarantineLogbook();
+  }
+}
+
+// Writes the logbook once per change (a QSO, or Dad editing his total): rare, so no rate limit is needed.
+static void saveLogbookIfDirty() {
+  if (!app.logbook.dirty()) return;
+  app.logbook.clearDirty();
+  if (!storageSaveLogbook(app.logbook.toJson())) Serial.println("logbook: SAVE FAILED (storage)");
+}
+
 // ---------------------------------------------------------------- serial
 static void printHelp() {
   Serial.println("Commands:");
@@ -392,6 +409,7 @@ static void runPendingActions(uint32_t now) {
   if (factoryResetAtMs && (int32_t)(now - factoryResetAtMs) >= 0) {
     Serial.println("factory reset: erasing settings and WiFi, rebooting into the setup portal");
     storageEraseSettings();
+    storageEraseLogbook();
     netEraseAndReboot();   // does not return
   }
   if (rebootAtMs && (int32_t)(now - rebootAtMs) >= 0) {
@@ -416,6 +434,7 @@ void setup() {
 
   storageBegin();
   loadSettings();
+  loadLogbook();
   const Settings &s = app.settings.get();
   Serial.printf("station %s, tz %s, hostname %s.local, update channel %s\n", s.call.c_str(), s.tz.c_str(),
                 s.hostname.c_str(), s.updateChannel.c_str());
@@ -448,6 +467,7 @@ void loop() {
     webLoop();
   }
   wsjtxUdpLoop(app);   // WSJT-X datagrams -> core, under the data lock
+  saveLogbookIfDirty();
   runPendingActions(now);
   if (!calibrating && now - lastTickMs >= TICK_MS) {
     lastTickMs = now;

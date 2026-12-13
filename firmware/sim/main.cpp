@@ -61,6 +61,11 @@
 static App app;
 static std::mutex appMu;   // the render thread and the HTTP worker threads share `app`
 static std::string settingsPath;
+// logbook.json lives next to the settings file (the board keeps both on LittleFS).
+static std::string logbookPath() {
+  const size_t slash = settingsPath.rfind('/');
+  return (slash == std::string::npos ? std::string() : settingsPath.substr(0, slash + 1)) + "logbook.json";
+}
 static std::atomic<bool> quitting{false};
 static std::atomic<uint32_t> pendingRestartMs{0};
 static std::atomic<bool> pendingFactoryReset{false};
@@ -413,7 +418,9 @@ static void renderLoop(bool ansi) {
         pendingRestartMs = 0;
         if (pendingFactoryReset.exchange(false)) {
           remove(settingsPath.c_str());
+          remove(logbookPath().c_str());
           app.settings.resetDefaults();
+          app.logbook.reset();
           printf("sim: factory reset done (the board would also forget WiFi and open its setup portal)\n");
         }
         app.setDemo(false, now);
@@ -421,6 +428,11 @@ static void renderLoop(bool ansi) {
         app.begin(now, true);
       }
       app.tick(now, wallClock());
+      if (app.logbook.dirty()) {
+        app.logbook.clearDirty();
+        writeFileAtomic(logbookPath(), app.logbook.toJson());
+        printf("sim: logbook saved (WSJT-X added %u)\n", (unsigned)app.logbook.wsjtxAdded());
+      }
       if (ansi && (!haveLast || memcmp(last.rgb, app.frame.rgb, sizeof last.rgb) != 0)) {
         last = app.frame;
         haveLast = true;
@@ -804,6 +816,14 @@ int main(int argc, char **argv) {
   if (relayBase.empty() && !fileExists(fixturesDir)) fprintf(stderr, "sim: fixtures folder %s not found\n", fixturesDir.c_str());
   curl_global_init(CURL_GLOBAL_DEFAULT);
   loadSettings();
+  {
+    std::string lj;
+    if (readFile(logbookPath(), lj) && !app.logbook.fromJson(lj.data(), lj.size())) {
+      rename(logbookPath().c_str(), (logbookPath() + ".bad").c_str());
+      printf("sim: %s is not usable (kept as .bad), counting from 0\n", logbookPath().c_str());
+    }
+    printf("sim: logbook %s: %u WSJT-X contacts added so far\n", logbookPath().c_str(), (unsigned)app.logbook.wsjtxAdded());
+  }
   {
     std::lock_guard<std::mutex> lock(appMu);
     app.begin(millisNow(), true);
