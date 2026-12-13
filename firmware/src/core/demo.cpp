@@ -23,6 +23,60 @@ ScreenPick DemoMode::update(uint32_t nowMs, const Settings &s, const DataStore &
 #include <stdio.h>
 #include <string.h>
 
+#include <new>
+
+// Spot fixtures (Phase 4): the first POTA and DX spots and the two watch alerts are the v2.py mockup inputs. `ageS` is
+// re-applied by demoRefresh so the ages stay put while the fake clock runs.
+static const struct {
+  const char *call, *ref, *st, *mode;
+  uint32_t khz10;
+  int ageS;
+} DEMO_POTA[] = {{"N1ABC", "US-1234", "NY", "CW", 140620, 60},
+                 {"K3CBK", "US-2549", "MS", "CW", 140420, 300},
+                 {"KG7PRD", "US-4398", "ID", "SSB", 143370, 420}};
+static const struct {
+  const char *call, *country, *band, *mode;
+  uint32_t khz10;
+  int ageS;
+} DEMO_DX[] = {{"JA1XYZ", "Japan", "20M", "CW", 140250, 180},
+               {"CX1RK", "Uruguay", "10M", "SSB", 285150, 600},
+               {"SV9MBH", "Crete", "80M", "CW", 35150, 900}};
+static const int DEMO_POTA_WATCH_AGE_S = 60, DEMO_DX_WATCH_AGE_S = 0;   // pota_watch: N1ABC (call); dx_watch: VP8PJ
+
+static void demoSpots(DataStore &d) {
+  new (&d.pota) SpotList();   // in place: no temporaries on the loop task's stack
+  new (&d.dx) SpotList();
+  new (&d.ev) BoardEvents();
+  for (const auto &x : DEMO_POTA) {
+    Spot &s = d.pota.s[d.pota.n++];
+    snprintf(s.call, sizeof s.call, "%s", x.call);
+    snprintf(s.ref, sizeof s.ref, "%s", x.ref);
+    snprintf(s.tag, sizeof s.tag, "%s", x.st);
+    snprintf(s.mode, sizeof s.mode, "%s", x.mode);
+    s.freqKhz10 = x.khz10;
+  }
+  for (const auto &x : DEMO_DX) {
+    Spot &s = d.dx.s[d.dx.n++];
+    snprintf(s.call, sizeof s.call, "%s", x.call);
+    countryShort(x.country, s.country, sizeof s.country);
+    snprintf(s.tag, sizeof s.tag, "%s", x.band);
+    snprintf(s.mode, sizeof s.mode, "%s", x.mode);
+    s.freqKhz10 = x.khz10;
+  }
+  SpotAlert &pw = d.ev.potaWatch;
+  pw.active = true;
+  pw.spot = d.pota.s[0];
+  pw.park = false;
+  SpotAlert &dw = d.ev.dxWatch;
+  dw.active = true;
+  Spot &v = dw.spot;
+  snprintf(v.call, sizeof v.call, "VP8PJ");
+  countryShort("South Orkney Islands", v.country, sizeof v.country);
+  snprintf(v.tag, sizeof v.tag, "20M");
+  snprintf(v.mode, sizeof v.mode, "CW");
+  v.freqKhz10 = 140230;
+}
+
 void demoFeedData(DataStore &d, int64_t epoch) {
   // member by member (DataStore holds the ~6 KB WSJT-X state; no temporary on the loop task's stack)
   d.wx = WxData();
@@ -31,6 +85,7 @@ void demoFeedData(DataStore &d, int64_t epoch) {
   d.space = SpaceData();
   for (FeedState &f : d.feed) f = FeedState();
   demoWsjtx(d.wsjtx, 0);
+  demoSpots(d);
   WxData &w = d.wx;
   w.cur.have = w.cur.haveT = w.cur.haveRh = w.cur.haveWind = true;
   w.cur.t = 34;
@@ -89,7 +144,12 @@ void demoFeedData(DataStore &d, int64_t epoch) {
 }
 
 void demoRefresh(DataStore &d, int64_t epoch) {
-  d.wx.ts = d.alerts.ts = d.bands.ts = d.space.ts = d.bands.updated = epoch;
+  d.wx.ts = d.alerts.ts = d.bands.ts = d.space.ts = d.bands.updated = d.pota.ts = d.dx.ts = epoch;
+  for (int i = 0; i < d.pota.n && i < (int)(sizeof DEMO_POTA / sizeof DEMO_POTA[0]); i++)
+    d.pota.s[i].time = epoch - DEMO_POTA[i].ageS;
+  for (int i = 0; i < d.dx.n && i < (int)(sizeof DEMO_DX / sizeof DEMO_DX[0]); i++) d.dx.s[i].time = epoch - DEMO_DX[i].ageS;
+  d.ev.potaWatch.spot.time = epoch - DEMO_POTA_WATCH_AGE_S;
+  d.ev.dxWatch.spot.time = epoch - DEMO_DX_WATCH_AGE_S;
   for (FeedState &f : d.feed) {
     f.ok = true;
     f.lastOkEpoch = epoch;

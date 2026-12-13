@@ -23,6 +23,9 @@ struct ScreenPick {
   const ScreenDef *def = nullptr;
   uint32_t msInScreen = 0;
   int page = 0;   // 0-based (registry.h paging rules)
+  // Changes every time a screen starts a new turn (playlist step, alert, show now); a screen resumed after an
+  // interrupt keeps its turn. The spot screens show their next spot on each new turn (core/events.h).
+  uint32_t turn = 0;
 };
 
 class Rotation {
@@ -51,6 +54,11 @@ class Rotation {
   const ScreenDef *paused_ = nullptr;        // the playlist screen an interrupt cut short ...
   uint32_t pausedEl_ = 0;                    // ... and how long it had been up
   uint32_t since_ = 0;
+  uint32_t turn_ = 0, pausedTurn_ = 0;   // ScreenPick::turn
+  void newTurn(uint32_t nowMs) {
+    since_ = nowMs;
+    turn_++;
+  }
   bool booting_ = false;
   bool showing_ = false;
   bool interrupt_ = false;

@@ -128,3 +128,96 @@ void auroraText(Aurora a, char *out, size_t n, uint32_t &color) {
   pickFit(cands, 2, out, n);
   color = auroraColor(a);
 }
+
+// ---------------------------------------------------------------- Phase 4 shared (v2.py)
+uint32_t alertShowMs(const ScreenDef &def, const ScreenCtx &c) {
+  const ScreenCfg *k = c.s.screen(def.id);
+  return screenMsFor((uint32_t)(k ? k->dwell : def.defaultDwellS) * 1000, screenPages(&def, c));
+}
+
+static const char *const STAR[10] = {"......##......", ".....####.....", ".....####.....", "##############",
+                                     ".############.", "...########...", "...########...", "..####..####..",
+                                     "..###....###..", ".###......###."};
+
+void drawStar(Frame &f, int x, int y, uint32_t color) {
+  for (int gy = 0; gy < 10; gy++)
+    for (int gx = 0; STAR[gy][gx]; gx++)
+      if (STAR[gy][gx] == '#') f.set(x + gx, y + gy, color);
+}
+
+static int floorDiv2(int v) { return v >= 0 ? v / 2 : -((-v + 1) / 2); }   // Python v // 2
+
+void drawWatchBar(Frame &f, const char *left, const char *right, bool on) {
+  drawBar(f, on ? COLOR_MAGENTA35 : dim35(COLOR_MAGENTA35));
+  const int lx = drawText(f, left, 1, ROW0, COLOR_WHITE) - 1;
+  const bool haveRight = right && *right;
+  int rx = haveRight ? 63 - textWidth(right) : 63;
+  const bool keepRight = haveRight && rx - lx >= 16;
+  if (!keepRight) rx = 63;
+  if (keepRight) drawTextRight(f, right, 62, ROW0, COLOR_WHITE);
+  drawStar(f, lx + floorDiv2(rx - lx - 14), 0, COLOR_WHITE);
+}
+
+void drawFreqMode(Frame &f, const char *freq, const char *mode, int y) {
+  if (!mode || !*mode) return drawTextCentered(f, freq, y, COLOR_AMBER);
+  if (textWidth(freq) + 4 + textWidth(mode) <= 56) {   // v2.py spread(..., 4, 59): left at 4, right ending at 59
+    drawText(f, freq, 4, y, COLOR_AMBER);
+    drawTextRight(f, mode, 59, y, COLOR_WHITE);
+    return;
+  }
+  char noDigits[16];
+  snprintf(noDigits, sizeof noDigits, "%s", mode);
+  for (size_t i = strlen(noDigits); i > 0 && noDigits[i - 1] >= '0' && noDigits[i - 1] <= '9'; i--) noDigits[i - 1] = 0;
+  const char *cands[2] = {mode, noDigits};
+  for (const char *m : cands)
+    if (*m && textWidth(freq) + 3 + textWidth(m) <= 62) {
+      drawText(f, freq, 1, y, COLOR_AMBER);
+      drawTextRight(f, m, 62, y, COLOR_WHITE);
+      return;
+    }
+  drawTextCentered(f, freq, y, COLOR_AMBER);
+}
+
+int nameRows(const char *name, char rows[2][24], int maxW) {
+  char up[64];
+  size_t j = 0;
+  for (const char *p = name ? name : ""; *p && j + 1 < sizeof up; p++) up[j++] = (*p >= 'a' && *p <= 'z') ? (char)(*p - 32) : *p;
+  up[j] = 0;
+  int n = 0;
+  rows[0][0] = rows[1][0] = 0;
+  char *save = nullptr;
+  for (char *tok = strtok_r(up, " \t", &save); tok && n <= 2; tok = strtok_r(nullptr, " \t", &save)) {
+    char wd[24];
+    snprintf(wd, sizeof wd, "%s", tok);
+    while (*wd && textWidth(wd) > maxW) wd[strlen(wd) - 1] = 0;
+    char joined[64];
+    snprintf(joined, sizeof joined, "%s %s", n ? rows[n - 1] : "", wd);
+    if (n && n <= 2 && textWidth(joined) <= maxW) snprintf(rows[n - 1], 24, "%s", joined);
+    else if (n < 2) snprintf(rows[n++], 24, "%s", wd);
+    else n++;   // a third row is dropped (v2.py rows[:2])
+  }
+  return n < 1 ? 1 : n > 2 ? 2 : n;
+}
+
+void drawFreqLine(Frame &f, const char *freq, const char *offset, int y) {
+  const bool off = offset && *offset;
+  char s[32];
+  snprintf(s, sizeof s, "%s%s%s", freq, off ? " " : "", off ? offset : "");
+  int x = FRAME_W / 2 - textWidth(s) / 2;
+  x = drawText(f, freq, x, y, COLOR_AMBER);
+  if (off) drawText(f, offset, x + textWidth(" ") + 1, y, COLOR_WHITE);
+}
+
+void fmtThousands(uint32_t n, char *out, size_t sz) {
+  char d[16];
+  snprintf(d, sizeof d, "%u", (unsigned)n);
+  const size_t len = strlen(d);
+  char r[24];
+  size_t j = 0;
+  for (size_t i = 0; i < len; i++) {
+    if (i && (len - i) % 3 == 0) r[j++] = ',';
+    r[j++] = d[i];
+  }
+  r[j] = 0;
+  snprintf(out, sz, "%s", r);
+}

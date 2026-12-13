@@ -73,15 +73,17 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
   }
   ScreenCtx probe{s, clock, data, 0, false};
   probe.nowMs = nowMs;
+  eventsUpdate(data, s, clock, nowMs, logbook);           // Phase 4 alerts raised / expired before the pick
   const ScreenPick p = rotation_.update(nowMs, probe);   // keeps running under the notice
+  ScreenCtx ctx{s, clock, data, p.msInScreen, false};
+  ctx.page = p.page;
+  ctx.nowMs = nowMs;
+  eventsShown(data, p, ctx);   // new spot turn; an alert's first frame starts its time and plays its chime
   if (overlay_ == Overlay::NoWifi && noWifiNoticeDue(value_)) {
     renderNoWifi(frame, value_);
     screenId_ = "no-wifi";
     return;
   }
-  ScreenCtx ctx{s, clock, data, p.msInScreen, false};
-  ctx.page = p.page;
-  ctx.nowMs = nowMs;
   p.def->render(frame, ctx);
   screenId_ = p.def->id;
 }

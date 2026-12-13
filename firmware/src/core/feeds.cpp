@@ -5,6 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
+#include <initializer_list>
+#include <vector>
+
 #include "ota_policy.h"
 #include "settings.h"
 
@@ -16,6 +20,8 @@ const char *feedName(FeedId id) {
     case FEED_ALERTS: return "alerts";
     case FEED_BANDS: return "bands";
     case FEED_SPACE: return "space";
+    case FEED_POTA: return "pota";
+    case FEED_DX: return "dx";
     default: break;
   }
   return "?";
@@ -27,6 +33,8 @@ int64_t feedMaxAgeS(FeedId id) {
     case FEED_ALERTS: return 15 * 60;
     case FEED_BANDS: return 6 * 3600;
     case FEED_SPACE: return 3600;
+    case FEED_POTA:
+    case FEED_DX: return 15 * 60;
     default: break;
   }
   return 0;
@@ -38,6 +46,8 @@ uint32_t feedDefaultPollS(FeedId id) {   // the relay TTLs (SPEC section 3)
     case FEED_ALERTS: return 180;
     case FEED_BANDS: return 3600;
     case FEED_SPACE: return 900;
+    case FEED_POTA:
+    case FEED_DX: return 60;   // the relay's TTL: polling faster only re-reads its cache
     default: break;
   }
   return 600;
@@ -49,6 +59,8 @@ uint32_t feedMinPollS(FeedId id) {
     case FEED_ALERTS: return 60;
     case FEED_BANDS: return 600;
     case FEED_SPACE: return 300;
+    case FEED_POTA:
+    case FEED_DX: return 60;
     default: break;
   }
   return 300;
@@ -61,6 +73,8 @@ static int64_t dataTs(const DataStore &d, FeedId id) {
     case FEED_ALERTS: return d.alerts.ts;
     case FEED_BANDS: return d.bands.ts;
     case FEED_SPACE: return d.space.ts;
+    case FEED_POTA: return d.pota.ts;
+    case FEED_DX: return d.dx.ts;
     default: break;
   }
   return 0;
@@ -113,9 +127,59 @@ bool feedEnabled(FeedId id, const Settings &s) {
     case FEED_ALERTS: return s.haveLocation && s.nwsAlerts;
     case FEED_BANDS:
     case FEED_SPACE: return true;
+    case FEED_POTA:
+    case FEED_DX: {
+      const bool on = id == FEED_POTA ? s.potaEnabled : s.dxEnabled;
+      // no band or no mode picked: nothing could be shown
+      return on && !s.spotBands.empty() && (s.spotModeCw || s.spotModeSsb || s.spotModeData);
+    }
     default: break;
   }
   return false;
+}
+
+int freshSpots(const DataStore &d, const Settings &s, SpotKind k, int64_t now, const Spot *out[SPOTS_MAX]) {
+  const FeedId id = spotFeed(k);
+  if (!feedEnabled(id, s) || !dataFresh(d, id, now)) return 0;
+  return orderedSpots(k, spotList(d, k), s, now, out);
+}
+
+// Appends "&name=a,b,c" (deduplicated, at most `max` items; nothing when empty).
+static void appendList(std::string &q, const char *name, std::initializer_list<const std::vector<std::string> *> lists,
+                       size_t max) {
+  std::vector<std::string> items;
+  for (const std::vector<std::string> *l : lists)
+    for (const std::string &v : *l)
+      if (!v.empty() && items.size() < max && std::find(items.begin(), items.end(), v) == items.end()) items.push_back(v);
+  if (items.empty()) return;
+  q += "&";
+  q += name;
+  q += "=";
+  for (size_t i = 0; i < items.size(); i++) q += (i ? "," : "") + items[i];
+}
+
+static void spotPath(FeedId id, const Settings &s, std::string &q) {
+  q = id == FEED_POTA ? "/v1/pota?bands=" : "/v1/dx?bands=";
+  for (size_t i = 0; i < s.spotBands.size(); i++) q += (i ? "," : "") + std::to_string(s.spotBands[i]);
+  q += "&modes=";
+  bool first = true;
+  const struct {
+    bool on;
+    const char *word;
+  } modes[] = {{s.spotModeCw, "CW"}, {s.spotModeSsb, "SSB"}, {s.spotModeData, "DATA"}};
+  for (const auto &m : modes)
+    if (m.on) {
+      q += first ? "" : ",";
+      q += m.word;
+      first = false;
+    }
+  if (id == FEED_POTA) {
+    q += s.hideRbn ? "&rbn=0" : "&rbn=1";
+    appendList(q, "calls", {&s.potaWatch}, 30);
+  } else {
+    appendList(q, "calls", {&s.dxWatchCalls, &s.watchCalls}, 30);   // the relay takes at most 30
+    appendList(q, "pfx", {&s.dxWatchDxcc}, 30);
+  }
 }
 
 static void fmt2(double v, char *out, size_t n) {   // 2 decimals (about 1 km): cache hits and privacy
@@ -134,6 +198,14 @@ bool feedPath(FeedId id, const Settings &s, char *out, size_t n) {
     case FEED_ALERTS: snprintf(out, n, "/v1/alerts?lat=%s&lon=%s", la, lo); break;
     case FEED_BANDS: snprintf(out, n, "/v1/bands"); break;
     case FEED_SPACE: snprintf(out, n, "/v1/space"); break;
+    case FEED_POTA:
+    case FEED_DX: {
+      std::string q;
+      spotPath(id, s, q);
+      if (q.size() + 1 > n) return false;
+      memcpy(out, q.c_str(), q.size() + 1);
+      break;
+    }
     default: return false;
   }
   return true;
@@ -239,6 +311,39 @@ static void parseBands(JsonObjectConst o, BandsData &b) {
   }
 }
 
+static uint32_t khz10(JsonVariantConst v) {
+  float f;
+  if (!num(v, f) || f <= 0 || f > 1e7f) return 0;
+  return (uint32_t)lroundf(f * 10.0f);
+}
+
+static void parseSpots(JsonObjectConst o, SpotList &l, bool pota) {
+  for (JsonVariantConst e : o["spots"].as<JsonArrayConst>()) {
+    if (l.n >= SPOTS_MAX) break;
+    if (!e.is<JsonObjectConst>()) continue;
+    const char *call = e["call"] | "";
+    const uint32_t f = khz10(e["freqKhz"]);
+    const int64_t t = epochOr(e["time"]);
+    if (!*call || !f || t <= 0) continue;
+    Spot &s = l.s[l.n++];
+    s = Spot();
+    copyUpper(s.call, sizeof s.call, call);
+    s.freqKhz10 = f;
+    s.time = t;
+    copyUpper(s.mode, sizeof s.mode, e["mode"] | "");
+    s.relayWatch = e["watch"] | false;
+    if (pota) {
+      copyUpper(s.ref, sizeof s.ref, e["ref"] | "");
+      copyUpper(s.tag, sizeof s.tag, e["st"] | "");
+    } else {
+      copyUpper(s.tag, sizeof s.tag, e["band"] | "");
+      countryShort(e["country"] | "", s.country, sizeof s.country);
+      const int dx = intOr(e["dxcc"], 0);
+      s.dxcc = (uint16_t)(dx > 0 && dx < 65536 ? dx : 0);
+    }
+  }
+}
+
 static void parseSpace(JsonObjectConst o, SpaceData &s) {
   if (!num(o["kp"], s.kp)) s.kp = -1;
   if (!num(o["kpMax24"], s.kpMax24)) s.kpMax24 = -1;
@@ -251,7 +356,18 @@ static void parseSpace(JsonObjectConst o, SpaceData &s) {
 bool parseFeed(FeedId id, const char *body, size_t len, DataStore &d, bool siUnits, int &pollS, bool &stale,
                std::string &err) {
   JsonDocument doc;
-  if (!body || deserializeJson(doc, body, len) || !doc.is<JsonObject>()) {
+  // Spot replies (about 3-4 KB) are read through a filter: park names, comments, spotters and the like are skipped,
+  // so the document stays small on the fetch task's heap next to the TLS buffers.
+  const bool spots = id == FEED_POTA || id == FEED_DX;
+  JsonDocument filter;
+  if (spots) {
+    for (const char *k : {"v", "ts", "poll", "stale"}) filter[k] = true;
+    JsonObject f = filter["spots"].add<JsonObject>();
+    for (const char *k : {"call", "freqKhz", "time", "mode", "watch", "ref", "st", "band", "country", "dxcc"}) f[k] = true;
+  }
+  if (!body || (spots ? deserializeJson(doc, body, len, DeserializationOption::Filter(filter))
+                      : deserializeJson(doc, body, len)) ||
+      !doc.is<JsonObject>()) {
     err = "bad reply (not JSON)";
     return false;
   }
@@ -297,6 +413,15 @@ bool parseFeed(FeedId id, const char *body, size_t len, DataStore &d, bool siUni
       d.space = s;
       break;
     }
+    case FEED_POTA:
+    case FEED_DX: {
+      SpotList &dst = id == FEED_POTA ? d.pota : d.dx;
+      if (ts && dst.ts > ts) break;
+      dst.ts = ts;   // parsed in place: a SpotList is ~1.6 KB, no second copy on the fetch task's stack
+      dst.n = 0;
+      parseSpots(o, dst, id == FEED_POTA);
+      break;
+    }
     default: err = "unknown feed"; return false;
   }
   return true;
@@ -315,8 +440,19 @@ std::string feedsStatusJson(const Settings &s, const DataStore &d, int64_t now) 
     if (age >= 0) o["ageS"] = age;
     else o["ageS"] = nullptr;
     o["stale"] = f.stale;
-    if (!feedEnabled(id, s)) o["err"] = id == FEED_ALERTS && s.haveLocation ? "turned off" : "no location set";
-    else o["err"] = f.err;
+    const bool spots = id == FEED_POTA || id == FEED_DX;
+    if (spots) {   // listed by the relay / fresh enough to show (spots.maxSpotAgeMin)
+      const SpotKind k = id == FEED_POTA ? SpotKind::Pota : SpotKind::Dx;
+      const Spot *fresh[SPOTS_MAX];
+      o["spots"] = spotList(d, k).n;
+      o["fresh"] = freshSpots(d, s, k, now, fresh);
+    }
+    if (!feedEnabled(id, s)) {
+      if (spots) o["err"] = (id == FEED_POTA ? s.potaEnabled : s.dxEnabled) ? "no band or mode picked" : "turned off";
+      else o["err"] = id == FEED_ALERTS && s.haveLocation ? "turned off" : "no location set";
+    } else {
+      o["err"] = f.err;
+    }
   }
   std::string out;
   serializeJson(doc, out);
@@ -328,18 +464,21 @@ bool FeedRunner::due(const Settings &s, DataStore &d, uint32_t nowMs, FeedReques
   for (int i = 0; i < FEED_COUNT; i++) {
     const FeedId id = (FeedId)i;
     FeedState &f = d.feed[i];
-    char path[sizeof out.path];
-    if (!feedPath(id, s, path, sizeof path)) {
-      if (id == FEED_ALERTS && d.alerts.n) d.alerts = AlertsData();   // turned off: no alert lingers
-      f.path[0] = 0;
+    if (!feedPath(id, s, out.path, sizeof out.path)) {
+      if (id == FEED_ALERTS && d.alerts.n) d.alerts = AlertsData();   // turned off: no alert lingers ...
+      if (id == FEED_POTA) d.pota.n = 0;                               // ... and no spot
+      if (id == FEED_DX) d.dx.n = 0;
+      f.havePath = false;
       continue;
     }
-    const bool changed = strcmp(path, f.path) != 0;
+    uint32_t h = 2166136261u;   // FNV-1a of the path
+    for (const char *p = out.path; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+    const bool changed = !f.havePath || h != f.pathHash;
     if (!changed && f.scheduled && (int32_t)(nowMs - f.nextMs) < 0) continue;
     out.id = id;
-    snprintf(out.path, sizeof out.path, "%s", path);
     out.siUnits = s.units == Units::Si;
-    snprintf(f.path, sizeof f.path, "%s", path);
+    f.pathHash = h;
+    f.havePath = true;
     return true;
   }
   return false;

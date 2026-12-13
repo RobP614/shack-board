@@ -4,11 +4,15 @@
 
 #include "config.h"
 
-// Rotation and the setup page list screens in this order. Later phases add a file and a line here.
-static const ScreenDef *const SCREENS[] = {&SCREEN_CLOCK,    &SCREEN_BOOT,       &SCREEN_TEST,     &SCREEN_WEATHER_NOW,
-                                           &SCREEN_FORECAST, &SCREEN_SUN_MOON,   &SCREEN_NIGHT_SKY, &SCREEN_BANDS,
-                                           &SCREEN_SEVERE,   &SCREEN_SPACE,      &SCREEN_ONAIR,    &SCREEN_DECODES,
-                                           &SCREEN_DECODE_CALL, &SCREEN_LOGGED};
+// Rotation and the setup page list screens in this order (the default playlist order; alerts that come up together
+// queue in this order too, so the Phase 4 alerts come after CALLING YOU, LOGGED and severe weather: net first, it is
+// time-bound). Later phases add a file and a line here. At most 32 (Rotation's alert bit mask).
+static const ScreenDef *const SCREENS[] = {
+    &SCREEN_CLOCK,      &SCREEN_BOOT,     &SCREEN_TEST,       &SCREEN_WEATHER_NOW, &SCREEN_FORECAST, &SCREEN_SUN_MOON,
+    &SCREEN_NIGHT_SKY,  &SCREEN_BANDS,    &SCREEN_SEVERE,     &SCREEN_SPACE,       &SCREEN_ONAIR,    &SCREEN_DECODES,
+    &SCREEN_DECODE_CALL, &SCREEN_LOGGED,  &SCREEN_NET_SOON,   &SCREEN_DX_WATCH,    &SCREEN_POTA_WATCH, &SCREEN_MILESTONE,
+    &SCREEN_POTA,       &SCREEN_DX_SPOT,  &SCREEN_NET,        &SCREEN_CONTEST,     &SCREEN_LOGBOOK};
+static_assert(sizeof(SCREENS) / sizeof(SCREENS[0]) <= 32, "Rotation keeps alerts in a 32-bit mask");
 
 const ScreenDef *const *allScreens(size_t &n) {
   n = sizeof(SCREENS) / sizeof(SCREENS[0]);
@@ -22,7 +26,9 @@ const ScreenDef *findScreen(const char *id) {
   return nullptr;
 }
 
-bool screenEnabledByDefault(const char *id) { return id && strcmp(id, "boot") != 0 && strcmp(id, "test") != 0; }
+bool screenEnabledByDefault(const char *id) {
+  return id && strcmp(id, "boot") != 0 && strcmp(id, "test") != 0 && strcmp(id, "contest") != 0;
+}
 
 const char *timeSourceName(TimeSource s) {
   switch (s) {

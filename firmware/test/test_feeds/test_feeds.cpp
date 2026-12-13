@@ -251,7 +251,8 @@ static void test_paths_and_enabling() {
 }
 
 static void test_runner_schedule_backoff_and_recovery() {
-  Settings s = settingsWith("{\"station\":{\"grid\":\"FN20\"}}");
+  // the spot feeds (60 s polls) have their own test below
+  Settings s = settingsWith("{\"station\":{\"grid\":\"FN20\"},\"spots\":{\"potaEnabled\":false,\"dxEnabled\":false}}");
   DataStore d;
   FeedRunner r;
   FeedRequest q;
@@ -317,7 +318,7 @@ static void test_runner_schedule_backoff_and_recovery() {
   // millis() wrap: a poll scheduled across the wrap still comes due
   DataStore w;
   FeedRunner r2;
-  const Settings none = settingsWith(nullptr);
+  const Settings none = settingsWith("{\"spots\":{\"potaEnabled\":false,\"dxEnabled\":false}}");
   TEST_ASSERT_TRUE(r2.due(none, w, 0xFFFFF000u, q));
   r2.complete(w, q, 200, "{\"v\":1,\"poll\":600}", 18, 0xFFFFF000u, NOW);
   TEST_ASSERT_TRUE(r2.due(none, w, 0xFFFFF000u, q));   // the other always-on feed
@@ -327,6 +328,221 @@ static void test_runner_schedule_backoff_and_recovery() {
 }
 
 // ---------------------------------------------------------------- helpers
+// ---------------------------------------------------------------- spots (Phase 4)
+static const int64_t SPOT_TS = 1797202800;   // ts of relay/test/fixtures/board/{pota,dx}.json
+
+static void test_relay_spot_fixtures() {
+  DataStore d;
+  TEST_ASSERT_TRUE(parse(FEED_POTA, RELAY_POTA, d));
+  TEST_ASSERT_EQUAL_INT64(SPOT_TS, d.pota.ts);
+  TEST_ASSERT_EQUAL(11, d.pota.n);
+  const Spot &p = d.pota.s[0];
+  TEST_ASSERT_EQUAL_STRING("KG7PRD", p.call);
+  TEST_ASSERT_EQUAL_STRING("US-4398", p.ref);
+  TEST_ASSERT_EQUAL_STRING("ID", p.tag);
+  TEST_ASSERT_EQUAL_STRING("SSB", p.mode);
+  TEST_ASSERT_EQUAL_UINT32(143370, p.freqKhz10);
+  TEST_ASSERT_EQUAL_INT64(1797202694, p.time);
+  TEST_ASSERT_TRUE(p.relayWatch);
+  TEST_ASSERT_FALSE(d.pota.s[1].relayWatch);
+  TEST_ASSERT_EQUAL_STRING("JO4MJO/4", d.pota.s[8].call);
+  TEST_ASSERT_EQUAL_STRING("", d.pota.s[8].tag);   // outside US / CA: no state
+  TEST_ASSERT_EQUAL_STRING("", p.country);
+
+  TEST_ASSERT_TRUE(parse(FEED_DX, RELAY_DX, d));
+  TEST_ASSERT_EQUAL(20, d.dx.n);
+  const Spot &x = d.dx.s[1];
+  TEST_ASSERT_EQUAL_STRING("CX5UA", x.call);
+  TEST_ASSERT_EQUAL_UINT32(280523, x.freqKhz10);   // 0.1 kHz kept
+  TEST_ASSERT_EQUAL_STRING("10M", x.tag);
+  TEST_ASSERT_EQUAL_STRING("URUGUAY", x.country);
+  TEST_ASSERT_EQUAL(144, x.dxcc);
+  TEST_ASSERT_EQUAL_STRING("DOMINICAN", d.dx.s[7].country);   // "Dominican Rep." -> v2.py DX_SHORT
+  TEST_ASSERT_EQUAL_STRING("USA", d.dx.s[12].country);
+  TEST_ASSERT_EQUAL_STRING("", d.dx.s[1].ref);
+  char f[12];
+  spotFreqText(x.freqKhz10, f, sizeof f);
+  TEST_ASSERT_EQUAL_STRING("28.052", f);
+  spotFreqText(d.dx.s[7].freqKhz10, f, sizeof f);   // 28496.3 -> nearest kHz
+  TEST_ASSERT_EQUAL_STRING("28.496", f);
+  spotFreqText(35150, f, sizeof f);
+  TEST_ASSERT_EQUAL_STRING("3.515", f);
+  spotFreqText(18305, f, sizeof f);
+  TEST_ASSERT_EQUAL_STRING("1.831", f);
+}
+
+static void test_spot_payload_edges() {
+  DataStore d;
+  // malformed entries skipped (no call, no frequency, no time, not an object); missing optional fields are ""
+  const char *j = "{\"v\":1,\"ts\":1797202800,\"poll\":60,\"stale\":false,\"spots\":[{\"call\":\"\",\"freqKhz\":14000,"
+                  "\"time\":1797202700},{\"call\":\"K1ABC\",\"time\":1797202700},{\"call\":\"K1ABC\",\"freqKhz\":14000},"
+                  "7,{\"call\":\"k1abc/p\",\"freqKhz\":\"x\",\"time\":1797202700},{\"call\":\"w1aw\",\"freqKhz\":7030.4,"
+                  "\"time\":1797202700,\"mode\":\"msk144\",\"park\":\"a very long park name the board never keeps\"}]}";
+  TEST_ASSERT_TRUE(parse(FEED_POTA, j, d));
+  TEST_ASSERT_EQUAL(1, d.pota.n);
+  TEST_ASSERT_EQUAL_STRING("W1AW", d.pota.s[0].call);
+  TEST_ASSERT_EQUAL_STRING("MSK144", d.pota.s[0].mode);
+  TEST_ASSERT_EQUAL_STRING("", d.pota.s[0].ref);
+  // more than 20: the first 20 kept
+  std::string many = "{\"v\":1,\"ts\":1797202800,\"spots\":[";
+  for (int i = 0; i < 25; i++) many += (i ? "," : "") + std::string("{\"call\":\"K") + std::to_string(i) +
+                                       "AB\",\"freqKhz\":14025,\"time\":1797202700,\"country\":\"Japan\"}";
+  many += "]}";
+  TEST_ASSERT_TRUE(parse(FEED_DX, many.c_str(), d));
+  TEST_ASSERT_EQUAL(SPOTS_MAX, d.dx.n);
+  TEST_ASSERT_EQUAL_STRING("K19AB", d.dx.s[19].call);
+  // an older reply never replaces a newer one; an empty list does
+  TEST_ASSERT_TRUE(parse(FEED_DX, "{\"v\":1,\"ts\":1797202000,\"spots\":[]}", d));
+  TEST_ASSERT_EQUAL(SPOTS_MAX, d.dx.n);
+  TEST_ASSERT_TRUE(parse(FEED_DX, "{\"v\":1,\"ts\":1797202900,\"spots\":[]}", d));
+  TEST_ASSERT_EQUAL(0, d.dx.n);
+  // not a v:1 reply
+  TEST_ASSERT_FALSE(parse(FEED_POTA, "{\"v\":2,\"spots\":[]}", d));
+  TEST_ASSERT_FALSE(parse(FEED_POTA, "[]", d));
+}
+
+static void test_spot_paths() {
+  char p[FEED_PATH_MAX];
+  const Settings def = settingsWith(nullptr);
+  TEST_ASSERT_TRUE(feedPath(FEED_POTA, def, p, sizeof p));
+  TEST_ASSERT_EQUAL_STRING("/v1/pota?bands=40,30,20,17,15,12,10&modes=CW,SSB,DATA&rbn=1", p);
+  TEST_ASSERT_TRUE(feedPath(FEED_DX, def, p, sizeof p));
+  TEST_ASSERT_EQUAL_STRING("/v1/dx?bands=40,30,20,17,15,12,10&modes=CW,SSB,DATA", p);
+  // watch lists: POTA calls + parks; DX calls (spots + WSJT-X watch calls, no duplicates) and prefixes (pfx=)
+  const Settings w = settingsWith(
+      "{\"spots\":{\"bands\":[\"20\",\"160\"],\"modes\":[\"CW\"],\"hideRbn\":true,\"potaWatch\":[\"K3CBK\",\"US-0660\"],"
+      "\"dxWatchCalls\":[\"VP8PJ\",\"ZL4TT\"],\"dxWatchDxcc\":[\"JA\",\"VK9\"]},\"wsjtx\":{\"watchCalls\":[\"ZL4TT\",\"3Y0K\"]}}");
+  TEST_ASSERT_TRUE(feedPath(FEED_POTA, w, p, sizeof p));
+  TEST_ASSERT_EQUAL_STRING("/v1/pota?bands=20,160&modes=CW&rbn=0&calls=K3CBK,US-0660", p);
+  TEST_ASSERT_TRUE(feedPath(FEED_DX, w, p, sizeof p));
+  TEST_ASSERT_EQUAL_STRING("/v1/dx?bands=20,160&modes=CW&calls=VP8PJ,ZL4TT,3Y0K&pfx=JA,VK9", p);
+  // off, or nothing picked: no feed
+  const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false}}");
+  TEST_ASSERT_FALSE(feedPath(FEED_POTA, off, p, sizeof p));
+  TEST_ASSERT_TRUE(feedPath(FEED_DX, off, p, sizeof p));
+  const Settings none = settingsWith("{\"spots\":{\"bands\":[]}}");
+  TEST_ASSERT_FALSE(feedPath(FEED_POTA, none, p, sizeof p));
+  TEST_ASSERT_FALSE(feedPath(FEED_DX, none, p, sizeof p));
+  // the longest possible path fits: 20 + 20 calls (30 sent), 20 prefixes, every band
+  std::string big = "{\"spots\":{\"bands\":[\"160\",\"80\",\"60\",\"40\",\"30\",\"20\",\"17\",\"15\",\"12\",\"10\",\"6\"],"
+                    "\"dxWatchCalls\":[";
+  for (int i = 0; i < 20; i++) big += (i ? ",\"" : "\"") + std::string("VP2V/K") + std::to_string(i) + "AB\"";
+  big += "],\"dxWatchDxcc\":[";
+  for (int i = 0; i < 20; i++) big += (i ? ",\"" : "\"") + std::string("AB") + std::to_string(100 + i) + "\"";
+  big += "]},\"wsjtx\":{\"watchCalls\":[";
+  for (int i = 0; i < 20; i++) big += (i ? ",\"" : "\"") + std::string("KH6/W") + std::to_string(i) + "X\"";
+  big += "]}}";
+  const Settings b = settingsWith(big.c_str());
+  TEST_ASSERT_TRUE(feedPath(FEED_DX, b, p, sizeof p));
+  int commas = 0;
+  for (const char *q = strstr(p, "calls="); *q && *q != '&'; q++) commas += *q == ',';
+  TEST_ASSERT_EQUAL(29, commas);   // the relay takes at most 30 calls
+  char small[64];
+  TEST_ASSERT_FALSE(feedPath(FEED_DX, b, small, sizeof small));   // too long for the buffer: refused, not cut
+}
+
+static void test_spot_schedule_freshness_and_status() {
+  Settings s = settingsWith("{\"spots\":{\"maxSpotAgeMin\":5}}");
+  DataStore d;
+  FeedRunner r;
+  FeedRequest q;
+  // bands, space, pota, dx (no location): the spot feeds poll every 60 s (the relay's TTL), never faster
+  const char *order[] = {"bands", "space", "pota", "dx"};
+  for (const char *want : order) {
+    TEST_ASSERT_TRUE(r.due(s, d, 0, q));
+    TEST_ASSERT_EQUAL_STRING(want, feedName(q.id));
+    const char *body = q.id == FEED_POTA ? RELAY_POTA : q.id == FEED_DX ? RELAY_DX : "{\"v\":1}";
+    TEST_ASSERT_TRUE(r.complete(d, q, 200, body, strlen(body), 0, SPOT_TS));
+  }
+  TEST_ASSERT_FALSE(r.due(s, d, 59999, q));
+  TEST_ASSERT_TRUE(r.due(s, d, 60000, q));
+  TEST_ASSERT_EQUAL_STRING("pota", feedName(q.id));
+  // fresh = within spots.maxSpotAgeMin (5 min): 7 of the 11 POTA spots, all 20 DX but CX5UA (6) and CX5A (8 min)
+  const Spot *o[SPOTS_MAX];
+  TEST_ASSERT_EQUAL(18, freshSpots(d, s, SpotKind::Dx, SPOT_TS, o));
+  TEST_ASSERT_EQUAL(7, freshSpots(d, s, SpotKind::Pota, SPOT_TS, o));
+  // screen order: newest first (no watch list: the relay's leftover watch flags do not count)
+  TEST_ASSERT_EQUAL_STRING("WC1D", o[0]->call);
+  // feed data older than 15 min: nothing
+  TEST_ASSERT_EQUAL(0, freshSpots(d, s, SpotKind::Pota, SPOT_TS + 15 * 60 + 1, o));
+  // turned off: nothing, and the list goes on the next scheduling pass
+  const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false}}");
+  TEST_ASSERT_EQUAL(0, freshSpots(d, off, SpotKind::Pota, SPOT_TS, o));
+  r.due(off, d, 60000, q);
+  TEST_ASSERT_EQUAL(0, d.pota.n);
+  TEST_ASSERT_EQUAL(20, d.dx.n);
+  // /api/status
+  JsonDocument st;
+  TEST_ASSERT_FALSE(deserializeJson(st, feedsStatusJson(off, d, SPOT_TS)));
+  TEST_ASSERT_EQUAL_STRING("turned off", st["pota"]["err"] | "?");
+  TEST_ASSERT_EQUAL(20, st["dx"]["spots"] | -1);
+  TEST_ASSERT_EQUAL(20, st["dx"]["fresh"] | -1);   // default 15 min
+  TEST_ASSERT_EQUAL_STRING("", st["dx"]["err"] | "?");
+  TEST_ASSERT_FALSE(deserializeJson(st, feedsStatusJson(settingsWith("{\"spots\":{\"modes\":[]}}"), d, SPOT_TS)));
+  TEST_ASSERT_EQUAL_STRING("no band or mode picked", st["dx"]["err"] | "?");
+}
+
+static Spot mkSpot(const char *call, const char *ref = "", bool relay = false) {
+  Spot s;
+  snprintf(s.call, sizeof s.call, "%s", call);
+  snprintf(s.ref, sizeof s.ref, "%s", ref);
+  s.relayWatch = relay;
+  return s;
+}
+
+static void test_spot_watch_matching() {
+  bool park = false;
+  const Settings p = settingsWith("{\"spots\":{\"potaWatch\":[\"N1ABC\",\"US-0660\"]}}");
+  TEST_ASSERT_TRUE(potaWatched(mkSpot("N1ABC/P", "US-1234"), p, &park));   // home call
+  TEST_ASSERT_FALSE(park);
+  TEST_ASSERT_TRUE(potaWatched(mkSpot("WC1D", "US-0660"), p, &park));
+  TEST_ASSERT_TRUE(park);
+  TEST_ASSERT_FALSE(potaWatched(mkSpot("WC1D", "US-0661"), p));
+  TEST_ASSERT_TRUE(potaWatched(mkSpot("KG7PRD", "US-4398", true), p, &park));   // the relay: another park of a 3-fer
+  TEST_ASSERT_TRUE(park);
+  TEST_ASSERT_FALSE(potaWatched(mkSpot("KG7PRD", "US-4398", true), settingsWith(nullptr)));   // no list: flag ignored
+  // DX: calls (spots + WSJT-X), prefixes on the DX part of the call
+  const Settings d = settingsWith("{\"spots\":{\"dxWatchCalls\":[\"VP8PJ\"],\"dxWatchDxcc\":[\"JA\",\"VP8\"]},"
+                                  "\"wsjtx\":{\"watchCalls\":[\"3Y0K\"]}}");
+  TEST_ASSERT_TRUE(dxWatched(mkSpot("VP8PJ"), d));
+  TEST_ASSERT_TRUE(dxWatched(mkSpot("3Y0K/P"), d));
+  TEST_ASSERT_TRUE(dxWatched(mkSpot("JA1XYZ"), d));
+  TEST_ASSERT_FALSE(dxWatched(mkSpot("JH1XYZ"), d));        // a prefix is a prefix, as in the WSJT-X watch
+  TEST_ASSERT_TRUE(dxWatched(mkSpot("VP8/G4ABC"), d));      // the DX part
+  TEST_ASSERT_FALSE(dxWatched(mkSpot("G4ABC/VP8"), d));     // home call G4ABC
+  TEST_ASSERT_FALSE(dxWatched(mkSpot("K1JA"), d));
+  TEST_ASSERT_TRUE(dxWatched(mkSpot("CX1RK", "", true), d));   // relay flag (dxcc= / pfx=)
+  TEST_ASSERT_FALSE(dxWatched(mkSpot("CX1RK", "", true), settingsWith(nullptr)));
+  // ordering: watched first, newest first in each group
+  SpotList l;
+  const char *calls[] = {"K1AAA", "JA1OLD", "K1BBB", "JA1NEW"};
+  const int64_t times[] = {SPOT_TS - 60, SPOT_TS - 600, SPOT_TS - 30, SPOT_TS - 120};
+  for (int i = 0; i < 4; i++) {
+    l.s[l.n] = mkSpot(calls[i]);
+    l.s[l.n].time = times[i];
+    l.s[l.n++].freqKhz10 = 140250;
+  }
+  const Spot *o[SPOTS_MAX];
+  TEST_ASSERT_EQUAL(4, orderedSpots(SpotKind::Dx, l, d, SPOT_TS, o));
+  const char *want[] = {"JA1NEW", "JA1OLD", "K1BBB", "K1AAA"};
+  for (int i = 0; i < 4; i++) TEST_ASSERT_EQUAL_STRING(want[i], o[i]->call);
+  // spot identity: call + whole kHz + park
+  Spot a = mkSpot("K1ABC", "US-1"), b = a;
+  a.freqKhz10 = 140621;
+  b.freqKhz10 = 140619;
+  TEST_ASSERT_EQUAL_UINT32(spotKey(a), spotKey(b));
+  b.freqKhz10 = 140700;
+  TEST_ASSERT_NOT_EQUAL(spotKey(a), spotKey(b));
+  // freshness
+  Spot f = mkSpot("K1ABC");
+  f.time = SPOT_TS - 15 * 60;
+  TEST_ASSERT_TRUE(spotFresh(f, SPOT_TS, 15));
+  TEST_ASSERT_FALSE(spotFresh(f, SPOT_TS + 1, 15));
+  TEST_ASSERT_FALSE(spotFresh(f, 0, 15));   // no clock
+  f.time = SPOT_TS + 600;
+  TEST_ASSERT_FALSE(spotFresh(f, SPOT_TS, 15));   // from the future
+}
+
 static void test_xray_and_wmo() {
   TEST_ASSERT_EQUAL(2, xrayRank("C1.0"));
   TEST_ASSERT_EQUAL(3, xrayRank("M1.2"));
@@ -472,6 +688,11 @@ int main() {
   RUN_TEST(test_status_json);
   RUN_TEST(test_paths_and_enabling);
   RUN_TEST(test_runner_schedule_backoff_and_recovery);
+  RUN_TEST(test_relay_spot_fixtures);
+  RUN_TEST(test_spot_payload_edges);
+  RUN_TEST(test_spot_paths);
+  RUN_TEST(test_spot_schedule_freshness_and_status);
+  RUN_TEST(test_spot_watch_matching);
   RUN_TEST(test_xray_and_wmo);
   RUN_TEST(test_night_cloud_during_dark);
   RUN_TEST(test_location_settings);
