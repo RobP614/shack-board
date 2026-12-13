@@ -101,6 +101,9 @@ uint32_t netConnectedForMs() { return connectedSince ? millis() - connectedSince
 uint32_t netConnectCount() { return connectCount; }
 uint32_t netDownForMs() { return recovery.downForMs(millis()); }
 
+static void (*bootHoldHook)() = nullptr;
+void netOnBootHold(void (*fn)()) { bootHoldHook = fn; }
+
 void netEraseAndReboot() {
   Serial.println("WiFi: erasing saved credentials, rebooting into the setup portal");
   clearVerified();
@@ -113,10 +116,13 @@ void netEraseAndReboot() {
 void netLoop() {
   const uint32_t now = millis();
 
-  // ---- BOOT held 5 s: forget WiFi and reboot into the portal
+  // ---- BOOT held 5 s: forget WiFi (and, via the hook, the page password) and reboot into the portal
   if (digitalRead(PIN_BOOT_BUTTON) == LOW) {
     if (!bootDownSince) bootDownSince = now ? now : 1;
-    else if (now - bootDownSince >= BOOT_HOLD_MS) netEraseAndReboot();
+    else if (now - bootDownSince >= BOOT_HOLD_MS) {
+      if (bootHoldHook) bootHoldHook();
+      netEraseAndReboot();
+    }
   } else {
     bootDownSince = 0;
   }

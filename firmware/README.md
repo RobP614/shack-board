@@ -155,7 +155,7 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 
 - **WiFi**: no saved network = open AP **W2MXL-BOARD** with a captive portal. A saved network that never connected
   reopens the portal after 3 min (wrong password). Outages: reconnect every 30 s, restart after 15 min down; when
-  WiFi returns, `netConnectCount()` changes so pollers reset backoff and poll at once. **BOOT held 5 s** forgets WiFi.
+  WiFi returns, `netConnectCount()` changes so pollers reset backoff and poll at once. **BOOT held 5 s** forgets WiFi and clears the page password (every other setting stays).
 - **Setup page**: `http://<hostname>.local/` (default `w2mxl.local`) once on the home network. Not served while the
   portal is open (the portal owns port 80 then). Optional page password = HTTP Basic auth, user `admin`.
 - **Clock**: the RTC sets the time at boot if its time is valid; NTP takes over and writes the RTC after each sync.

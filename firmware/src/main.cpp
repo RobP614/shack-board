@@ -97,6 +97,17 @@ class BoardPlatform : public Platform {
 };
 static BoardPlatform platform;
 
+// BOOT held 5 s: someone at the board can always get back in. Clears only the page password (the rest of the
+// settings stay); net.cpp then forgets WiFi and reboots into the setup portal.
+static void bootHoldClearPassword() {
+  static const char kClear[] = "{\"system\":{\"pagePassword\":\"\"}}";
+  const SettingsStore::ApplyResult r = app.settings.post(kClear, sizeof kClear - 1);
+  if (r.ok && r.changed) {
+    storageSaveSettings(app.settings.toJson(SettingsJson::File));
+    Serial.println("BOOT held: page password cleared (other settings kept)");
+  }
+}
+
 static void loadSettings() {
   std::string json;
   bool fromTmp = false;
@@ -133,7 +144,7 @@ static void printHelp() {
   Serial.println("  i          I2C scan + RTC status");
   Serial.println("  v          version, channel, running partition, OTA state");
   Serial.println("  u          check for a firmware update now (Enter); u! forces past the guards (Enter)");
-  Serial.println("  W          erase saved WiFi and reboot into the setup portal (same as BOOT held 5 s)");
+  Serial.println("  W          erase saved WiFi and reboot into the setup portal (BOOT held 5 s also clears the page password)");
   Serial.println("  R          reboot");
 #ifdef SB_DEV_TOOLS
   Serial.println("  P / H      dev only: panic reset / hang the loop 40 s (watchdog + crash guard tests)");
@@ -410,6 +421,7 @@ void setup() {
                 s.hostname.c_str(), s.updateChannel.c_str());
 
   timeBegin();              // RTC -> system clock if its time is valid
+  netOnBootHold(bootHoldClearPassword);
   netBegin(s.hostname.c_str());
   applyRuntimeSettings(s);
   otaBegin();               // rollback gate + nightly / update-now task

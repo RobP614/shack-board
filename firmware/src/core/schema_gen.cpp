@@ -163,4 +163,5 @@ const char SCHEMA_JSON[] =
   "new versions earlier but may have rough edges.\"},\"pagePassword\":{\"label\":\"Password for this page\",\"t"
   "ype\":\"secret\",\"default\":\"\",\"maxLen\":32,\"help\":\"Optional. If you set one, the board asks for it befor"
   "e it lets you save anything. The user name is admin. The password is never shown here. Remove it to "
-  "turn the check off.\"}}}";
+  "turn the check off. Forgot it? Hold the BOOT button on the back of the board for 5 seconds: that cle"
+  "ars the password and the WiFi (set WiFi up again from your phone); every other setting stays.\"}}}";

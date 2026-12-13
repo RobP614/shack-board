@@ -14,5 +14,6 @@ uint32_t netConnectCount();      // increments on every (re)connect: pollers res
 uint32_t netDownForMs();         // length of the current outage of the saved network (portal closed), 0 if none
 bool netHasSavedCredentials();
 void netSetHostname(const char *hostname);   // applies at the next connect (mDNS is restarted by web.*)
+void netOnBootHold(void (*fn)());   // runs just before BOOT-held-5-s forgets WiFi (main: clears the page password)
 void netEraseAndReboot();        // erase saved WiFi, reboot into the portal (BOOT 5 s / serial 'W')
 void netDescribe(char *out, size_t size);

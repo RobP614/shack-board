@@ -623,6 +623,17 @@ static void test_settings_secrets() {
   // replace, then clear
   TEST_ASSERT_TRUE(postS(st, "{\"system\":{\"pagePassword\":\"new\"}}").ok);
   TEST_ASSERT_EQUAL_STRING("new", st.get().pagePassword.c_str());
+  // BOOT held 5 s posts exactly this (main.cpp bootHoldClearPassword): only the password goes, the rest stays
+  const std::string callBefore = st.get().call;
+  const double latBefore = st.get().lat;
+  const char kClear[] = "{\"system\":{\"pagePassword\":\"\"}}";
+  const SettingsStore::ApplyResult cr = st.post(kClear, sizeof kClear - 1);
+  TEST_ASSERT_TRUE(cr.ok && cr.changed);
+  TEST_ASSERT_EQUAL_STRING("", st.get().pagePassword.c_str());
+  TEST_ASSERT_EQUAL_STRING(callBefore.c_str(), st.get().call.c_str());
+  TEST_ASSERT_TRUE(latBefore == st.get().lat);
+  TEST_ASSERT_TRUE(st.toJson(SettingsJson::File).find("ABCD-1234") != std::string::npos);   // QRZ key kept
+  TEST_ASSERT_TRUE(postS(st, "{\"system\":{\"pagePassword\":\"new\"}}").ok);
   TEST_ASSERT_TRUE(postS(st, "{\"system\":{\"pagePassword\":\"\"}}").ok);
   TEST_ASSERT_EQUAL_STRING("", st.get().pagePassword.c_str());
   m = parse(st.toJson(SettingsJson::Masked));
