@@ -68,16 +68,10 @@ Not in Phase 4: quiet hours, themes, OTA pipeline (Phase 5), custom text and 60-
 
 1-4 run in parallel. Each lands as its own commit with tests (native + relay + golden frames).
 
-## Emails Rob may want to send (drafts; Claude does not send them)
+## Email Rob may choose to send himself (a draft only; nothing in this project sends email)
 
 **To POTA** (contact listed on docs.pota.app):
 > Hi, I'm building a small LED desk display for my dad (W2MXL) that shows current POTA spots. A tiny
 > Cloudflare relay fetches `api.pota.app/spot/activator` once a minute (cached; one or two displays total)
 > with the User-Agent "shack-board (https://github.com/RobP614/shack-board)". Is that OK with you, and is
 > there a rate or attribution you'd like? Thanks, Rob
-
-**To WA7BNM** (bhorn@hornucopia.com), only if built-in contests aren't enough:
-> Hi Bruce, I'm building a non-commercial LED desk display for my dad (W2MXL) that shows the next
-> contest. Would you allow a small relay to fetch calendar.rss about four times a day (conditional GET,
-> cached, one or two displays), showing "WA7BNM Contest Calendar" with a link on its setup page?
-> Thanks, Rob
