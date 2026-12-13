@@ -330,6 +330,17 @@ static void handleChar(char c) {
       Serial.println(buf);
       break;
     }
+    case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': case '9': {
+      // Bench: play the test chime at 10..90 without changing the saved volume.
+      const int vol = (c - '0') * 10;
+      if (!audioPlay(ChimeKind::Test, vol)) Serial.println("chime: audio off or busy");
+      else Serial.printf("chime: test at volume %d (setting unchanged)\n", vol);
+      break;
+    }
+    case 'A':
+    case 'B':
+      if (!audioDiag(c == 'A' ? 0xBF : 0xFF)) Serial.println("diag: audio off or busy");
+      break;
     case 'a': {
       const int vol = app.settings.get().volume;
       if (!audioOk()) Serial.printf("audio: not working (%s)\n", audioLastError());
