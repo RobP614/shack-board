@@ -15,6 +15,8 @@ points inside alert areas that were active at capture time), never the operator'
 | `swpc-noaa-planetary-k-index-raw.json` | 3-hour planetary Kp, ~8 days of bins. |
 | `swpc-planetary_k_index_1m-raw.json` | 1-minute estimated Kp, last ~6 h. |
 | `swpc-xrays-6-hour-raw.json` | GOES-18 primary X-ray flux, 1-minute, both bands, last 6 h (162 KB). |
+| `pota-activator-raw.json` | `api.pota.app/spot/activator` captured 2026-12-13 22:59 UTC, **trimmed to 15 of 49 records** (otherwise unmodified): RBN and human spots, CW/SSB/FT8/FT4, a JP and AR RBN spot, a CA spot, a multi-park spot (`US-ID,US-UT`), one spot older than 30 min at capture + 1 min. |
+| `hamqth-spots-raw.json` | `www.hamqth.com/api/v2/spots` (no params, so the default 60 newest, **all bands**: 5 are 2 m) captured 2026-12-13 22:59 UTC, unmodified. |
 | `swpc-noaa-scales-raw.json` | NOAA R/S/G scales: `"-1"` yesterday, `"0"` now, `"1".."3"` forecast days. |
 
 ## Shapes and surprises (mapping notes; contract unchanged)
@@ -59,3 +61,35 @@ points inside alert areas that were active at capture time), never the operator'
 4. X-ray: two rows per minute, `energy` `"0.05-0.4nm"` (short) and `"0.1-0.8nm"` (long, used for the
    flare class). `electron_contaminaton` (sic) flags the short band. Class is truncated (C1.06e-6 = "C1.0").
 5. All files: `cache-control: max-age=60`; newest 1-minute data was 3-5 minutes old at fetch time.
+
+### POTA (api.pota.app/spot/activator)
+1. Plain JSON **array** (49 records, 22 KB), no envelope, no auth. Fronted by CloudFront (`x-cache: Hit from
+   cloudfront`, `age` 2-10 s on five fetches); `access-control-allow-origin: *`; no `cache-control`.
+2. Fields used: `activator`, `reference`, `parkName`, `name`, `locationDesc`, `frequency`, `mode`, `spotTime`,
+   `source`, `comments`, `invalid`. Others present and ignored: `spotId`, `spotter`, `otherReferences`, `grid4/6`,
+   `latitude/longitude`, `count`, `expire`.
+3. **`parkName` was null in every record**; the park name is in `name`. The relay uses `parkName` when present, else `name`.
+4. `frequency` is a **string** in kHz (`"14074"`, `"14033.99"`); `mode` is `SSB|CW|FT8|FT4` here (SSB is never USB/LSB).
+5. **`spotTime` has no `Z`** (`"2026-12-13T22:54:28"`). Treated as UTC: the HTTP `Date` at capture was 22:59:10 and
+   the newest spots were 22:59:08-22:59:09, i.e. seconds old only when read as UTC. Assumption, not documented by POTA.
+6. The array is **not sorted** by time; the relay sorts newest first. One record per activator in the capture.
+7. `locationDesc` can list several parks' regions (`"US-ID,US-UT"`; `reference` is the first park). Non-US/CA prefixes
+   seen: `JP-`, `AR-`. `source`: `RBN`, `Web`, `GT2`, `POTACAT`, `Ham2K Portable Logger`, `Ham2K Logger`, `hunterlog`, `OpenX6X00`.
+8. Many human spots are "QRT" comments (activator signing off). The relay does not drop them (not in the brief).
+9. RBN spots arrive as `comments: "RBN -15 dB via N7TUG-#"`; `spotter` carries the skimmer.
+
+### HamQTH v2 spots (www.hamqth.com/api/v2/spots)
+Verified against the developer guide (`/developers`, tab "API v2") and the OpenAPI document (`/api/v2/openapi.json`) on 2026-12-13.
+1. No login, no key. Response `{"spots":[...]}`, newest first, `access-control-allow-origin: *`, `cache-control: no-cache, private`.
+2. Query params (all optional, comma lists, case-insensitive): `bands` (`160M ... 6M, 4M, 2M, 70CM, <160M, 33CM+`...),
+   `modes` (`CW, SSB, DIGI`), `cont`, `fromCont`, `waz`, `itu`, `calls` (max 30), `lotw`, `eqsl`, `limit`
+   (1-200, default 60), `include=locations`, `format=json|xml`. There is **no DXCC-number filter** upstream, which is
+   why `dxcc=` is a relay-side watch flag. An unknown value is HTTP **422** with a JSON problem body
+   (`bands=99M` -> `Unknown value "99M"`). A spot of unknown mode passes any `modes` filter.
+3. Fields: `spotter`, `dxcall`, `freq` (kHz **number**, e.g. `28372.5`), `band` (`"10M"`), `mode` (`CW|SSB|DIGI|null`),
+   `comment` (may be `""`), `time` (`"2026-12-13T22:59:00Z"`, UTC with `Z`, whole minutes), `dxcc` (ADIF entity number),
+   `country`, `continent`, `lotw`, `eqsl`.
+4. Many spots share the same minute, so sort ties by callsign. Default 60 spots span only ~7 minutes on a busy
+   10 m day; `limit=200` with the HF `bands` list spanned ~22 minutes, so a 30-minute window is well covered.
+5. 49 of the 60 captured spots were 10 m; the relay asks upstream for HF bands only (`bands=160M,...,6M`) so VHF never uses up the 200.
+6. Guide: "Spots come in every few seconds; please do not ask more often than every 15 seconds."
