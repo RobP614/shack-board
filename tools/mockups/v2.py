@@ -8,6 +8,7 @@ writes
     assets/mockups/v2/led/<screen>[_p2].png       10x LED-dot previews, plus <screen>.gif
     assets/mockups/v2/compare/<screen>.png        old vs new, sharp and "squint" (defocus) rows
     assets/mockups/v2/compare/overall.png         every screen, old | new
+    assets/mockups/v2/compare/phase4.png          the Phase 4 screens (DX, POTA watch, net, contest, milestone, logbook)
     assets/mockups/v2/led/icons.png               the weather pictograms and moon phases
     assets/mockups/led/font_sheet.png             every glyph of F3, F5, S5, B8, B12, B16
 and then runs the bold check (check_bold.py) over v2/raw. This file is the design source for the firmware:
@@ -493,26 +494,372 @@ def _old_updating():
     cv.rect(2, 18, 61, 21, DGRY); cv.rect(2, 18, 2 + 59 * 42 // 100, 21, GRN); ctext(cv, "42%", 25, WHT, S5)
     return cv
 
-def pota(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW"):
+# ------------------------------------------------------------------------------------------ Phase 4
+# Watch alerts (watched DX call / DXCC, watched POTA call / park) share one treatment: a magenta bar at 35 % (the
+# watch-list color of the decodes) that pulses for the first 10 s, a white star pictogram in it (shape, not only
+# color: rule 6), and the watched item in magenta. 14x10, every stroke >= 2 px.
+MAG35 = pct35(MAG); TEAL35 = pct35(TEAL)
+STAR = ["......##......",
+        ".....####.....",
+        ".....####.....",
+        "##############",
+        ".############.",
+        "...########...",
+        "...########...",
+        "..####..####..",
+        "..###....###..",
+        ".###......###."]
+
+def picto(cv, rows, x, y, c):
+    for gy, row in enumerate(rows):
+        for gx, ch in enumerate(row):
+            if ch == '#': cv.set(x + gx, y + gy, c)
+
+def watch_bar(cv, left, right, on=True):
+    """Magenta alert bar: `left` at x1, `right` ending at x62, the star centred in the gap between them. When the gap
+    is under 16 px the right word drops (the star is the alert cue and stays)."""
+    bar(cv, MAG35 if on else pct35(MAG35))
+    lx = cv.text(left, 1, ROW[0], WHT) - 1
+    rx = 63 - tw(right) if right else 63
+    if rx - lx < 16: right, rx = '', 63
+    if right: rtext(cv, right, 62, ROW[0], WHT)
+    picto(cv, STAR, lx + (rx - lx - 14) // 2, 0, WHT)
+
+def freq_mode(cv, freq, mode, y):
+    """The POTA / DX bottom row: frequency (amber) left, mode (white) right, spread over x4..59 as in the approved POTA
+    screen. Wider (28.074 RTTY is 63 px with a word space): x1..62 with a 3 px gap (the CALLING YOU precedent); then the
+    mode drops its trailing digits (MSK144 -> MSK); then the mode drops and the frequency centres."""
+    if not mode: ctext(cv, freq, y, AMB); return
+    if tw(freq) + 4 + tw(mode) <= 56: spread(cv, [(freq, AMB), (mode, WHT)], y, 4, 59); return
+    for m in (mode, mode.rstrip("0123456789")):
+        if m and tw(freq) + 3 + tw(m) <= 62: cv.text(freq, 1, y, AMB); rtext(cv, m, 62, y, WHT); return
+    ctext(cv, freq, y, AMB)
+
+def pota(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW", watch=None):
+    """watch=None: the approved tier-2 screen. watch='call' or 'park': tier-1 alert, the same layout under the magenta
+    watch bar (star, pulsing on both pages for the first 10 s) with the watched item in magenta."""
     pages = []
-    for suf, mid, mc in (('', call, WHT), ('_p2', ref, GRN)):
-        cv = Canvas(); bar(cv, GRN35); cv.text("POTA", 1, ROW[0], WHT); rtext(cv, st, 62, ROW[0], WHT)
-        ctext(cv, mid, ROW[1], mc)
-        spread(cv, [(freq, AMB), (mode, WHT)], ROW[2], 4, 59)
-        pages.append((suf, cv, 3000))
+    for suf, mid, mc, which in (('', call, WHT, 'call'), ('_p2', ref, GRN, 'park')):
+        for on in ((True,) if not watch else (True, False)):
+            cv = Canvas()
+            if watch: watch_bar(cv, "POTA", st, on)
+            else: bar(cv, GRN35); cv.text("POTA", 1, ROW[0], WHT); rtext(cv, st, 62, ROW[0], WHT)
+            ctext(cv, mid, ROW[1], MAG if watch == which else mc)
+            freq_mode(cv, freq, mode, ROW[2])
+            pages.append((suf + ('' if on else ('_dim' if not suf else 'dim')), cv, 3000 if not watch else (600 if on else 400)))
     return pages
 
-def logbook(total="9,842", togo="158 TO 10K", cfm="5,544 CFM", frac=0.9842):
+def pota_watch(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW", watch='call'):
+    return pota(ref, call, st, freq, mode, watch)
+
+# ---- DX spot. Country names from the spot feed (HamQTH "Dominican Rep.", cty.dat "Fed. Rep. of Germany") are fitted
+# to one 62 px row by country_short(): fixed table, then word abbreviations, then rules, then a glyph cut.
+DX_SHORT = {   # normalised name (upper case, no '.', '&' -> AND) -> short form; every value fits 62 px
+    "UNITED STATES": "USA", "UNITED STATES OF AMERICA": "USA", "FED REP OF GERMANY": "GERMANY",
+    "FEDERAL REPUBLIC OF GERMANY": "GERMANY", "EUROPEAN RUSSIA": "RUSSIA EU", "ASIATIC RUSSIA": "RUSSIA AS",
+    "REPUBLIC OF KOREA": "S KOREA", "SOUTH KOREA": "S KOREA", "DPR OF KOREA": "N KOREA", "NORTH KOREA": "N KOREA",
+    "DEM REP OF THE CONGO": "DR CONGO", "DEMOCRATIC REPUBLIC OF THE CONGO": "DR CONGO",
+    "REPUBLIC OF THE CONGO": "CONGO", "CENTRAL AFRICAN REPUBLIC": "C AFRICA", "CENTRAL AFRICAN REP": "C AFRICA",
+    "UNITED ARAB EMIRATES": "UAE", "BOSNIA-HERZEGOVINA": "BOSNIA", "BOSNIA AND HERZEGOVINA": "BOSNIA",
+    "CZECH REPUBLIC": "CZECHIA", "SLOVAK REPUBLIC": "SLOVAKIA", "DOMINICAN REP": "DOMINICAN",
+    "DOMINICAN REPUBLIC": "DOMINICAN", "NETHERLANDS": "NETHERLND", "SWITZERLAND": "SWISS", "PHILIPPINES": "PHILIPPINE",
+    "AFGHANISTAN": "AFGHAN", "LIECHTENSTEIN": "LIECHTNSTN", "MOZAMBIQUE": "MOZAMBIQ",
+    "KYRGYZSTAN": "KYRGYZ", "TURKMENISTAN": "TURKMEN", "NEW ZEALAND": "N ZEALAND", "EL SALVADOR": "SALVADOR",
+    "SOUTH AFRICA": "S AFRICA", "NORTHERN IRELAND": "N IRELAND", "SAUDI ARABIA": "SAUDI", "SOV MIL ORDER OF MALTA": "SMOM",
+    "SOVEREIGN MILITARY ORDER OF MALTA": "SMOM", "UNITED NATIONS HQ": "UN HQ", "UK BASE AREAS ON CYPRUS": "UK CYPRUS",
+    "UK SOVEREIGN BASE AREAS ON CYPRUS": "UK CYPRUS", "PAPUA NEW GUINEA": "PAPUA NG", "BRUNEI DARUSSALAM": "BRUNEI",
+    "FEDERATED STATES OF MICRONESIA": "MICRONESIA", "MICRONESIA": "MICRONESIA", "EQUATORIAL GUINEA": "EQ GUINEA",
+    "GUINEA-BISSAU": "G-BISSAU", "COTE D'IVOIRE": "IVORY CST", "SIERRA LEONE": "S LEONE", "BURKINA FASO": "BURKINA",
+    "REPUBLIC OF SOUTH SUDAN": "S SUDAN", "SOUTH SUDAN": "S SUDAN", "REPUBLIC OF KOSOVO": "KOSOVO",
+    "NORTH MACEDONIA": "MACEDONIA", "TIMOR - LESTE": "TIMOR", "TIMOR-LESTE": "TIMOR", "VATICAN CITY": "VATICAN",
+    "FRANZ JOSEF LAND": "FJ LAND", "GUANTANAMO BAY": "GITMO", "WESTERN SAHARA": "W SAHARA", "FRENCH POLYNESIA": "F POLYNESA",
+    "FRENCH GUIANA": "F GUIANA", "NEW CALEDONIA": "N CALEDNIA", "TRISTAN DA CUNHA AND GOUGH ISLANDS": "TRISTAN",
+    "PRINCE EDWARD AND MARION ISLANDS": "MARION IS", "AMSTERDAM AND ST PAUL ISLANDS": "AMSTERDAM",
+    "ST PIERRE AND MIQUELON": "ST PIERRE", "SAN FELIX AND SAN AMBROSIO": "SAN FELIX", "COCOS (KEELING) ISLANDS": "COCOS K",
+    "COCOS KEELING ISLANDS": "COCOS K", "MINAMI TORISHIMA": "MINAMI TOR", "REVILLAGIGEDO": "REVILLA",
+    "LORD HOWE ISLAND": "LORD HOWE", "MACQUARIE ISLAND": "MACQUARIE", "CHESTERFIELD ISLANDS": "CHESTERFLD",
+    "JUAN FERNANDEZ ISLANDS": "FERNANDEZ", "SOUTH SHETLAND ISLANDS": "S SHETLAND", "SOUTH SANDWICH ISLANDS": "S SANDWICH",
+    "SOUTH GEORGIA ISLAND": "S GEORGIA", "SOUTH ORKNEY ISLANDS": "S ORKNEY", "NORTHERN MARIANA ISLANDS": "MARIANAS",
+    "ANDAMAN AND NICOBAR ISLANDS": "ANDAMAN", "LAKSHADWEEP ISLANDS": "LAKSHADWP", "INTERNATIONAL TELECOMMUNICATION UNION HQ": "ITU HQ",
+    "PUERTO RICO": "PTO RICO", "AMERICAN SAMOA": "AM SAMOA", "BRITISH VIRGIN ISLANDS": "BR VIRGIN", "SINT MAARTEN": "ST MAARTEN",
+    "ST BARTHELEMY": "ST BARTS", "NZ SUBANTARCTIC ISLANDS": "NZ SUBANT", "JUAN DE NOVA, EUROPA": "J DE NOVA",
+    "JUAN DE NOVA": "J DE NOVA", "MARKET REEF": "MARKET RF", "SCARBOROUGH REEF": "SCARBORO", "MARTINIQUE": "MARTINIQ",
+    "FERNANDO DE NORONHA": "NORONHA", "MONTENEGRO": "MONTENGRO", "KALININGRAD": "KALININGRD",
+}
+DX_WORDS = {"ISLANDS": "IS", "ISLAND": "IS", "SAINT": "ST", "REPUBLIC": "REP", "NORTH": "N", "SOUTH": "S",
+            "EAST": "E", "WEST": "W", "NORTHERN": "N", "SOUTHERN": "S", "EASTERN": "E", "WESTERN": "W",
+            "CENTRAL": "C", "FEDERAL": "FED", "DEMOCRATIC": "DEM", "MOUNT": "MT", "ARCHIPELAGO": "ARCH"}
+DX_LEAD = ("FED REP OF ", "DEM REP OF ", "REP OF ", "REPUBLIC OF ", "KINGDOM OF ", "THE ")
+
+def country_norm(name):
+    s = name.upper().replace("&", "AND").replace(".", "")
+    return " ".join(s.split())
+
+def _drop_vowel(s):
+    """Remove the last vowel inside the longest word (not its first or last letter): KALININGRAD -> KALININGRD."""
+    ws = s.split(); i = max(range(len(ws)), key=lambda k: len(ws[k])); w = ws[i]
+    for j in range(len(w) - 2, 0, -1):
+        if w[j] in "AEIOU": ws[i] = w[:j] + w[j + 1:]; return " ".join(ws)
+    return s[:-1]
+
+def country_short(name, maxw=62):
+    """One row, at most maxw px: 1 table; 2 as is; 3 keep the part before a comma; 4 word abbreviations (ISLANDS -> IS,
+    SOUTH -> S, ...); 5 drop a leading "REPUBLIC OF" / "KINGDOM OF" / "THE"; 6 drop "(...)"; 7 keep the part before
+    " AND "; 8 drop trailing words from three or more (never leaving a dangling OF / DE / DA); 9 "X IS" -> "X"; 10 drop
+    inner vowels of the longest word (MONTENEGRO -> MONTENGRO); 11 cut at a glyph (unreachable in practice)."""
+    s = country_norm(name)
+    if s in DX_SHORT: return DX_SHORT[s]
+    if tw(s) <= maxw: return s
+    if "," in s: s = s[:s.index(",")].strip()
+    s = " ".join(DX_WORDS.get(w, w) for w in s.split())
+    for lead in DX_LEAD:
+        if s.startswith(lead) and tw(s) > maxw: s = s[len(lead):]
+    if "(" in s and tw(s) > maxw: s = " ".join((s[:s.index("(")] + s[s.index(")") + 1:]).split()) if ")" in s else s[:s.index("(")].strip()
+    if " AND " in s and tw(s) > maxw: s = s[:s.index(" AND ")]
+    while len(s.split()) >= 3 and tw(s) > maxw:
+        s = s.rsplit(" ", 1)[0]
+        while s.split()[-1] in ("OF", "DE", "DA", "DU", "THE", "AND", "ON"): s = s.rsplit(" ", 1)[0]
+    if tw(s) > maxw and len(s.split()) == 2 and s.split()[1] in ("IS", "RF"): s = s.split()[0]   # CLIPPERTON
+    while tw(s) > maxw and any(c in "AEIOU" for w in s.split() for c in w[1:-1]): s = _drop_vowel(s)
+    while tw(s) > maxw: s = s[:-1]
+    return s
+
+PORTABLE = ("/P", "/M", "/MM", "/AM", "/QRP")
+def fit_call(call, maxw=62):
+    """A DX call keeps its prefix (it is the DX). Too wide: drop a portable suffix, then cut at a glyph."""
+    for suf in PORTABLE:
+        if tw(call) > maxw and call.upper().endswith(suf): call = call[:-len(suf)]
+    while tw(call) > maxw: call = call[:-1]
+    return call
+
+def spot_age(minutes):
+    """Firmware string for the spot age (p2 of dx_spot): JUST NOW, 1..59 MIN AGO, then N HR AGO."""
+    return "JUST NOW" if minutes < 1 else f"{minutes} MIN AGO" if minutes < 60 else f"{minutes // 60} HR AGO"
+
+def dx_spot(call="JA1XYZ", country="Japan", freq="14.025", mode="CW", age="3 MIN AGO", band="20M", watch=False):
+    """Tier 2 (as POTA): bar DX + band (the band stays on page 2, where the frequency is not shown). Page 1 the call
+    (large, white) and frequency + mode; page 2 the country (teal, country_short) and the spot age (grey). "3M" was
+    rejected: beside "20M" it reads as a band. watch=True is the tier-1 alert: magenta watch bar with the star,
+    pulsing on both pages for the first 10 s; the call in magenta."""
     pages = []
-    for suf, line, col in (('', togo, GRN), ('_p2', cfm, GRY)):
-        cv = Canvas()
-        w = tw(total, B12) + 3 + tw("QSOS"); x = (W - w) // 2
-        x = cv.text(total, x, 1, WHT, B12) + 2
-        cv.text("QSOS", x, 5, AMB)
-        ctext(cv, line, 16, col)
-        cv.rect(2, 27, 61, 30, DGRY); cv.rect(2, 27, 2 + int(59 * frac), 30, GRN)
-        pages.append((suf, cv, 4000))
+    for suf, l2, c2, l3 in (('', fit_call(call), MAG if watch else WHT, None), ('_p2', country_short(country), TEAL, age)):
+        for on in ((True,) if not watch else (True, False)):
+            cv = Canvas()
+            if watch: watch_bar(cv, "DX", band, on)
+            else: bar(cv); cv.text("DX", 1, ROW[0], WHT); band and rtext(cv, band, 62, ROW[0], WHT)
+            ctext(cv, l2, ROW[1], c2)
+            if l3 is None: freq_mode(cv, freq, mode, ROW[2])
+            else: ctext(cv, l3, ROW[2], GRY)
+            pages.append((suf + ('' if on else ('_dim' if not suf else 'dim')), cv, 4000 if not watch else (600 if on else 400)))
     return pages
+
+def dx_watch(call="VP8PJ", country="South Orkney Islands", freq="14.023", mode="CW", age="JUST NOW", band="20M"):
+    return dx_spot(call, country, freq, mode, age, band, watch=True)
+
+# ---- names Bob types (nets, his own contests): up to 16 characters, one row if it fits, else two by words.
+def name_rows(name, maxw=62):
+    """At most two rows by pixel width (words kept whole); a single word wider than a row is cut at a glyph."""
+    rows = []
+    for wd in name.upper().split():
+        while tw(wd) > maxw: wd = wd[:-1]
+        if rows and tw(rows[-1] + " " + wd) <= maxw: rows[-1] += " " + wd
+        else: rows.append(wd)
+    return rows[:2] or [""]
+
+def freq_line(cv, freq, offset, y):
+    """146.940 - : frequency amber, repeater offset white, centred together. offset '' = simplex / HF."""
+    s = freq + (" " + offset if offset else "")
+    x = W // 2 - tw(s) // 2
+    x = cv.text(freq, x, y, AMB)
+    if offset: cv.text(offset, x + tw(" ") + 1, y, WHT)
+
+def _net_pages(name, day, when, freq, offset, tone, barc, head, alert, wcol):
+    """Shared by net and net_soon. Page 1: name (+ when on row 3 when the name takes one row). Page 2: frequency +
+    offset, tone. A two-row name moves `when` to page 2 row 2 and the frequency to row 3; the tone drops (it is in
+    the radio's memory channel; least important). A lone line centres between rows 2 and 3 (y 17)."""
+    rows = name_rows(name)
+    p1 = [(r, WHT) for r in rows] + ([(when, wcol)] if len(rows) == 1 else [])
+    p2 = ([('F', None)] + ([(tone, GRY)] if tone else [])) if len(rows) == 1 else [(when, wcol), ('F', None)]
+    pages = []
+    for suf, lines in (('', p1), ('_p2', p2)):
+        for on in ((True, False) if alert else (True,)):
+            cv = Canvas(); bar(cv, barc if on else pct35(barc))
+            if day: cv.text(head, 1, ROW[0], WHT); rtext(cv, day, 62, ROW[0], WHT)
+            else: ctext(cv, head, ROW[0], WHT)
+            ys = [ROW[1] + 5] if len(lines) == 1 else [ROW[1], ROW[2]]
+            for (s, c), y in zip(lines, ys):
+                if s == 'F': freq_line(cv, freq, offset, y)
+                else: ctext(cv, s, y, c)
+            pages.append((suf + ('' if on else ('_dim' if not suf else 'dim')), cv, 4000 if not alert else (600 if on else 400)))
+    return pages
+
+def net(name="ARES NET", when=("WED", "8:00 PM"), freq="146.940", offset="-", tone="PL 100.0"):
+    """Ambient next net. when = (day word: TODAY / TMRW / MON..SUN, time or countdown: "8:00 PM" / "20:00" /
+    "IN 45 MIN" in the last hour). Bar NET + day word (NAVY)."""
+    return _net_pages(name, when[0], when[1], freq, offset, tone, NAVY, "NET", False, WHT)
+
+def net_soon(name="ARES NET", mins=5, freq="146.940", offset="-", tone="PL 100.0"):
+    """Tier-1 alert 5 minutes before: "NET IN 5 MIN" is 66 px, so the bar says NET SOON (teal 35 %, pulsing the first
+    10 s, both pages) and the countdown is the yellow row under the name. 0 min: STARTING."""
+    when = "STARTING" if mins <= 0 else f"IN {mins} MIN"
+    return _net_pages(name, None, when, freq, offset, tone, TEAL35, "NET SOON", True, YEL)
+
+# ---- contest (ambient, off by default)
+# Display names for the built-in list (one row each, asserted); the firmware's contest table should use these.
+CONTEST_NAMES = ("CQ WW CW", "CQ WW SSB", "CQ WW RTTY", "CQ WPX CW", "CQ WPX SSB", "CQ 160 CW", "CQ 160 SSB", "ARRL DX CW",
+                 "ARRL DX SSB", "ARRL 10M", "ARRL 160M", "ARRL SS CW", "ARRL SS SSB", "ARRL RTTY", "IARU HF", "FIELD DAY",
+                 "WINTER FD", "NAQP CW", "NAQP SSB", "NAQP RTTY", "WAE CW", "WAE SSB", "STEW PERRY")
+def contest_when(minutes, live):
+    """Countdown string: before the start IN 45 MIN / IN 30 HR / IN 3 DAYS (days from 48 h); live 45 MIN LEFT /
+    6 HR LEFT / 3 DAYS LEFT (12D LEFT when 10 days or more). Words, not "3D 4H": 3D reads as three-D and H / M as units of something else."""
+    if minutes < 60: n, u = minutes, "MIN"
+    elif minutes < 48 * 60: n, u = minutes // 60, "HR"
+    else: n, u = minutes // (24 * 60), "DAYS"
+    s = f"{n} {u} LEFT" if live else f"IN {n} {u}"
+    return s if tw(s) <= 62 else f"{n}D LEFT"          # "12 DAYS LEFT" is 65 px (only Bob's own long events)
+
+def contest(name="CQ WW CW", countdown="IN 3 DAYS", live=False):
+    """Bar CONTEST (NAVY) or, while it runs, CONTEST ON (green 35 %: on the air; the word ON and the LEFT countdown
+    say it, not only the color). Row 2 the name, row 3 the countdown. A name Bob typed that needs two rows takes rows
+    2-3 and the countdown pages to page 2 (centred, y 17). Steady: ambient."""
+    rows = name_rows(name); col = GRN if live else WHT
+    def frame(lines):
+        cv = Canvas(); bar(cv, GRN35 if live else NAVY); ctext(cv, "CONTEST ON" if live else "CONTEST", ROW[0], WHT)
+        ys = [ROW[1] + 5] if len(lines) == 1 else [ROW[1], ROW[2]]
+        for (s, c), y in zip(lines, ys): ctext(cv, s, y, c)
+        return cv
+    if len(rows) == 1: return [('', frame([(rows[0], YEL), (countdown, col)]), 0)]
+    return [('', frame([(r, YEL) for r in rows]), 4000), ('_p2', frame([(countdown, col)]), 4000)]
+
+# ---- milestone and logbook
+def milestone(n="10,000"):
+    """Tier-1 celebration, once per milestone: the total in B12 (yellow; 7 digits "1,000,000" is 61 px) over
+    QSOS! between two stars. The stars pulse (full <-> 35 %) for the 10 s, not the text."""
+    pages = []
+    for suf, on in (('', True), ('_dim', False)):
+        cv = Canvas(); ctext(cv, n, 3, YEL, B12)
+        sc = YEL if on else YEL35
+        picto(cv, STAR, 2, 19, sc); picto(cv, STAR, 48, 19, sc)
+        ctext(cv, "QSOS!", 20, WHT)
+        pages.append((suf, cv, 600 if on else 400))
+    return pages
+
+def logbook_togo(n, target):
+    """Row 2 of the logbook: "158 TO 10K"; too wide "99,999 TO GO"; then "NEXT 100K" (the bar shows how far)."""
+    for s in (f"{n:,} TO {target}", f"{n:,} TO GO", f"NEXT {target}"):
+        if tw(s) <= 62: return s
+    return f"NEXT {target}"
+
+def logbook_cfm(n):
+    s = f"{n:,} CFM"
+    return s if tw(s) <= 62 else f"{n / 1e6:.1f}M CFM"
+
+def logbook(total="9,842", togo="158 TO 10K", cfm="5,544 CFM", frac=0.9842):
+    """cfm=None (count source manual + WSJT-X, or no confirmed count known): one page, total + progress only. QSOS
+    beside the total drops when it does not fit (a total of 10,000 or more is 42 px in B12: 69 px with the label);
+    the total then centres alone (rule: drop the least important item on the row, never shrink)."""
+    pages = []
+    lines = (('', togo, GRN),) + ((('_p2', cfm, GRY),) if cfm else ())
+    for suf, line, col in lines:
+        cv = Canvas()
+        w = tw(total, B12) + 3 + tw("QSOS")
+        if w <= 62:
+            x = cv.text(total, (W - w) // 2, 1, WHT, B12) + 2
+            cv.text("QSOS", x, 5, AMB)
+        else: ctext(cv, total, 1, WHT, B12)
+        ctext(cv, line, 16, col)
+        cv.rect(2, 27, 61, 30, DGRY)
+        if frac > 0: cv.rect(2, 27, 2 + max(1, int(59 * min(1, frac))), 30, GRN)   # fill >= 2 px (rule 2)
+        pages.append((suf, cv, 4000 if cfm else 0))
+    return pages
+
+
+# Long and awkward entity names (HamQTH and cty.dat spellings) for the fit test.
+DX_TEST_NAMES = ["Fed. Rep. of Germany", "Central African Republic", "Dem. Rep. of the Congo", "Dominican Rep.",
+    "United States", "Netherlands", "Philippines", "Switzerland", "Liechtenstein", "Afghanistan", "Turkmenistan",
+    "Kyrgyzstan", "Montenegro", "Mozambique", "El Salvador", "New Zealand", "South Africa", "Saudi Arabia",
+    "Sov Mil Order of Malta", "Tristan da Cunha & Gough Islands", "Prince Edward & Marion Islands",
+    "Amsterdam & St. Paul Islands", "Cocos (Keeling) Islands", "Wallis & Futuna Islands", "Turks & Caicos Islands",
+    "St. Kitts & Nevis", "Antigua & Barbuda", "Trinidad & Tobago", "Saba & St. Eustatius", "Sao Tome & Principe",
+    "Heard Island", "Juan de Nova, Europa", "Agalega & St. Brandon", "Andaman & Nicobar Islands",
+    "Northern Mariana Islands", "Federated States of Micronesia", "Baker & Howland Islands",
+    "Palmyra & Jarvis Islands", "San Andres & Providencia", "South Sandwich Islands", "South Shetland Islands",
+    "British Virgin Islands", "UK Base Areas on Cyprus", "Bosnia-Herzegovina", "Republic of South Sudan",
+    "International Telecommunication Union HQ", "Kerguelen Islands", "Galapagos Islands", "Ogasawara",
+    "Lakshadweep Islands", "Chesterfield Islands", "Juan Fernandez Islands", "Minami Torishima", "Timor - Leste",
+    "Guinea-Bissau", "Cote d'Ivoire", "Equatorial Guinea", "Papua New Guinea", "Revillagigedo", "Franz Josef Land",
+    "European Russia", "Asiatic Russia", "Ceuta & Melilla", "St. Pierre & Miquelon", "Svalbard", "Ascension Island",
+    "Western Kiribati", "Pitcairn Island", "Clipperton Island", "Christmas Island", "US Virgin Islands",
+    "Market Reef", "Kaliningrad", "Mount Athos", "Balearic Islands", "Glorioso Islands", "Scarborough Reef",
+    "Desecheo Island", "Sint Maarten", "Falkland Islands", "Fernando de Noronha", "St. Peter & St. Paul",
+    "Trindade & Martim Vaz", "American Samoa", "Puerto Rico", "West Malaysia", "East Malaysia", "United Nations HQ",
+    "Kingdom of Eswatini", "Republic of the Congo", "Montserrat", "Martinique", "St. Barthelemy", "Saint Martin",
+    "Auckland & Campbell Islands", "N.Z. Subantarctic Islands", "Rep. of South Sudan", "Czech Republic",
+    "Slovak Republic", "North Macedonia", "Saint Kitts and Nevis", "Lord Howe Island", "Macquarie Island",
+    "San Felix & San Ambrosio", "Guantanamo Bay", "Juan de Nova", "Western Sahara", "Kazakhstan", "Madagascar",
+    "Mauritania", "Luxembourg", "Bangladesh", "Azerbaijan", "Lithuania", "Guatemala", "Costa Rica", "Venezuela",
+    "Viet Nam"]
+
+def assert_fits(cv, what):
+    """Edge rule: nothing lit in columns 0 and 63 except bars (checked: every lit pixel there must be a bar color)."""
+    bars = {NAVY, GRN35, MAG35, TEAL35, YEL35, RED35, AMB35, DGRY, pct35(MAG35), pct35(TEAL35), pct35(YEL35), pct35(GRN35)}
+    for y in range(H):
+        for x in (0, W - 1):
+            c = cv.px[x, y]
+            assert c == BLK or c in bars, f"{what}: lit pixel at the edge x={x} y={y}"
+
+def phase4_fit_tests():
+    """Worst-case strings for the Phase 4 screens. Run by main(); also importable."""
+    longest = DX_TEST_NAMES
+    for c in longest:
+        s = country_short(c)
+        assert 0 < tw(s) <= 62, f"country {c!r} -> {s!r} is {tw(s)} px"
+        assert "&" not in s and len(s.replace(" ", "")) >= 3 and s.split()[-1] not in ("OF", "DE", "AND", "ST"), (c, s)
+    for v in DX_SHORT.values(): assert tw(v) <= 62, v
+    assert country_short("Fed. Rep. of Germany") == "GERMANY" and country_short("Trinidad & Tobago") == "TRINIDAD"
+    for call in ("VP2V/W2MXL", "VK9/W2MXL/P", "3D2AG/P", "KH6/W9XYZ/QRP", "W1AW/5"):
+        assert tw(fit_call(call)) <= 62, call
+    for band in ("160M", "2M", ""):
+        for pages in (dx_spot("VP2V/W2MXL", "Tristan da Cunha & Gough Islands", "28.074", "FT8", spot_age(59), band),
+                      dx_watch("KH6/W9XYZ/QRP", "Sov Mil Order of Malta", "1.8305", "RTTY", spot_age(120), band)):
+            for suf, cv, _ in pages: assert_fits(cv, f"dx {band}{suf}")
+    assert tw(spot_age(59)) <= 62 and tw(spot_age(0)) <= 62
+    for f, m in (("28.074", "RTTY"), ("28.074", "MSK144"), ("28.074", "OLIVIA"), ("1.830", "DIGI"), ("14.074", "")):
+        for suf, cv, _ in dx_spot("K1ABC", "Japan", f, m) + pota("US-1234", "N1ABC", "NY", f, m): assert_fits(cv, f"{f} {m}")
+    for suf, cv, _ in logbook("12", "9,988 TO 10K", None, 12 / 10000):
+        assert check_bold.check_frame(cv.img) == [], "logbook bar fill under 2 px"
+    for st in ("NY", "VE3", "DL"):
+        for suf, cv, _ in pota_watch("US-12345", "VE3/W2MXL", st, "14.062", "SSB", 'park'): assert_fits(cv, f"pota_watch {suf}")
+    nets16 = ["HUDSON VALLEY NE", "COUNTY ARES NET", "MORNINGCWTRAFFIC", "W2MXL SUNDAY NET", "WWWWWWWWWWWWWWWW"]
+    for nm in nets16:
+        assert len(nm) <= 16 and 1 <= len(name_rows(nm)) <= 2 and all(tw(r) <= 62 for r in name_rows(nm)), nm
+        for when in (("TODAY", "12:30 PM"), ("TMRW", "IN 45 MIN"), ("WED", "20:00")):
+            assert tw(when[1]) <= 62 and tw("NET") + 4 + tw(when[0]) <= 62
+            for suf, cv, _ in net(nm, when, "1296.000", "+", "PL 100.0") + net_soon(nm, 59, "146.940", "-", "DCS 023"):
+                assert_fits(cv, f"net {nm}{suf}")
+    for f, o in (("146.940", "-"), ("1296.000", "+"), ("3.920", "")): assert tw(f + (" " + o if o else "")) <= 62
+    assert tw("NET SOON") <= 62 and tw("IN 59 MIN") <= 62 and tw("STARTING") <= 62
+    for m in (0, 59, 60, 47 * 60 + 59, 48 * 60, 30 * 24 * 60):
+        for live in (False, True): assert tw(contest_when(m, live)) <= 62, contest_when(m, live)
+    for nm in CONTEST_NAMES + ("WINTER FIELD DAY", "MY SPRINT 2027 X"):
+        if nm in CONTEST_NAMES: assert tw(nm) <= 62, f"built-in contest name {nm!r} must fit one row"
+        for live in (False, True):
+            for suf, cv, _ in contest(nm, contest_when(99 * 24 * 60, live), live): assert_fits(cv, f"contest {nm}{suf}")
+    assert tw("CONTEST ON") <= 62
+    for n in ("1,000", "10,000", "100,000", "1,000,000", "1,234,567"):
+        assert tw(n, B12) <= 62, n
+        for suf, cv, _ in milestone(n): assert_fits(cv, f"milestone {n}")
+    for tot, togo_n, tgt, cfm in (("1,234,567", 765433, "2M", 1234567), ("99,999", 1, "100K", 99999),
+                                  ("12,345", 7655, "20K", None), ("9,842", 158, "10K", 5544)):
+        s = logbook_togo(togo_n, tgt); c = logbook_cfm(cfm) if cfm else None
+        assert tw(s) <= 62 and (c is None or tw(c) <= 62), (s, c)
+        for suf, cv, _ in logbook(tot, s, c, 0.5): assert_fits(cv, f"logbook {tot}{suf}")
+    assert logbook_togo(158, "10K") == "158 TO 10K" and logbook_togo(99999, "100K") == "NEXT 100K"
+    assert logbook_cfm(1234567) == "1.2M CFM"
+
+
+PHASE4 = ('dx_spot', 'dx_watch', 'pota_watch', 'net', 'net_long', 'net_soon', 'contest', 'contest_live',
+          'contest_long', 'milestone', 'logbook_total', 'logbook_big')
 
 
 # (name, pages, v1 mockup to compare with or None, note)
@@ -543,6 +890,21 @@ def all_screens():
         ('no_wifi', no_wifi(), None, 'system: new, WiFi down (4 s a minute)'),
         ('safe_mode', safe_mode(), _old_safe, 'system'),
         ('updating', updating(), _old_updating, 'system: OTA download'),
+        # Phase 4 (tier in brackets)
+        ('dx_spot', dx_spot(), None, 'phase 4 [2]: DX spot'),
+        ('dx_watch', dx_watch(), None, 'phase 4 [1]: watched DX call or DXCC'),
+        ('pota_watch', pota_watch(), 'pota', 'phase 4 [1]: watched POTA call (or park)'),
+        ('net', net(), None, 'phase 4 [3]: next net'),
+        ('net_long', net("HUDSON VALLEY NET", ("TODAY", "IN 45 MIN"), "147.255", "+", "PL 123.0"), None,
+         'phase 4 [3]: two-row name'),
+        ('net_soon', net_soon(), None, 'phase 4 [1]: net in 5 min'),
+        ('contest', contest(), None, 'phase 4 [3]: next contest'),
+        ('contest_live', contest("ARRL DX SSB", "6 HR LEFT", True), None, 'phase 4 [3]: contest running'),
+        ('contest_long', contest("WINTER FIELD DAY", "IN 30 HR"), None, 'phase 4 [3]: two-row name'),
+        ('milestone', milestone(), None, 'phase 4 [1]: milestone crossed'),
+        ('logbook_total', logbook(cfm=None), 'logbook', 'phase 4: confirmed count unknown / off'),
+        ('logbook_big', logbook("12,345", logbook_togo(7655, "20K"), None, 12345 / 20000), 'logbook',
+         'phase 4: 5+ digit total, QSOS drops'),
     ]
 GIF_ORDER = {'boot': ['_f0', '_f1', '', '_end']}
 NO_BOLD_CHECK = {'decodes_compact', 'testcard'}
@@ -628,10 +990,11 @@ def icon_sheet():
     return led(cv.img)
 
 def main():
+    phase4_fit_tests()                  # before anything is deleted: a failing fit leaves the old mockups in place
     for sub in ("raw", "led", "compare"):
         os.makedirs(os.path.join(V2, sub), exist_ok=True)
         for f in os.listdir(os.path.join(V2, sub)): os.remove(os.path.join(V2, sub, f))
-    overall = []; bad = 0
+    overall = []; bad = 0; p4 = []
     for name, pages, old, note in all_screens():
         by = {s: (cv, ms) for s, cv, ms in pages}
         for suf, cv, ms in pages:
@@ -651,9 +1014,13 @@ def main():
         r1 = [("v1 (today)", led(oldimg) if oldimg else blank)] + [(f"v2 {name}{s or ''}", led(cv.img)) for s, cv in show]
         r2 = [("v1 squint", squint(oldimg) if oldimg else blank)] + [(f"v2 squint", squint(cv.img)) for s, cv in show]
         sheet([r1, r2], f"{name}: old vs new" + (f"  ({note})" if note else "")).save(f"{V2}/compare/{name}.png")
+        if name in PHASE4:
+            p4.append([(f"{name}{s}", led(cv.img)) for s, cv, _ in pages if s in ('', '_p2', '_dim')][:3])
         overall.append([(f"v1 {old or '-'}", led(oldimg) if oldimg else blank)] + [(f"v2 {name}{s or ''}" + (f" ({note})" if note and not s else ""), led(cv.img)) for s, cv in show[:2]])
     sh = sheet(overall, "W2MXL Shack Board: v1 (left) vs v2 (right; second page where a screen pages)")
     sh.resize((sh.size[0] // 2, sh.size[1] // 2), Image.LANCZOS).save(f"{V2}/compare/overall.png")
+    sh = sheet(p4, "Phase 4 screens: page 1, page 2 or the dim half of the alert pulse (LED preview)")
+    sh.resize((sh.size[0] // 2, sh.size[1] // 2), Image.LANCZOS).save(f"{V2}/compare/phase4.png")
     icon_sheet().save(f"{V2}/led/icons.png")
     font_sheet().save(f"{ASSETS}/led/font_sheet.png")
     print(f"v2 mockups written to {V2}; bold check: {'OK' if not bad else str(bad) + ' violations'}")

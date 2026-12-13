@@ -329,3 +329,108 @@ What the implementation chose where the mockups left a gap, and the few changes 
   at 2x is B8; too wide for B8 it shows the home call (VE3/K9ABC fits B8; KH6/W9XYZ/P shows W9XYZ at 2x).
 - **LOGGED** (new): the CALLING YOU layout in green (GRN35 bar, "LOGGED", the call at 2x). Steady, 6 s: a
   confirmation, not an alarm.
+
+## Phase 4 screens (designed 2026-12-13)
+
+Designed in `tools/mockups/v2.py` (functions of the same names), checked by `phase4_fit_tests()` (runs first in
+`v2.py`, before any mockup is rewritten) and the bold check. Sheet: `assets/mockups/v2/compare/phase4.png`; one
+comparison sheet per screen in the same folder. No rule exceptions. The firmware ports the layouts and the helper
+functions named below (they are small and pure); "pages" split the screen's dwell, at least 4 s each, as everywhere.
+Alerts pulse their bar (or the stars) 600 / 400 ms for the first 10 s, then hold; the pulse never touches the text.
+
+**Watch treatment (shared).** A watched DX call / DXCC or POTA call / park is the tier-1 version of its screen: same
+layout, the bar is magenta at 35 % (`MAG35`, the watch-list color of the decodes) and pulses on both pages, a white
+14x10 star (`STAR`) sits centred between the bar's left word and right word, and the watched item is magenta. The
+star is the shape cue (rule 6); when the gap is under 16 px the right word drops, never the star (`watch_bar`).
+
+**Frequency + mode row** (`freq_mode`, POTA and DX): spread over x 4..59 as in the approved POTA screen; when that is
+too narrow ("28.074 RTTY" is 63 px with a word space) x 1..62 with a 3 px gap (the CALLING YOU precedent); then the
+mode drops trailing digits (MSK144 -> MSK); then the mode drops and the frequency centres. Empty mode: frequency
+centred. This changes nothing in the approved POTA frames.
+
+### dx_spot (tier 2) and dx_watch (tier 1)
+
+| Field | Source / format | Fallback |
+|---|---|---|
+| `call` | spot `dxcall` | too wide: drop /P /M /MM /AM /QRP, then cut at a glyph (`fit_call`). The prefix stays: it is the DX |
+| `band` | spot `band` ("20M") | empty: the bar shows DX alone |
+| `freq` | spot kHz as MHz, 3 decimals ("14.025", "1.830") | |
+| `mode` | spot `mode` (CW / SSB / DIGI / FT8 ...) | `freq_mode` chain above |
+| `country` | spot `country` (HamQTH or cty.dat spelling) | `country_short`: table `DX_SHORT` (port it), then the rules below. Missing: page 2 row 2 blank |
+| `age` | now minus spot `time`, `spot_age()`: JUST NOW, 1..59 MIN AGO, N HR AGO | spots older than `spots.maxSpotAgeMin` leave the rotation |
+
+- Page 1: NAVY bar, DX at x1, band right-aligned to x62; call centred on row 2 (white; magenta when watched); freq +
+  mode on row 3. Page 2: the same bar; country centred on row 2 (teal); age centred on row 3 (grey).
+- Age is "3 MIN AGO" on page 2, not "3M" in the bar: beside "20M" a bare "3M" reads as a band.
+- Country fitting (`country_short`, one 62 px row): normalise (upper case, '.' removed, & -> AND); table; as is if it
+  fits; the part before a comma; word abbreviations (ISLANDS/ISLAND -> IS, SAINT -> ST, NORTH/NORTHERN -> N and the
+  other compass words, REPUBLIC -> REP, CENTRAL -> C, MOUNT -> MT); drop a leading REPUBLIC
+  OF / REP OF / FED REP OF / DEM REP OF / KINGDOM OF / THE; drop "(...)"; keep the part before " AND "; drop
+  trailing words from three or more (never ending on OF / DE / DA / THE / AND / ON); "X IS" -> "X"; drop the last inner
+  vowel of the longest word until it fits (MONTENEGRO -> MONTENGRO); cut at a glyph (not reached by any name in the
+  test list). Examples: Fed. Rep. of Germany -> GERMANY, United States -> USA, Central African Republic -> C AFRICA,
+  Trinidad & Tobago -> TRINIDAD, Clipperton Island -> CLIPPERTON, Puerto Rico -> PTO RICO. `DX_TEST_NAMES` holds the
+  118 awkward names the test runs; every result is 62 px or less, at least 3 letters, and has no &.
+- dx_watch: a spot whose call is in `spots.dxWatch` (or the WSJT-X watch calls) or whose DXCC is a watched one. Pages
+  `''`, `_dim`, `_p2`, `_p2dim`. Chime on by default.
+
+### pota_watch (tier 1)
+
+`pota(..., watch='call' | 'park')`: the approved POTA screen under the watch bar ("POTA", star, state). `watch` says
+which item matched: 'call' colors the activator magenta (page 1), 'park' the park reference (page 2). Fields as POTA:
+`ref`, `call`, `st` (state or location code), `freq`, `mode`. State that leaves under 16 px for the star drops.
+
+### net (tier 3) and net_soon (tier 1)
+
+| Field | Source / format | Fallback |
+|---|---|---|
+| `name` | setup page, up to 16 characters | one row if it fits, else two rows by words (`name_rows`); a word wider than a row is cut at a glyph |
+| day word | from the schedule in the `tz` setting: TODAY, TMRW, else MON..SUN | |
+| time | 12 h "8:00 PM" or 24 h "20:00" (the clock setting); in the last 60 min "IN 45 MIN" | |
+| `freq` | as entered, MHz ("146.940", "3.920", "1296.000") | |
+| `offset` | "-", "+" or "" (simplex, HF) | "" shows the frequency alone |
+| `tone` | "PL 100.0", "DCS 023" or "" | "" leaves row 3 empty and the frequency centres (y 17) |
+
+- net: NAVY bar, NET at x1, day word right-aligned. Page 1: name on row 2, time on row 3 (white). Page 2: frequency
+  (amber) + offset (white) centred together, tone (grey) on row 3. A lone line on a page centres at y 17.
+- Two-row name: page 1 rows 2-3 are the name; page 2 row 2 is the time, row 3 the frequency + offset, and the tone
+  drops (it is in the radio's memory channel: the least important item).
+- net_soon: fires once, 5 minutes before (`mins` = minutes left, "IN 5 MIN"; 0 or less: "STARTING"). "NET IN 5 MIN"
+  is 66 px, so the bar says NET SOON (teal 35 %, pulsing on both pages) and the countdown is the yellow row under the
+  name; otherwise the net layout. Two pages of 5 s in the 10 s alert. Chime on by default.
+
+### contest (tier 3, off by default)
+
+| Field | Source / format | Fallback |
+|---|---|---|
+| `name` | built-in list: use the display names in `CONTEST_NAMES` (each asserted to fit one row); Bob's own up to 16 characters | two rows by words; then the countdown moves to page 2 (centred, y 17) |
+| countdown | `contest_when(minutes, live)`: IN 45 MIN / IN 30 HR (under 48 h) / IN 3 DAYS; live: 45 MIN LEFT / 6 HR LEFT / 3 DAYS LEFT | "12 DAYS LEFT" is 65 px: "12D LEFT" |
+| `live` | now between start and end | |
+
+- Before: NAVY bar CONTEST; name (yellow) row 2; countdown (white) row 3. One page (two only for a two-row name).
+- Live: green 35 % bar CONTEST ON (CONTEST LIVE is 70 px); countdown in green. The words ON and LEFT carry the state,
+  not only the color. Words, not "3D 4H": 3D reads as three-D.
+
+### milestone (tier 1)
+
+`n` = the milestone just crossed, with thousands separators ("10,000"; "1,000,000" is 61 px in B12). Shown once per
+milestone when the logbook total reaches it (WSJT-X QSO Logged or a manual edit; not again after a reboot: persist the
+last milestone shown). B12 number (yellow) at y 3, "QSOS!" (white) at y 20 between two yellow stars that pulse to
+35 % for the 10 s. Pages `''`, `_dim`. Chime on by default.
+
+### logbook without a confirmed count, and big totals
+
+- `logbook(total, togo, cfm=None, frac)`: with the count source "manual + WSJT-X" (or QRZ / LoTW not giving a
+  confirmed count) there is one page: total, the "N TO 10K" row and the bar; the dwell is not split.
+- `togo` = `logbook_togo(n, target)`: "158 TO 10K"; too wide "7,655 TO GO"; then "NEXT 100K" (the bar shows how far).
+  `cfm` = `logbook_cfm(n)`: "5,544 CFM"; a million or more "1.2M CFM". `frac` = total / next milestone.
+- The total with QSOS beside it fits only up to 4 digits (10,000 is 42 px in B12, 69 px with the label). From 10,000
+  the QSOS label drops and the total centres alone (drop the least important item on the row; the screen and the
+  TO row say what it counts). 7 digits ("1,234,567") is 61 px. The approved 9,842 frames are unchanged.
+- The bar fill is at least 2 px whenever frac > 0 (rule 2; it could be 1 px for a total under 2 % of the target).
+
+### Chimes and tiers (for the rotation wiring)
+
+Tier 1, with chime by default: dx_watch, pota_watch, net_soon, milestone (and the existing CALLING YOU, severe).
+Tier 2 while fresh spots exist: dx_spot, pota. Tier 3 ambient: net (the next scheduled net), contest (off by
+default), logbook.
