@@ -14,6 +14,8 @@ import kp3h from "./fixtures/swpc-noaa-planetary-k-index-raw.json";
 import kp1m from "./fixtures/swpc-planetary_k_index_1m-raw.json";
 import xray from "./fixtures/swpc-xrays-6-hour-raw.json";
 import scales from "./fixtures/swpc-noaa-scales-raw.json";
+import potaRaw from "./fixtures/pota-activator-raw.json";
+import hamqthRaw from "./fixtures/hamqth-spots-raw.json";
 import hamqsl from "./fixtures/hamqsl-solarxml-raw.xml?raw";
 
 /** Deep copies so a test can mutate freely. */
@@ -29,10 +31,15 @@ export const fx = {
   xray: () => structuredClone(xray) as any,
   scales: () => structuredClone(scales) as any,
   hamqsl: (): string => hamqsl,
+  pota: () => structuredClone(potaRaw) as any[],
+  hamqth: () => structuredClone(hamqthRaw) as any,
 };
 
 /** Capture time of the raw fixtures (2026-12-08 03:17Z). */
 export const FIXTURE_NOW_MS = Date.parse("2026-12-08T03:17:00Z");
+
+/** Clock for the POTA / HamQTH tests: just after both captures (2026-12-13 22:59Z). */
+export const SPOTS_NOW_MS = Date.parse("2026-12-13T23:00:00Z");
 
 export type Reply = { status?: number; body: unknown } | "hang" | "neterr";
 export type Route = (url: string) => Reply | undefined;
@@ -74,6 +81,8 @@ export const okRoute: Route = (url) => {
   if (url.endsWith("/json/planetary_k_index_1m.json")) return { body: fx.kp1m() };
   if (url.endsWith("/json/goes/primary/xrays-6-hour.json")) return { body: fx.xray() };
   if (url.endsWith("/products/noaa-scales.json")) return { body: fx.scales() };
+  if (url === "https://api.pota.app/spot/activator") return { body: fx.pota() };
+  if (url.startsWith("https://www.hamqth.com/api/v2/spots")) return { body: fx.hamqth() };
   if (url.startsWith("https://github.com/")) {
     return { body: { version: "0.2.0", url: "https://github.com/RobP614/shack-board/releases/download/v0.2.0/firmware.bin", sha256: "a".repeat(64) } };
   }
@@ -108,12 +117,12 @@ export async function clearCaches(keys: string[]): Promise<void> {
 }
 
 /** Contract envelope (ARCHITECTURE 7) and the 1 KB size limit. Returns the parsed body. */
-export async function expectEnvelope(res: Response, status = 200): Promise<any> {
+export async function expectEnvelope(res: Response, status = 200, maxBytes = 1024): Promise<any> {
   expect(res.status).toBe(status);
   expect(res.headers.get("content-type")).toBe("application/json");
   expect(res.headers.get("access-control-allow-origin")).toBe("*");
   const text = await res.text();
-  expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(1024);
+  expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(maxBytes);
   const body = JSON.parse(text);
   expect(body.v).toBe(1);
   expect(Number.isInteger(body.ts)).toBe(true);

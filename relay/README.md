@@ -18,6 +18,8 @@ the same shape. CORS `*` on everything.
 | `GET /v1/alerts?lat&lon` | 3 min | `alerts[<=3]{event,sev,urg,onset,ends}` most severe first | NWS |
 | `GET /v1/bands` | 60 min | `sfi,a,k,updated,bands{"80-40":{d,n},...}` (`G`/`F`/`P`) | HamQSL (N0NBH) |
 | `GET /v1/space` | 15 min | `kp,kpMax24,xray,xrayMax6h,g,r` | NOAA SWPC |
+| `GET /v1/pota?bands&modes&rbn` | 60 s | `spots[<=20]{call,ref,park,loc,st,freqKhz,mode,time,src,comment}` newest first, last 30 min | POTA (api.pota.app) |
+| `GET /v1/dx?bands&modes&dxcc&calls` | 60 s | `spots[<=20]{call,freqKhz,band,mode,spotter,time,comment,dxcc,country,cont[,watch]}` HF + 6 m, newest first, last 30 min | HamQTH |
 | `GET /v1/firmware/beta.json`, `/stable.json` | 60 s | `version,url,sha256[,now]` from the GitHub release tagged `channels` | GitHub |
 | `GET /` | | endpoint list | |
 
@@ -28,6 +30,14 @@ the same shape. CORS `*` on everything.
 - `alerts[].ends`: epoch s, `0` when NWS gives no end ("until further notice"). Points outside the US get
   `alerts: []`. A stale copy drops alerts that have ended since it was cached.
 - A stale firmware manifest never carries `now: true`.
+- Spot feeds (`/v1/pota`, `/v1/dx`): the cached body is the unfiltered spot list (one upstream fetch per minute for
+  everyone). The optional query is applied to it on every request, so no query shape costs an upstream call.
+  `bands` = meters (`20,40` or `20M,40M`; 160-6), `modes` = `CW`, `SSB` (SSB/USB/LSB/PHONE), `DATA`/`DIGI`
+  (FT8/FT4/RTTY/PSK/DIGI...), or an exact mode such as `FT8`; a spot with unknown mode passes any mode filter.
+  `rbn=0` drops RBN-sourced POTA spots. `dxcc=` and `calls=` (DX only) never filter; they set `watch:true` on matching
+  spots. Bad values are HTTP 400. `time` is epoch s; `freqKhz` a number; comments are at most 40 chars. Response about
+  3 KB for 20 spots (the 1 KB limit applies to the other feeds). The POTA `spotTime` has no zone and is read as UTC.
+  **Attribution:** the DX feed is HamQTH data; credit "Data provided by HamQTH.com" wherever it is shown.
 - Response header `x-relay-cache`: `memory` | `cache` | `miss` | `stale` (debugging only).
 
 ## Layout
@@ -35,7 +45,7 @@ the same shape. CORS `*` on everything.
 - `src/index.ts` routing only (the entry module may export only the default handler).
 - `src/cache.ts` per-query cache: in-isolate map + Cache API, last-good copy (7 days), stale hold 60 s,
   one upstream build per key at a time.
-- `src/feeds/{wx,alerts,bands,space}.ts` upstream URL, fetch and a pure `map*()` per feed.
+- `src/feeds/{wx,alerts,bands,space,pota,dx}.ts` upstream URL, fetch and a pure `map*()` per feed; `src/feeds/spots.ts` shared band/mode/query helpers for the two spot feeds.
 - `src/firmware.ts` manifest fetch + validation. `src/http.ts` fetch with 8 s timeout, User-Agent, responses.
 - `test/fixtures/*-raw.*` real upstream captures; `test/fixtures/board/*.json` what the board receives
   (the firmware simulator's offline mode reads these; `test/board.test.ts` keeps them in step).

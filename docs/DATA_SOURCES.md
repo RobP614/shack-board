@@ -5,7 +5,7 @@ which the board calls directly with Dad's key). It sends a fixed User-Agent,
 `shack-board (https://github.com/RobP614/shack-board)`, to every upstream and nothing personal:
 the board's location reaches upstreams only as lat/lon rounded to 2 decimals (about 1 km).
 
-Checked 2026-12-08 (UTC) by reading the pages linked below and fetching real responses (saved in
+Checked 2026-12-08 (UTC; POTA and HamQTH 2026-12-13) by reading the pages linked below and fetching real responses (saved in
 `relay/test/fixtures/`, notes in `relay/test/fixtures/FIELD_NOTES.md`).
 
 ## Summary
@@ -16,6 +16,8 @@ Checked 2026-12-08 (UTC) by reading the pages linked below and fetching real res
 | NWS active alerts | `/v1/alerts` | live (`max-age=5`) | 3 min | <= 20/h per location | Not required; don't present as official / imply endorsement |
 | HamQSL solar XML (N0NBH) | `/v1/bands` | flux hourly, rest 3-hourly | 60 min | <= 1/h total | **Requested** ("Credit to HAMQSL.com") |
 | NOAA SWPC JSON | `/v1/space` | 1 min (3-5 min latency) | 15 min | <= 4/h x 4 files total | Not required (public domain) |
+| POTA activator spots | `/v1/pota` | live (CloudFront-cached, `age` 2-10 s seen) | 60 s | <= 60/h total (one shared fetch) | None published; credit "Parks on the Air" is courteous |
+| HamQTH DX cluster spots (v2) | `/v1/dx` | spots arrive every few seconds; DX spider saved every 15 s | 60 s | <= 60/h total (one shared fetch) | **Required** ("Data provided by HamQTH.com") |
 | GitHub release "channels" | `/v1/firmware/:channel.json` | on release | 60 s | <= 60/h per channel | n/a |
 
 "Per location" = per unique rounded lat/lon. One board at one location therefore costs about
@@ -108,6 +110,47 @@ Checked 2026-12-08 (UTC) by reading the pages linked below and fetching real res
   reaches the board up to about 20 minutes late; fine for a banner, too slow for anything time-critical.
 - Attribution: not required. Suggest "Space weather: NOAA SWPC" on the setup page.
 
+## POTA activator spots (api.pota.app)
+
+- Endpoint: `GET https://api.pota.app/spot/activator` (no params, no auth; plain JSON array, about 22 KB, 49 records at capture).
+- Terms / rate limit: **none published.** Checked 2026-12-13: `api.pota.app/` and `docs.pota.app/docs/api.html`
+  return HTTP 403 to a plain fetch, so no terms page was readable; responses carry no `cache-control` and no
+  `x-ratelimit-*`. The API is open (`access-control-allow-origin: *`) and fronted by CloudFront (`x-cache: Hit
+  from cloudfront`, `age` 2, 4, 7, 10 s on fetches). Our use: one fetch per minute for the whole relay (60 s TTL,
+  every board and every query shape shares it), identifying User-Agent, last good kept 7 days, stale hold on failure.
+  Rob is emailing POTA to ask (draft in `docs/PHASE4_PLAN.md`); reduce the rate if they say so.
+- Verified against the real capture (`relay/test/fixtures/pota-activator-raw.json`, notes in FIELD_NOTES): field names,
+  `frequency` is a string in kHz, `parkName` is null (park name is in `name`), `spotTime` has **no zone and is read as UTC**
+  (the newest spots were 1-2 s old against the HTTP `Date` only under that reading; POTA does not document it), the array
+  is unsorted (relay sorts), `locationDesc` can hold several regions.
+- Freshness: spots are seconds old. The relay drops spots older than 30 min (at build and again at serve time) and caps
+  the answer at 20, newest first.
+- Attribution: not required. Suggest "Spots: Parks on the Air" on the setup page and the POTA screen. No POTA logos.
+- Risk: an API without a stability promise; if it changes shape, `/v1/pota` returns last good then 503 and the POTA
+  screen drops out of rotation.
+
+## HamQTH DX cluster spots (www.hamqth.com API v2)
+
+- Endpoint: `GET https://www.hamqth.com/api/v2/spots?bands=160M,80M,60M,40M,30M,20M,17M,15M,12M,10M,6M&limit=200`
+  (no login, no key). The relay always sends this one URL; board query params (`bands`, `modes`, `dxcc`, `calls`) are
+  applied by the relay afterwards, so the upstream sees one request per minute in total.
+- Terms (<https://www.hamqth.com/developers>, "For application developers"): "HamQTH and its API are free: no fees,
+  no keys to buy. All we ask in return: if your application, website or device uses data from HamQTH ... say so
+  somewhere your users can see it, e.g. 'Data provided by HamQTH.com'". Rate: "Spots come in every few seconds; please
+  do not ask more often than every 15 seconds." Our TTL is 60 s (4x slower than the minimum).
+- **Attribution required**: show "Data provided by HamQTH.com" on the setup page and on the DX screen (or its footer),
+  and in the README/about text. Rob to decide placement; the 64x32 mockup has no room, so the setup page is the minimum.
+- Verified 2026-12-13 against the developer guide, `https://www.hamqth.com/api/v2/openapi.json` and live calls
+  (capture `relay/test/fixtures/hamqth-spots-raw.json`, 60 spots, no params): response `{"spots":[...]}` newest
+  first; fields `spotter, dxcall, freq (kHz number), band ("10M"), mode (CW|SSB|DIGI|null), comment, time (UTC, "...Z"),
+  dxcc (ADIF number), country, continent, lotw, eqsl`. Query params: `bands` (list incl. `160M..6M`), `modes`
+  (`CW,SSB,DIGI`), `cont`, `fromCont`, `waz`, `itu`, `calls` (max 30), `lotw`, `eqsl`, `limit` 1-200 (default 60),
+  `include=locations`. No DXCC-number filter exists upstream. Bad values are HTTP 422 (checked `bands=99M`).
+  With the HF `bands=` list and `limit=200` the spots covered about 22 minutes on a busy 10 m day.
+- Fallback: **none.** The alternative public DX feeds have no published terms, so they are not used. If HamQTH fails the
+  relay serves the last good copy with `stale:true` (spots older than 30 min are dropped at serve time, so a long outage
+  shows an empty list) and the DX screen drops out of rotation.
+
 ## GitHub release "channels" (OTA manifests)
 
 - `https://github.com/RobP614/shack-board/releases/download/channels/<beta|stable>.json`, written by CI,
@@ -116,4 +159,4 @@ Checked 2026-12-08 (UTC) by reading the pages linked below and fetching real res
 
 ## Not yet verified (Phase 4)
 
-POTA (`api.pota.app`), DX cluster, QRZ Logbook API: to be checked and added here before Phase 4 uses them.
+QRZ Logbook API: to be checked and added here before Phase 4 uses it. (POTA and HamQTH are above.)

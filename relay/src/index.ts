@@ -5,11 +5,14 @@ import { WX_TTL_S, fetchWx, type Units } from "./feeds/wx";
 import { ALERTS_TTL_S, dropEnded, fetchAlerts } from "./feeds/alerts";
 import { BANDS_TTL_S, fetchBands } from "./feeds/bands";
 import { SPACE_TTL_S, fetchSpace } from "./feeds/space";
+import { POTA_TTL_S, fetchPota, filterPota, type PotaSpot } from "./feeds/pota";
+import { DX_TTL_S, fetchDx, filterDx, type DxSpot } from "./feeds/dx";
+import { parseSpotQuery, transformBody } from "./feeds/spots";
 import { FIRMWARE_TTL_S, dropNow, fetchManifest, type Channel } from "./firmware";
 
 type Env = Cloudflare.Env;
 
-const ENDPOINTS = ["/v1/wx?lat&lon&units=us|si", "/v1/alerts?lat&lon", "/v1/bands", "/v1/space", "/v1/firmware/beta.json", "/v1/firmware/stable.json"];
+const ENDPOINTS = ["/v1/wx?lat&lon&units=us|si", "/v1/alerts?lat&lon", "/v1/bands", "/v1/space", "/v1/pota?bands&modes&rbn", "/v1/dx?bands&modes&dxcc&calls", "/v1/firmware/beta.json", "/v1/firmware/stable.json"];
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -37,6 +40,18 @@ export default {
     }
     if (path === "/v1/bands") return serveFeed({ key: "/v1/bands", ttlS: BANDS_TTL_S, build: fetchBands }, ctx);
     if (path === "/v1/space") return serveFeed({ key: "/v1/space", ttlS: SPACE_TTL_S, build: fetchSpace }, ctx);
+
+    if (path === "/v1/pota" || path === "/v1/dx") {
+      const q = parseSpotQuery(sp);
+      if ("error" in q) return errorResponse(400, q.error);
+      // One shared, unfiltered cache entry per feed: filters run on the cached body, never upstream.
+      if (path === "/v1/pota") {
+        const res = await serveFeed({ key: "/v1/pota", ttlS: POTA_TTL_S, build: () => fetchPota(Math.floor(Date.now() / 1000)) }, ctx);
+        return transformBody(res, (b) => (b.spots = filterPota(b.spots as PotaSpot[], q, Math.floor(Date.now() / 1000))));
+      }
+      const res = await serveFeed({ key: "/v1/dx", ttlS: DX_TTL_S, build: () => fetchDx(Math.floor(Date.now() / 1000)) }, ctx);
+      return transformBody(res, (b) => (b.spots = filterDx(b.spots as DxSpot[], q, Math.floor(Date.now() / 1000))));
+    }
 
     const fw = /^\/v1\/firmware\/(beta|stable)\.json$/.exec(path);
     if (fw) {
