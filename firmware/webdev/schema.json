@@ -68,6 +68,34 @@
     "compactDecodes": {"label": "Small-print decodes", "type": "bool", "default": false,
       "help": "Off shows three stations in large letters: the ones calling CQ, the ones you watch for, and anyone calling you. On shows the last four full messages in tiny letters, like the WSJT-X window. The tiny letters are much harder to read from your chair."}
   },
+  "logbook": {
+    "source": {"label": "Where the count comes from", "type": "enum", "default": "manual", "enum": [{"v": "manual", "l": "Count it here (no account needed)"}], "soon": ["QRZ logbook", "LoTW"], "help": "The board keeps the count itself. Linking QRZ or LoTW will come in a later update."},
+    "startTotal": {"label": "Your QSO total today", "type": "int", "default": 0, "min": 0, "max": 999999, "help": "How many contacts are in your log right now. The board adds new ones on top of this."},
+    "startConfirmed": {"label": "Confirmed so far (optional)", "type": "int", "default": 0, "min": 0, "max": 999999, "help": "How many of those are confirmed (QSL, LoTW or eQSL). Leave at 0 if you do not keep track."},
+    "milestone": {"label": "Next big goal", "type": "int", "default": 10000, "min": 100, "max": 1000000, "help": "The logbook screen counts down to this number of contacts, like 10000."},
+    "showConfirmed": {"label": "Show the confirmed count", "type": "bool", "default": true, "help": "On shows how many contacts are confirmed on the logbook screen."},
+    "countWsjtx": {"label": "Add contacts WSJT-X logs", "type": "bool", "default": true, "help": "On adds one to the total each time WSJT-X logs a contact. WSJT-X must be sending to the board (see the WSJT-X tab)."},
+    "qrzKey": {"label": "QRZ Logbook key", "type": "secret", "default": "", "maxLen": 64, "hidden": true, "help": "Kept for a later update. Not used yet."}
+  },
+  "spots": {
+    "potaEnabled": {"label": "Parks on the Air spots", "type": "bool", "default": true, "help": "On shows stations that are on the air from a park (POTA)."},
+    "dxEnabled": {"label": "DX spots", "type": "bool", "default": true, "help": "On shows rare and distant stations other hams have spotted on the DX cluster."},
+    "bands": {"label": "Bands to show", "type": "multi", "default": ["40", "30", "20", "17", "15", "12", "10"], "enum": [{"v": "160", "l": "160 m"}, {"v": "80", "l": "80 m"}, {"v": "60", "l": "60 m"}, {"v": "40", "l": "40 m"}, {"v": "30", "l": "30 m"}, {"v": "20", "l": "20 m"}, {"v": "17", "l": "17 m"}, {"v": "15", "l": "15 m"}, {"v": "12", "l": "12 m"}, {"v": "10", "l": "10 m"}, {"v": "6", "l": "6 m"}], "help": "Only spots on the bands you pick are shown. Tap a band to turn it on or off."},
+    "modes": {"label": "Modes to show", "type": "multi", "default": ["CW", "SSB", "DATA"], "enum": [{"v": "CW", "l": "CW"}, {"v": "SSB", "l": "Voice (SSB)"}, {"v": "DATA", "l": "Digital (FT8 and others)"}], "help": "Only spots in the modes you pick are shown."},
+    "potaWatch": {"label": "Parks and stations to watch (POTA)", "type": "strings", "default": [], "maxItems": 20, "itemMaxLen": 10, "upper": true, "pattern": "^([A-Z0-9/]{3,10}|[A-Z0-9]{1,3}-[0-9]{4,5})$", "charset": "A-Z0-9/-", "addLabel": "+ Add a park or call", "placeholder": "US-1234", "help": "A call sign or a park number like US-1234. A spot that matches is flagged on the board. Up to 20."},
+    "dxWatchCalls": {"label": "DX stations to watch for", "type": "calls", "default": [], "maxItems": 20, "itemMaxLen": 10, "addLabel": "+ Add a call sign", "help": "A DX spot for one of these calls is flagged on the board. Up to 20."},
+    "dxWatchDxcc": {"label": "DX countries to watch for (call prefixes)", "type": "strings", "default": [], "maxItems": 20, "itemMaxLen": 5, "upper": true, "pattern": "^[A-Z0-9]{1,5}$", "addLabel": "+ Add a prefix", "placeholder": "JA", "help": "The start of a call sign, such as JA for Japan or VK for Australia. A DX spot from that country is flagged. Up to 20."},
+    "maxSpotAgeMin": {"label": "Forget spots after (minutes)", "type": "int", "default": 15, "min": 5, "max": 60, "help": "Spots older than this are not shown. From 5 to 60 minutes."},
+    "hideRbn": {"label": "Hide automatic (skimmer) POTA spots", "type": "bool", "default": false, "help": "On hides spots made by listening robots, not by a person."}
+  },
+  "nets": {
+    "list": {"label": "Nets", "type": "table", "default": [], "maxItems": 8, "addLabel": "+ Add a net", "itemLabel": "Net", "help": "Your regular nets. Times are your local time. The board shows the next one and warns you before it starts. Up to 8.", "columns": {"name": {"label": "Name", "type": "string", "default": "", "minLen": 1, "maxLen": 16, "placeholder": "Club net"}, "day": {"label": "Day", "type": "enum", "default": "daily", "enum": [{"v": "daily", "l": "Every day"}, {"v": "mon", "l": "Monday"}, {"v": "tue", "l": "Tuesday"}, {"v": "wed", "l": "Wednesday"}, {"v": "thu", "l": "Thursday"}, {"v": "fri", "l": "Friday"}, {"v": "sat", "l": "Saturday"}, {"v": "sun", "l": "Sunday"}]}, "time": {"label": "Time", "type": "time", "default": "19:00"}, "freq": {"label": "Frequency (MHz)", "type": "string", "default": "", "maxLen": 9, "pattern": "^[0-9]{1,4}(\\.[0-9]{1,4})?$", "placeholder": "3.950"}, "offset": {"label": "Offset (repeaters)", "type": "enum", "default": "none", "enum": [{"v": "none", "l": "None"}, {"v": "+", "l": "Plus (+)"}, {"v": "-", "l": "Minus (-)"}]}, "tone": {"label": "Tone (optional)", "type": "string", "default": "", "maxLen": 5, "pattern": "^([0-9]{2,3}\\.[0-9])?$", "placeholder": "100.0"}}},
+    "alertMin": {"label": "Warn me before a net (minutes)", "type": "int", "default": 5, "min": 0, "max": 30, "help": "The board announces a net this many minutes before it starts. 0 turns the warning off."}
+  },
+  "contests": {
+    "builtin": {"label": "Show major HF contests", "type": "bool", "default": true, "help": "On includes the big yearly HF contests, with their dates worked out by the board."},
+    "own": {"label": "My own contests", "type": "table", "default": [], "maxItems": 8, "addLabel": "+ Add a contest", "itemLabel": "Contest", "help": "Add a contest or event of your own, like a club sprint. Start and end are in UTC (Zulu), written like 2026-12-19T14:00Z. Up to 8.", "columns": {"name": {"label": "Name", "type": "string", "default": "", "minLen": 1, "maxLen": 16, "placeholder": "Club sprint"}, "start": {"label": "Starts (UTC)", "type": "utcdatetime", "default": "", "placeholder": "2026-12-19T14:00Z"}, "end": {"label": "Ends (UTC)", "type": "utcdatetime", "default": "", "afterKey": "start", "placeholder": "2026-12-20T14:00Z"}}}
+  },
   "screens": {
     "enabled": {"label": "Show in rotation", "type": "bool", "default": true,
       "help": "Turn a screen off to skip it. Screens with no fresh data skip themselves."},
@@ -99,7 +127,14 @@
       "help": "The space weather screen comes on when the planetary K index reaches this number. 5 is a minor storm (NOAA G1): HF gets noisy and aurora may be seen up north. Lower it to hear about smaller disturbances."},
     "flareClass": {"label": "Solar flare alert at class", "type": "enum", "default": "M",
       "enum": [{"v": "C", "l": "C (small, frequent)"}, {"v": "M", "l": "M (medium)"}, {"v": "X", "l": "X (large, rare)"}],
-      "help": "The space weather screen comes on when the sun's X-ray output reaches this flare class. M and X flares can black out HF on the daylight side of the earth for minutes to hours."}
+      "help": "The space weather screen comes on when the sun's X-ray output reaches this flare class. M and X flares can black out HF on the daylight side of the earth for minutes to hours."},
+    "chime": {"label": "Play chimes", "type": "bool", "default": true, "help": "Master switch. Off keeps the board silent whatever the choices below say."},
+    "volume": {"label": "Chime volume", "type": "int", "default": 30, "min": 0, "max": 100, "slider": true, "lowLabel": "Quiet", "highLabel": "Loud", "help": "How loud the chime is. Use Test chime to hear it."},
+    "chimeCalling": {"label": "Chime when someone calls me", "type": "bool", "default": true, "help": "A station answers your CQ in WSJT-X."},
+    "chimeWatch": {"label": "Chime for stations I watch", "type": "bool", "default": true, "help": "A watched call, country, park or grid shows up."},
+    "chimeNet": {"label": "Chime before a net", "type": "bool", "default": true, "help": "Sounds when the net warning appears."},
+    "chimeSevere": {"label": "Chime for severe weather", "type": "bool", "default": true, "help": "Sounds for a National Weather Service warning."},
+    "chimeMilestone": {"label": "Chime for a logbook goal", "type": "bool", "default": true, "help": "Sounds when you reach your goal."}
   },
   "system": {
     "updateChannel": {"label": "Software updates", "type": "enum", "default": "stable",

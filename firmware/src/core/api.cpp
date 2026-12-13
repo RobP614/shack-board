@@ -190,6 +190,7 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     d["started"] = true;
     return jsonReply(d);
   }
+  if (post && path == "/api/chime-test") return error(501, "The chime is not built yet.");
   if (post && path == "/api/reboot") {
     pf.requestReboot();
     return okReply();

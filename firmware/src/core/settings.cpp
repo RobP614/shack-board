@@ -15,8 +15,8 @@
 
 // Top-level sections (ARCHITECTURE section 3), in file order. Sections without schema keys yet (later phases) are
 // kept as objects so the file shape never needs a breaking change.
-static const char *const SECTIONS[] = {"station", "location", "screens", "wsjtx",  "logbook", "spots",
-                                       "events",  "display",  "alerts",  "messages", "system"};
+static const char *const SECTIONS[] = {"station", "location", "screens",  "wsjtx",  "logbook",  "spots", "nets",
+                                       "contests", "events",   "display",  "alerts", "messages", "system"};
 
 uint32_t themeColor(Theme t) {
   switch (t) {
@@ -91,6 +91,55 @@ static bool isCallsign(const std::string &s, int maxLen) {
   return true;
 }
 
+// "2026-12-19T14:00Z" (UTC, minute precision) -> true when it is a real date and time.
+static bool parseUtcDateTime(const char *s) {
+  if (!s || strlen(s) != 17 || s[10] != 'T' || s[16] != 'Z') return false;
+  char date[11];
+  memcpy(date, s, 10);
+  date[10] = 0;
+  int y, m, d;
+  if (!parseDate(date, y, m, d) || y > 2999) return false;
+  char hm[6];
+  memcpy(hm, s + 11, 5);
+  hm[5] = 0;
+  return parseHHMM(hm) >= 0;
+}
+
+static bool validateValue(const SchemaKey &k, JsonVariant v, std::string &msg);
+
+// A table row: every column is checked with the column's own rules; unknown keys are dropped.
+static bool validateRow(const SchemaKey &t, JsonVariant row, int n, std::string &msg) {
+  if (!row.is<JsonObject>()) return msg = fmt("%s: row %d must be a group of values.", t.label, n), false;
+  JsonObject o = row.as<JsonObject>();
+  for (int c = 0; c < t.colCount; c++) {
+    const SchemaKey &col = COLUMN_KEYS[t.colFirst + c];
+    if (!hasKey(o, col.key)) {
+      JsonDocument d;
+      deserializeJson(d, col.defaultJson);
+      o[col.key] = d.as<JsonVariantConst>();
+    }
+    std::string m;
+    if (!validateValue(col, o[col.key], m)) return msg = fmt("%s, row %d: %s", t.label, n, m.c_str()), false;
+    if (col.afterKey) {   // a later date/time than another column (ISO strings sort in time order)
+      const char *a = o[col.afterKey] | "", *b = o[col.key] | "";
+      if (strcmp(b, a) <= 0) {
+        const char *other = col.afterKey;
+        for (int j = 0; j < t.colCount; j++)
+          if (!strcmp(COLUMN_KEYS[t.colFirst + j].key, col.afterKey)) other = COLUMN_KEYS[t.colFirst + j].label;
+        return msg = fmt("%s, row %d: %s must be after %s.", t.label, n, col.label, other), false;
+      }
+    }
+  }
+  std::vector<std::string> extra;
+  for (JsonPair kv : o) {
+    bool known = false;
+    for (int c = 0; c < t.colCount; c++) known = known || !strcmp(COLUMN_KEYS[t.colFirst + c].key, kv.key().c_str());
+    if (!known) extra.push_back(kv.key().c_str());
+  }
+  for (const std::string &e : extra) o.remove(e);
+  return true;
+}
+
 // Validates (and normalises in place: case, cap) one value. Returns false with a plain-English message.
 static bool validateValue(const SchemaKey &k, JsonVariant v, std::string &msg) {
   const char *label = k.label;
@@ -102,6 +151,7 @@ static bool validateValue(const SchemaKey &k, JsonVariant v, std::string &msg) {
       if (k.upper) upperInPlace(s);
       if (k.lower) lowerInPlace(s);
       const size_t n = utf8Len(s.c_str());
+      if (k.minLen == 1 && n == 0) return msg = fmt("%s cannot be empty.", label), false;
       if (k.minLen >= 0 && (int)n < k.minLen) return msg = fmt("%s must be at least %d characters.", label, k.minLen), false;
       if (k.maxLen >= 0 && (int)n > k.maxLen) return msg = fmt("%s can be at most %d characters.", label, k.maxLen), false;
       if (k.pattern && !minireMatch(k.pattern, s.c_str()))
@@ -138,6 +188,36 @@ static bool validateValue(const SchemaKey &k, JsonVariant v, std::string &msg) {
       if (!v.is<const char *>() || parseHHMM(v.as<const char *>()) < 0)
         return msg = fmt("%s: use a time like 22:00.", label), false;
       return true;
+    case SType::UtcDateTime:
+      if (!v.is<const char *>() || !parseUtcDateTime(v.as<const char *>()))
+        return msg = fmt("%s: use a UTC date and time like 2026-12-19T14:00Z.", label), false;
+      return true;
+    case SType::Multi: {
+      if (!v.is<JsonArray>()) return msg = fmt("%s must be a list.", label), false;
+      std::vector<std::string> keep;
+      for (JsonVariant item : v.as<JsonArray>()) {
+        bool ok = false;
+        if (item.is<const char *>())
+          for (uint8_t i = 0; i < k.enumCount; i++) ok = ok || !strcmp(item.as<const char *>(), k.enumValues[i]);
+        if (!ok) return msg = fmt("%s: pick only from the choices shown.", label), false;
+        if (std::find(keep.begin(), keep.end(), item.as<const char *>()) == keep.end()) keep.push_back(item.as<const char *>());
+      }
+      if (keep.size() != v.as<JsonArray>().size()) {   // drop repeats
+        JsonArray a = v.to<JsonArray>();
+        for (const std::string &x : keep) a.add(x);
+      }
+      return true;
+    }
+    case SType::Table: {
+      if (!v.is<JsonArray>()) return msg = fmt("%s must be a list.", label), false;
+      JsonArray a = v.as<JsonArray>();
+      if (k.maxItems >= 0 && (int)a.size() > k.maxItems)
+        return msg = fmt("%s: no more than %d entries.", label, k.maxItems), false;
+      int n = 0;
+      for (JsonVariant row : a)
+        if (!validateRow(k, row, ++n, msg)) return false;
+      return true;
+    }
     case SType::Calls:
     case SType::Strings: {
       if (!v.is<JsonArray>()) return msg = fmt("%s must be a list.", label), false;
@@ -585,6 +665,59 @@ void SettingsStore::rebuild() {
     for (JsonVariantConst c : wj[k].as<JsonArrayConst>()) dst.push_back(c.as<const char *>());
   }
   s.compactDecodes = wj["compactDecodes"] | false;
+  JsonObjectConst lb = doc_["logbook"];
+  s.logbookSource = lb["source"] | "manual";
+  s.startTotal = lb["startTotal"] | 0;
+  s.startConfirmed = lb["startConfirmed"] | 0;
+  s.milestone = lb["milestone"] | 10000;
+  s.showConfirmed = lb["showConfirmed"] | true;
+  s.countWsjtx = lb["countWsjtx"] | true;
+  s.qrzKey = lb["qrzKey"] | "";
+  JsonObjectConst sp = doc_["spots"];
+  s.potaEnabled = sp["potaEnabled"] | true;
+  s.dxEnabled = sp["dxEnabled"] | true;
+  s.spotBands.clear();
+  for (JsonVariantConst b : sp["bands"].as<JsonArrayConst>()) s.spotBands.push_back(atoi(b.as<const char *>()));
+  s.spotModeCw = s.spotModeSsb = s.spotModeData = false;
+  for (JsonVariantConst m : sp["modes"].as<JsonArrayConst>()) {
+    const char *ms = m.as<const char *>();
+    if (!strcmp(ms, "CW")) s.spotModeCw = true;
+    else if (!strcmp(ms, "SSB")) s.spotModeSsb = true;
+    else if (!strcmp(ms, "DATA")) s.spotModeData = true;
+  }
+  for (JsonVariantConst c : sp["potaWatch"].as<JsonArrayConst>()) s.potaWatch.push_back(c.as<const char *>());
+  for (JsonVariantConst c : sp["dxWatchCalls"].as<JsonArrayConst>()) s.dxWatchCalls.push_back(c.as<const char *>());
+  for (JsonVariantConst c : sp["dxWatchDxcc"].as<JsonArrayConst>()) s.dxWatchDxcc.push_back(c.as<const char *>());
+  s.maxSpotAgeMin = sp["maxSpotAgeMin"] | 15;
+  s.hideRbn = sp["hideRbn"] | false;
+  JsonObjectConst nt = doc_["nets"];
+  for (JsonVariantConst e : nt["list"].as<JsonArrayConst>()) {
+    NetCfg n;
+    n.name = e["name"] | "";
+    n.day = e["day"] | "daily";
+    n.timeMin = parseHHMM(e["time"] | "19:00");
+    n.freq = e["freq"] | "";
+    n.offset = e["offset"] | "none";
+    n.tone = e["tone"] | "";
+    s.nets.push_back(n);
+  }
+  s.netAlertMin = nt["alertMin"] | 5;
+  JsonObjectConst ct = doc_["contests"];
+  s.contestsBuiltin = ct["builtin"] | true;
+  for (JsonVariantConst e : ct["own"].as<JsonArrayConst>()) {
+    OwnContest c;
+    c.name = e["name"] | "";
+    c.start = e["start"] | "";
+    c.end = e["end"] | "";
+    s.ownContests.push_back(c);
+  }
+  s.chime = al["chime"] | true;
+  s.volume = al["volume"] | 30;
+  s.chimeCalling = al["chimeCalling"] | true;
+  s.chimeWatch = al["chimeWatch"] | true;
+  s.chimeNet = al["chimeNet"] | true;
+  s.chimeSevere = al["chimeSevere"] | true;
+  s.chimeMilestone = al["chimeMilestone"] | true;
   JsonObjectConst dp = doc_["display"];
   s.brightDay = (uint8_t)std::min<int>(dp["brightDay"] | (int)BRIGHTNESS_DAY_DEFAULT, BRIGHTNESS_CAP);
   s.brightNight = (uint8_t)std::min<int>(dp["brightNight"] | (int)BRIGHTNESS_NIGHT_DEFAULT, s.brightDay);

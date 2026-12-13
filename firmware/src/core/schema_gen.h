@@ -3,7 +3,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum class SType : uint8_t { String, Bool, Int, Enum, Date, Time, Calls, Strings, Secret };
+// Multi = several of the enum values (array of strings); Table = array of objects with the columns listed in
+// COLUMN_KEYS[colFirst .. colFirst+colCount); UtcDateTime = "2026-12-19T14:00Z".
+enum class SType : uint8_t { String, Bool, Int, Enum, Date, Time, Calls, Strings, Secret, Multi, Table, UtcDateTime };
 
 // One settings key. Lengths and counts are -1 when the schema does not set them.
 struct SchemaKey {
@@ -27,10 +29,15 @@ struct SchemaKey {
   int16_t itemMaxLen;
   int32_t cap;               // > 0: values above it are clamped silently (brightness)
   const char *maxKey;        // key in the same section this value may not exceed, nullptr = none
+  int16_t colFirst;          // Table: first column in COLUMN_KEYS
+  int16_t colCount;          // Table: number of columns
+  const char *afterKey;      // table column (UtcDateTime): must be later than this column of the same row
 };
 
 extern const SchemaKey SCHEMA_KEYS[];
 extern const size_t SCHEMA_KEY_COUNT;
+extern const SchemaKey COLUMN_KEYS[];   // table columns (section "section.key", key = column name)
+extern const size_t COLUMN_KEY_COUNT;
 extern const SchemaKey SCREEN_KEYS[];   // rules for every screens[] entry (section "screens")
 extern const size_t SCREEN_KEY_COUNT;
 extern const char SCHEMA_JSON[];        // GET /api/schema payload

@@ -159,7 +159,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 // A control gets ctx {def, key, value, set(v), err(msg)} and returns a DOM node.
 function listEditor(ctx) {
   var def = ctx.def, items = (ctx.value || []).slice(), box = h('div', { class: 'list' });
-  var upper = def.type === 'calls' || def.upper, keep = def.type === 'calls' ? /[^A-Z0-9\/]/g : /[^A-Z0-9]/g;
+  var upper = def.type === 'calls' || def.upper, keep = def.type === 'calls' ? /[^A-Z0-9\/]/g : def.charset ? new RegExp('[^' + def.charset + ']', 'g') : /[^A-Z0-9]/g;
   function commit() { ctx.set(items.filter(function (x) { return x !== ''; }).slice()); }
   function draw() {
     box.textContent = '';
@@ -183,6 +183,7 @@ function segmented(ctx, opts) {
     opts.forEach(function (o) {
       wrap.appendChild(h('button', { type: 'button', 'aria-pressed': ctx.value === o.v ? 'true' : 'false', onclick: function () { ctx.set(o.v); ctx.value = o.v; draw(); } }, o.l));
     });
+    ((ctx.def && ctx.def.soon) || []).forEach(function (l) { wrap.appendChild(h('button', { type: 'button', disabled: true, 'aria-pressed': 'false' }, l + ' (coming later)')); });
   }
   draw();
   return wrap;
@@ -222,7 +223,7 @@ var TYPE_CONTROLS = {
   },
   enum: function (c) {
     var o = enumOpts(c.def);
-    if (o.length <= 3) return segmented(c, o);
+    if (o.length <= 3 || c.def.soon) return segmented(c, o);
     var sel = h('select', { id: 'f_' + c.key });
     o.forEach(function (x) { var op = h('option', { value: x.v, text: x.l }); if (x.v === c.value) op.selected = true; sel.appendChild(op); });
     sel.addEventListener('change', function () { c.set(sel.value); });
@@ -232,6 +233,53 @@ var TYPE_CONTROLS = {
   time: function (c) { var i = h('input', { type: 'time', value: c.value || '', id: 'f_' + c.key }); i.addEventListener('input', function () { c.set(i.value); }); return i; },
   calls: listEditor,
   strings: listEditor,
+  utcdatetime: function (c) {
+    var inp = h('input', { type: 'text', value: c.value || '', maxlength: 17, placeholder: c.def.placeholder, autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', id: 'f_' + c.key });
+    inp.addEventListener('input', function () { inp.value = inp.value.toUpperCase(); c.set(inp.value); });
+    return inp;
+  },
+  multi: function (c) {
+    // Tap-to-toggle choices (bands, modes). The value is the list of chosen values, in the schema's order.
+    var wrap = h('div', { class: 'chips', role: 'group', 'aria-label': c.def.label }), opts = enumOpts(c.def), on = (c.value || []).slice();
+    function draw() {
+      wrap.textContent = '';
+      opts.forEach(function (o) {
+        var sel = on.indexOf(o.v) >= 0;
+        wrap.appendChild(h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': sel ? 'true' : 'false', onclick: function () {
+          on = opts.map(function (x) { return x.v; }).filter(function (v) { return v === o.v ? !sel : on.indexOf(v) >= 0; });
+          c.set(on.slice()); draw();
+        } }, o.l));
+      });
+    }
+    draw();
+    return wrap;
+  },
+  table: function (c) {
+    // An editable table: one card per row, with Add / Remove. Each cell is the control for its column's type.
+    var def = c.def, cols = Object.keys(def.columns), rows = clone(c.value || []), box = h('div', { class: 'table' });
+    function commit() { c.set(clone(rows)); }
+    function blank() { var r = {}; cols.forEach(function (k) { r[k] = clone(def.columns[k].default); }); return r; }
+    function draw() {
+      box.textContent = '';
+      rows.forEach(function (row, i) {
+        var card = h('div', { class: 'rowcard' });
+        card.appendChild(h('div', { class: 'row nowrap' }, h('b', { class: 'grow' }, (def.itemLabel || 'Row') + ' ' + (i + 1)),
+          h('button', { class: 'btn small danger', type: 'button', 'aria-label': 'Remove ' + (def.itemLabel || 'row') + ' ' + (i + 1), onclick: function () { rows.splice(i, 1); commit(); draw(); } }, 'Remove')));
+        cols.forEach(function (k) {
+          var cd = def.columns[k], key = c.key + '_' + i + '_' + k;
+          var ctl = (TYPE_CONTROLS[cd.type] || TYPE_CONTROLS.string)({ def: cd, key: key, value: row[k], orig: row[k], set: function (v) { row[k] = v; commit(); } });
+          var segLike = cd.type === 'bool' || (cd.type === 'enum' && enumOpts(cd).length <= 3);
+          card.appendChild(h('div', { class: 'cell' }, segLike ? h('div', { class: 'lbl small' }, cd.label) : h('label', { for: 'f_' + key }, cd.label), ctl));
+        });
+        box.appendChild(card);
+      });
+      if (rows.length < (def.maxItems || 99))
+        box.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { rows.push(blank()); commit(); draw(); var l = box.querySelectorAll('.rowcard:last-of-type input[type=text]'); if (l.length) l[0].focus(); } }, def.addLabel || '+ Add'));
+      else box.appendChild(h('p', { class: 'note' }, 'That is the most you can have (' + def.maxItems + ').'));
+    }
+    draw();
+    return box;
+  },
   secret: function (c) {
     // Write-only. The board only ever says "set" or "". Sending "set" back keeps the old one.
     var box = h('div', { class: 'stack' });
@@ -285,7 +333,7 @@ function FormView(tab) {
       set: function (v) { values[key] = v; delete errs[key]; setErr(key, ''); markDirty(); }
     };
     var ctl = (KEY_CONTROLS[section + '.' + key] || TYPE_CONTROLS[d.type] || TYPE_CONTROLS.string)(ctx);
-    var multi = d.type === 'calls' || d.type === 'strings' || d.type === 'secret' || (d.type === 'enum' && enumOpts(d).length <= 3) || d.type === 'bool';
+    var multi = d.type === 'calls' || d.type === 'strings' || d.type === 'secret' || d.type === 'multi' || d.type === 'table' || (d.type === 'enum' && (enumOpts(d).length <= 3 || d.soon)) || d.type === 'bool';
     var wrap = h('div', { class: 'field', 'data-key': key },
       multi ? h('div', { class: 'lbl' }, d.label) : h('label', { for: 'f_' + key }, d.label),
       d.help ? h('p', { class: 'help' }, d.help) : null,
@@ -343,11 +391,19 @@ function FormView(tab) {
     saveBtn = h('button', { class: 'btn primary', type: 'button', onclick: save }, 'Save');
     var bar = h('div', { class: 'savebar' }, saveBtn, note);
     var lctx = { field: field, bar: bar, general: general, root: root, section: section, values: values };
-    var nodes = tab.layout ? tab.layout(lctx) : Object.keys(sdef).map(field).concat([general, bar]);
+    var nodes = tab.layout ? tab.layout(lctx) : Object.keys(sdef).filter(function (k) { return !sdef[k].hidden; }).map(field).concat([general, bar]);
     nodes.forEach(function (n) { root.appendChild(n); });
     return root;
   }
   build();
+}
+
+/* ---------- a tab made of several form sections (each with its own Save) ---------- */
+function CombinedView(tab) {
+  var self = this, root = h('div'), parts = tab.parts.map(function (p) { return new FormView(p); });
+  parts.forEach(function (v) { root.appendChild(v.root); });
+  self.root = root;
+  self.dirty = function () { return parts.some(function (v) { return v.dirty(); }); };
 }
 
 /* ---------- Screens tab ---------- */
@@ -570,14 +626,67 @@ function wsjtxLayout(L) {
   ];
 }
 
+/* ---------- Logbook / Spots / Nets / Alerts tabs ---------- */
+function logbookLayout(L) {
+  return [
+    h('h2', null, 'Where the count comes from'),
+    L.field('source'), L.field('countWsjtx'),
+    h('h2', null, 'Where you are today'),
+    L.field('startTotal'), L.field('startConfirmed'), L.field('showConfirmed'),
+    h('h2', null, 'Your next goal'),
+    L.field('milestone'),
+    L.general, L.bar
+  ];   // qrzKey is kept in the settings for a later update and is not shown
+}
+function spotsLayout(L) {
+  return [
+    h('h2', null, 'What to show'),
+    L.field('potaEnabled'), L.field('dxEnabled'), L.field('bands'), L.field('modes'), L.field('maxSpotAgeMin'), L.field('hideRbn'),
+    h('h2', null, 'What to point out'),
+    L.field('potaWatch'), L.field('dxWatchCalls'), L.field('dxWatchDxcc'),
+    L.general, L.bar
+  ];
+}
+function netsLayout(L) {
+  L.bar.classList.add('static');
+  return [h('h2', null, 'Nets'), L.field('list'), L.field('alertMin'), L.general, L.bar];
+}
+function contestsLayout(L) {
+  L.bar.classList.add('static');
+  return [h('h2', null, 'Contests'), L.field('builtin'), L.field('own'), L.general, L.bar];
+}
+function alertsLayout(L) {
+  var testBtn = h('button', { class: 'btn', type: 'button', onclick: function () {
+    testBtn.disabled = true;
+    api('POST', '/api/chime-test', {}).then(function (r) {
+      testBtn.disabled = false;
+      if (r.status === 501) toast('The chime is not built into this board yet.', true);
+      else if (r.ok) toast('Playing the chime now');
+      else toast('The board would not play the chime.', true);
+    }, function () { testBtn.disabled = false; toast('Could not reach the board.', true); });
+  } }, 'Test chime');
+  return [
+    h('h2', null, 'Space weather'),
+    L.field('kThreshold'), L.field('flareClass'),
+    h('h2', null, 'Chimes'),
+    L.field('chime'), L.field('volume'),
+    h('div', { class: 'field stack' }, h('div', { class: 'lbl' }, 'Hear it'), h('p', { class: 'help' }, 'Plays the chime at the volume above so you can set it. Save first if you just changed the volume.'), testBtn),
+    L.field('chimeCalling'), L.field('chimeWatch'), L.field('chimeNet'), L.field('chimeSevere'), L.field('chimeMilestone'),
+    L.general, L.bar
+  ];
+}
+
 /* ---------- tab list: add a tab by adding one entry ---------- */
 var TABS = [
   { id: 'station', title: 'Station', kind: 'form', section: 'station' },
   { id: 'location', title: 'Location', kind: 'form', section: 'location', layout: locationLayout },
   { id: 'wsjtx', title: 'WSJT-X', kind: 'form', section: 'wsjtx', layout: wsjtxLayout },
+  { id: 'logbook', title: 'Logbook', kind: 'form', section: 'logbook', layout: logbookLayout },
+  { id: 'spots', title: 'Spots', kind: 'form', section: 'spots', layout: spotsLayout },
+  { id: 'nets', title: 'Nets', kind: 'combined', parts: [{ section: 'nets', layout: netsLayout }, { section: 'contests', layout: contestsLayout }] },
   { id: 'screens', title: 'Screens', kind: 'screens' },
   { id: 'display', title: 'Display', kind: 'form', section: 'display' },
-  { id: 'alerts', title: 'Alerts', kind: 'form', section: 'alerts' },
+  { id: 'alerts', title: 'Alerts', kind: 'form', section: 'alerts', layout: alertsLayout },
   { id: 'system', title: 'System', kind: 'form', section: 'system', layout: systemLayout }
 ];
 
@@ -590,7 +699,7 @@ function updateDot() {
     if (!d && dot) dot.remove();
   });
 }
-function makeView(tab) { return tab.kind === 'screens' ? new ScreensView() : new FormView(tab); }
+function makeView(tab) { return tab.kind === 'screens' ? new ScreensView() : tab.kind === 'combined' ? new CombinedView(tab) : new FormView(tab); }
 function showTab(id, force) {
   if (!force && S.view && S.view.dirty() && !confirm('You have changes that are not saved. Leave without saving them?')) return;
   S.tab = id;

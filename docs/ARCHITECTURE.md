@@ -60,7 +60,7 @@ tab and demo mode are built from `GET /api/screens`.
 ## 3. Settings (`/settings.json` on LittleFS)
 
 Top level: `{"v": 1, "station": {...}, "location": {...}, "screens": [...], "wsjtx": {...},
-"logbook": {...}, "spots": {...}, "events": {...}, "display": {...}, "alerts": {...},
+"logbook": {...}, "spots": {...}, "nets": {...}, "contests": {...}, "events": {...}, "display": {...}, "alerts": {...},
 "messages": {...}, "system": {...}}` with every key from SPEC section 7.
 
 - **Load**: parse; on any parse error keep defaults, log it, rename the bad file to `settings.bad.json`.

@@ -26,6 +26,15 @@ enum class ClockStyle : uint8_t { Callsign, Big };   // display.clockStyle: v2 c
 enum class Units : uint8_t { Us, Si };   // location.units: Fahrenheit + mph / Celsius + km/h
 uint32_t themeColor(Theme t);   // primary text color: amber 255,150,0 / green 0,210,70 / white 230,230,230
 
+struct NetCfg {   // nets.list[]: one regular net (time is local)
+  std::string name, day = "daily";   // day: daily|mon..sun
+  int timeMin = 19 * 60;             // minutes after local midnight
+  std::string freq, offset = "none", tone;   // freq in MHz as typed; offset none|+|-; tone optional ("100.0")
+};
+struct OwnContest {   // contests.own[]: UTC "YYYY-MM-DDTHH:MMZ"
+  std::string name, start, end;
+};
+
 struct ScreenCfg {
   std::string id;
   bool enabled = true;
@@ -61,6 +70,26 @@ struct Settings {
   std::string highlightCall;   // treated like station.call (yellow, CALLING YOU)
   std::vector<std::string> watchCalls, watchDxcc, watchGrids;   // magenta: call, call prefix, grid field/square
   bool compactDecodes = false;  // decodes screen: v1 four-line S5 view instead of the callsign view
+  // alerts: chimes (the speaker work is a later step; these are read when it exists)
+  bool chime = true;
+  int volume = 30;   // 0-100
+  bool chimeCalling = true, chimeWatch = true, chimeNet = true, chimeSevere = true, chimeMilestone = true;
+  // logbook: the board counts on its own (source "manual"); WSJT-X-logged QSOs are added on top of startTotal
+  std::string logbookSource = "manual";
+  int startTotal = 0, startConfirmed = 0, milestone = 10000;
+  bool showConfirmed = true, countWsjtx = true;
+  std::string qrzKey;   // secret, unused until QRZ support
+  // spots (POTA + DX cluster)
+  bool potaEnabled = true, dxEnabled = true, hideRbn = false;
+  std::vector<int> spotBands = {40, 30, 20, 17, 15, 12, 10};   // meters
+  bool spotModeCw = true, spotModeSsb = true, spotModeData = true;
+  std::vector<std::string> potaWatch, dxWatchCalls, dxWatchDxcc;
+  int maxSpotAgeMin = 15;
+  // nets and contests
+  std::vector<NetCfg> nets;
+  int netAlertMin = 5;   // 0 = no warning
+  bool contestsBuiltin = true;
+  std::vector<OwnContest> ownContests;
   std::vector<ScreenCfg> screens;   // document order; unknown ids included (rotation ignores them)
   uint8_t brightDay = 90, brightNight = 38;
   int quietStartMin = 22 * 60, quietEndMin = 7 * 60;
