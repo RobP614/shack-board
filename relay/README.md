@@ -18,8 +18,8 @@ the same shape. CORS `*` on everything.
 | `GET /v1/alerts?lat&lon` | 3 min | `alerts[<=3]{event,sev,urg,onset,ends}` most severe first | NWS |
 | `GET /v1/bands` | 60 min | `sfi,a,k,updated,bands{"80-40":{d,n},...}` (`G`/`F`/`P`) | HamQSL (N0NBH) |
 | `GET /v1/space` | 15 min | `kp,kpMax24,xray,xrayMax6h,g,r` | NOAA SWPC |
-| `GET /v1/pota?bands&modes&rbn` | 60 s | `spots[<=20]{call,ref,park,loc,st,freqKhz,mode,time,src,comment}` newest first, last 30 min | POTA (api.pota.app) |
-| `GET /v1/dx?bands&modes&dxcc&calls` | 60 s | `spots[<=20]{call,freqKhz,band,mode,spotter,time,comment,dxcc,country,cont[,watch]}` HF + 6 m, newest first, last 30 min | HamQTH |
+| `GET /v1/pota?bands&modes&rbn&calls` | 60 s | `spots[<=20]{call,ref,park,loc,st,freqKhz,mode,time,src,comment[,watch]}` newest first (watched first), last 30 min, QRT spots dropped | POTA (api.pota.app) |
+| `GET /v1/dx?bands&modes&dxcc&calls` | 60 s | `spots[<=20]{call,freqKhz,band,mode,spotter,time,comment,dxcc,country,cont[,watch]}` HF + 6 m, newest first (watched first), last 30 min | HamQTH |
 | `GET /v1/firmware/beta.json`, `/stable.json` | 60 s | `version,url,sha256[,now]` from the GitHub release tagged `channels` | GitHub |
 | `GET /` | | endpoint list | |
 
@@ -34,8 +34,12 @@ the same shape. CORS `*` on everything.
   everyone). The optional query is applied to it on every request, so no query shape costs an upstream call.
   `bands` = meters (`20,40` or `20M,40M`; 160-6), `modes` = `CW`, `SSB` (SSB/USB/LSB/PHONE), `DATA`/`DIGI`
   (FT8/FT4/RTTY/PSK/DIGI...), or an exact mode such as `FT8`; a spot with unknown mode passes any mode filter.
-  `rbn=0` drops RBN-sourced POTA spots. `dxcc=` and `calls=` (DX only) never filter; they set `watch:true` on matching
-  spots. Bad values are HTTP 400. `time` is epoch s; `freqKhz` a number; comments are at most 40 chars. Response about
+  `rbn=0` drops RBN-sourced POTA spots. `calls=` (both feeds; `dxcc=` DX only) never filters: it sets `watch:true` on matching
+  spots and ranks them **first** (newest first among them, then the rest), then the cap of 20 is applied, so a watched
+  spot is never cut by the cap. DX matches `dxcc=` numbers or callsigns (portable forms match). POTA `calls=` entries match the
+  activator's base call (`/P`, `/M`, `/QRP`... ignored, case-insensitive) or a park reference (`US-4398`), including the other
+  parks of a multi-park activation. At most 30 entries; bad values are HTTP 400. POTA spots whose comment says
+  `QRT` (whole word, any case) are dropped: the activation ended. Other filters still apply to watched spots. `time` is epoch s; `freqKhz` a number; comments are at most 40 chars. Response about
   3 KB for 20 spots (the 1 KB limit applies to the other feeds). The POTA `spotTime` has no zone and is read as UTC.
   **Attribution:** the DX feed is HamQTH data; credit "Data provided by HamQTH.com" wherever it is shown.
 - Response header `x-relay-cache`: `memory` | `cache` | `miss` | `stale` (debugging only).

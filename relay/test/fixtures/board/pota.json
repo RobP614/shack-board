@@ -5,6 +5,19 @@
   "stale": false,
   "spots": [
     {
+      "call": "KG7PRD",
+      "ref": "US-4398",
+      "park": "Uinta-Wasatch-Cache National For",
+      "loc": "US-ID,US-UT",
+      "st": "ID",
+      "freqKhz": 14337,
+      "mode": "SSB",
+      "time": 1797202694,
+      "src": "Ham2K Portable L",
+      "comment": "3-fer: US-4398 US-4566 US-4578",
+      "watch": true
+    },
+    {
       "call": "WC1D",
       "ref": "US-0660",
       "park": "Canaveral National Seashore",
@@ -39,18 +52,6 @@
       "time": 1797202705,
       "src": "RBN",
       "comment": "RBN 3 dB 23 WPM via NG7M-#"
-    },
-    {
-      "call": "KG7PRD",
-      "ref": "US-4398",
-      "park": "Uinta-Wasatch-Cache National For",
-      "loc": "US-ID,US-UT",
-      "st": "ID",
-      "freqKhz": 14337,
-      "mode": "SSB",
-      "time": 1797202694,
-      "src": "Ham2K Portable L",
-      "comment": "3-fer: US-4398 US-4566 US-4578"
     },
     {
       "call": "K0NEO",
@@ -113,18 +114,6 @@
       "comment": "RBN 14 dB 23 WPM via JH4UTP-#"
     },
     {
-      "call": "W6CSN",
-      "ref": "US-7889",
-      "park": "Presidio of SF National Historic",
-      "loc": "US-CA",
-      "st": "CA",
-      "freqKhz": 14033.99,
-      "mode": "CW",
-      "time": 1797202267,
-      "src": "Web",
-      "comment": "QRT thanks hunter and activators"
-    },
-    {
       "call": "LW5DR",
       "ref": "AR-0373",
       "park": "Humedal Cuenca Quequ\u00e9n Grande We",
@@ -137,18 +126,6 @@
       "comment": "RBN -20 dB via WA7LNW-#"
     },
     {
-      "call": "K5OHY",
-      "ref": "US-4513",
-      "park": "Carson National Forest",
-      "loc": "US-NM",
-      "st": "NM",
-      "freqKhz": 14030,
-      "mode": "CW",
-      "time": 1797201992,
-      "src": "Ham2K Logger",
-      "comment": "SRI MUST QRT to get back on road, Thanks"
-    },
-    {
       "call": "VA3SHC",
       "ref": "CA-0511",
       "park": "Mount Royal Regional Park",
@@ -159,18 +136,6 @@
       "time": 1797201936,
       "src": "GT2",
       "comment": ""
-    },
-    {
-      "call": "NI8M",
-      "ref": "US-1942",
-      "park": "Cleveland Lakefront State Park",
-      "loc": "US-OH",
-      "st": "OH",
-      "freqKhz": 7042,
-      "mode": "CW",
-      "time": 1797201548,
-      "src": "Ham2K Portable L",
-      "comment": "QRT tnx all"
     }
   ]
 }

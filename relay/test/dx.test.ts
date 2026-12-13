@@ -146,7 +146,11 @@ describe("GET /v1/dx", () => {
   it("dxcc= and calls= only set watch:true; they never filter", async () => {
     const plain = await expectEnvelope(await get("/v1/dx"), 200, MAX);
     const w = await expectEnvelope(await get("/v1/dx?dxcc=40,144&calls=zl4tt,PY3EK"), 200, MAX);
-    expect(w.spots.map((s: any) => s.call)).toEqual(plain.spots.map((s: any) => s.call));
+    expect(w.spots.length).toBe(plain.spots.length);
+    // watched spots are ranked first (cap-proof), the rest keep newest-first order
+    const watchedN = w.spots.filter((s: any) => s.watch).length;
+    expect(w.spots.slice(0, watchedN).every((s: any) => s.watch)).toBe(true);
+    expect(w.spots.slice(watchedN).map((s: any) => s.call)).toEqual(plain.spots.map((s: any) => s.call).filter((c: string) => !w.spots.some((x: any) => x.watch && x.call === c)).slice(0, 20 - watchedN));
     const flagged = w.spots.filter((s: any) => s.watch === true).map((s: any) => s.call);
     expect(flagged).toEqual(expect.arrayContaining(["SV9MBH", "CX1RK", "ZL4TT", "PY3EK"]));
     for (const s of w.spots) {
@@ -161,6 +165,20 @@ describe("GET /v1/dx", () => {
     expect(b.spots.filter((s: any) => s.watch).map((s: any) => s.call)).toEqual(["ZL4TT"]);
     const other = await expectEnvelope(await get("/v1/dx?bands=10&modes=CW"), 200, MAX);
     expect(other.spots.some((s: any) => s.watch)).toBe(false);
+  });
+
+  it("a watched spot that would be #25 by time is ranked first and survives the cap", async () => {
+    const t = (i: number) => new Date(SPOTS_NOW_MS - (i + 1) * 60_000).toISOString().replace(".000", "");
+    const raw = { spots: Array.from({ length: 30 }, (_, i) => spot({ dxcall: `K${i}AB`, dxcc: 100 + i, time: t(i) })) };
+    override = { body: raw };
+    const byCall = await expectEnvelope(await get("/v1/dx?calls=K24AB"), 200, MAX);
+    expect(byCall.spots).toHaveLength(20);
+    expect(byCall.spots[0]).toMatchObject({ call: "K24AB", watch: true });
+    expect(calls(byCall).slice(1, 3)).toEqual(["K0AB", "K1AB"]);
+    const byDxcc = await expectEnvelope(await get("/v1/dx?dxcc=129,125"), 200, MAX);
+    expect(calls(byDxcc).slice(0, 3)).toEqual(["K25AB", "K29AB", "K0AB"]);
+    expect(byDxcc.spots).toHaveLength(20);
+    expect(dxCalls()).toBe(1);
   });
 
   it("serve-time age: a spot ages out of an already-cached body", async () => {

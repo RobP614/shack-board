@@ -22,6 +22,8 @@ const env = (body: Record<string, unknown>, ttl: number) => envelope(body, TS, M
 const SPOTS_TS = SPOTS_NOW_MS / 1000;
 const spotsEnv = (body: Record<string, unknown>, ttl: number) => envelope(body, SPOTS_TS, Math.max(MIN_POLL_S, ttl), false);
 const noQuery = parseSpotQuery(new URLSearchParams()) as Exclude<ReturnType<typeof parseSpotQuery>, { error: string }>;
+/** pota.json carries one watch:true spot (calls=US-4566, a second park of the KG7PRD 3-fer), ranked first. */
+const potaQuery = parseSpotQuery(new URLSearchParams("calls=US-4566")) as typeof noQuery;
 /** dx.json carries one watch:true spot (dxcc=144, Uruguay) to show the flag. */
 const dxQuery = parseSpotQuery(new URLSearchParams("dxcc=144")) as typeof noQuery;
 
@@ -31,7 +33,7 @@ const built: Record<string, unknown> = {
   alerts_active: env(mapAlerts({ features: [...fx.nwsWind().features, ...fx.nwsFlood().features] }, TS), ALERTS_TTL_S),
   bands: env(mapBands(fx.hamqsl()), BANDS_TTL_S),
   space: env(mapSpace({ kp3h: fx.kp3h(), kp1m: fx.kp1m(), xray: fx.xray(), scales: fx.scales() }), SPACE_TTL_S),
-  pota: spotsEnv({ spots: filterPota(mapPota(fx.pota(), SPOTS_TS).spots, noQuery, SPOTS_TS) }, POTA_TTL_S),
+  pota: spotsEnv({ spots: filterPota(mapPota(fx.pota(), SPOTS_TS).spots, potaQuery, SPOTS_TS) }, POTA_TTL_S),
   dx: spotsEnv({ spots: filterDx(mapDx(fx.hamqth(), SPOTS_TS).spots, dxQuery, SPOTS_TS) }, DX_TTL_S),
 };
 

@@ -18,6 +18,32 @@
       "watch": true
     },
     {
+      "call": "CX5UA",
+      "freqKhz": 28052.3,
+      "band": "10M",
+      "mode": "CW",
+      "spotter": "W4NZ",
+      "time": 1797202440,
+      "comment": "CW",
+      "dxcc": 144,
+      "country": "Uruguay",
+      "cont": "SA",
+      "watch": true
+    },
+    {
+      "call": "CX5A",
+      "freqKhz": 28019.9,
+      "band": "10M",
+      "mode": "CW",
+      "spotter": "KD6WKY",
+      "time": 1797202320,
+      "comment": "",
+      "dxcc": 144,
+      "country": "Uruguay",
+      "cont": "SA",
+      "watch": true
+    },
+    {
       "call": "PY4ZE",
       "freqKhz": 28372.5,
       "band": "10M",
@@ -219,30 +245,6 @@
       "comment": "USB",
       "dxcc": 291,
       "country": "United States",
-      "cont": "NA"
-    },
-    {
-      "call": "AH6KO",
-      "freqKhz": 28013,
-      "band": "10M",
-      "mode": "CW",
-      "spotter": "KI7Y",
-      "time": 1797202560,
-      "comment": "CW",
-      "dxcc": 110,
-      "country": "Hawaii",
-      "cont": "OC"
-    },
-    {
-      "call": "HI3RRR",
-      "freqKhz": 28399,
-      "band": "10M",
-      "mode": "SSB",
-      "spotter": "HI3RRR",
-      "time": 1797202560,
-      "comment": "CQ SSB",
-      "dxcc": 72,
-      "country": "Dominican Rep.",
       "cont": "NA"
     }
   ]

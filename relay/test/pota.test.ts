@@ -30,8 +30,8 @@ const iso = (ms: number) => new Date(ms).toISOString().slice(0, 19); // POTA sty
 describe("mapPota (POTA activator spots, 2026-12-13 capture)", () => {
   it("maps fields, newest first, drops spots older than 30 min", () => {
     const { spots } = mapPota(fx.pota(), NOW_S);
-    // fixture holds 15 spots; WD6UCK at 22:29:32 is 30m28s old at 23:00:00 -> dropped
-    expect(spots).toHaveLength(14);
+    // fixture holds 15 spots; WD6UCK (22:29:32, 30m28s old) is too old; W6CSN, K5OHY and NI8M say QRT
+    expect(spots).toHaveLength(11);
     expect(spots.map((s) => s.time)).toEqual([...spots.map((s) => s.time)].sort((a, b) => b - a));
     expect(spots[0]).toEqual({
       call: "WC1D",
@@ -88,7 +88,7 @@ describe("mapPota (POTA activator spots, 2026-12-13 capture)", () => {
     raw[2].activator = "";
     raw[3].spotTime = "garbage";
     raw.push(null, "x", 5);
-    expect(mapPota(raw, NOW_S).spots).toHaveLength(10);
+    expect(mapPota(raw, NOW_S).spots).toHaveLength(8); // NI8M (index 3) is a QRT spot anyway
   });
 
   it("empty array is valid; non-array throws", () => {
@@ -98,13 +98,116 @@ describe("mapPota (POTA activator spots, 2026-12-13 capture)", () => {
   });
 });
 
+describe("QRT (activation ended)", () => {
+  const sp = (over: Record<string, unknown>) => ({ ...fx.pota()[0], ...over });
+  it("drops a spot whose comment says QRT, any case, whole word only", () => {
+    const raw = [
+      sp({ activator: "A1AA", comments: "qrt tnx" }),
+      sp({ activator: "A2AA", comments: "SRI MUST QRT to get back" }),
+      sp({ activator: "A3AA", comments: "QRTING soon" }),
+      sp({ activator: "A4AA", comments: "CQRT" }),
+      sp({ activator: "A5AA", comments: `${"x ".repeat(25)}QRT` }), // QRT past the 40-char clip still counts
+    ];
+    expect(mapPota(raw, NOW_S).spots.map((s) => s.call).sort()).toEqual(["A3AA", "A4AA"]);
+  });
+
+  it("QRT as the newest spot ends the activation: older spots of that activator+park go too; other parks stay", () => {
+    const t = (min: number) => iso(SPOTS_NOW_MS - min * 60_000);
+    const raw = [
+      sp({ activator: "K1XX/P", reference: "US-1111", comments: "QRT", spotTime: t(1) }),
+      sp({ activator: "K1XX", reference: "US-1111", comments: "CQ", spotTime: t(5) }),
+      sp({ activator: "K1XX", reference: "US-2222", comments: "CQ", spotTime: t(6) }),
+      sp({ activator: "K2XX", reference: "US-3333", comments: "QRT", spotTime: t(7) }),
+      sp({ activator: "K2XX", reference: "US-3333", comments: "back", spotTime: t(9) }),
+    ];
+    expect(mapPota(raw, NOW_S).spots.map((s) => `${s.call} ${s.ref}`)).toEqual(["K1XX US-2222"]);
+  });
+
+  it("a newer non-QRT spot keeps the activation alive (older QRT is history)", () => {
+    const raw = [sp({ activator: "K3XX", comments: "CQ", spotTime: iso(SPOTS_NOW_MS - 60_000) }), sp({ activator: "K3XX", comments: "QRT", spotTime: iso(SPOTS_NOW_MS - 300_000) })];
+    expect(mapPota(raw, NOW_S).spots.map((s) => s.comment)).toEqual(["CQ"]);
+  });
+});
+
+describe("GET /v1/pota?calls= (watch list)", () => {
+  const many = () =>
+    Array.from({ length: 30 }, (_, i) => ({ ...fx.pota()[0], activator: `K${i}AB`, reference: `US-${1000 + i}`, comments: "CQ", source: "Web", spotTime: iso(SPOTS_NOW_MS - (i + 1) * 10_000) }));
+
+  it("a watched spot that would be #25 by time is ranked first, flagged, and never cut by the cap", async () => {
+    override = { body: many() };
+    const b = await expectEnvelope(await get("/v1/pota?calls=k24ab"), 200, MAX);
+    expect(b.spots).toHaveLength(20);
+    expect(b.spots[0]).toMatchObject({ call: "K24AB", watch: true });
+    expect(calls(b).slice(1, 4)).toEqual(["K0AB", "K1AB", "K2AB"]);
+    expect(b.spots.filter((s: any) => s.watch)).toHaveLength(1);
+    expect(b.spots.some((s: any) => s.call === "K19AB")).toBe(false); // pushed out instead
+  });
+
+  it("watched spots come first, newest first among themselves", async () => {
+    override = { body: many() };
+    const b = await expectEnvelope(await get("/v1/pota?calls=K27AB,K5AB,K28AB"), 200, MAX);
+    expect(calls(b).slice(0, 4)).toEqual(["K5AB", "K27AB", "K28AB", "K0AB"]);
+  });
+
+  it("matches the base call ignoring /P /M /QRP, either direction", async () => {
+    const raw = many();
+    raw[3].activator = "W1ABC/P";
+    raw[4].activator = "W1XYZ";
+    override = { body: raw };
+    const b = await expectEnvelope(await get("/v1/pota?calls=W1ABC,W1XYZ/QRP"), 200, MAX);
+    expect(calls(b).slice(0, 2)).toEqual(["W1ABC/P", "W1XYZ"]);
+    expect(b.spots[0].watch && b.spots[1].watch).toBe(true);
+  });
+
+  it("matches a park reference, case-insensitive, and any reference of a multi-park activation", async () => {
+    const raw = many();
+    raw[26].reference = "US-4398";
+    raw[27].reference = "US-0001";
+    raw[27].otherReferences = "US-4566 US-4578";
+    raw[28].comments = "3-fer: US-9001 US-9002";
+    override = { body: raw };
+    const park = await expectEnvelope(await get("/v1/pota?calls=us-4398"), 200, MAX);
+    expect(park.spots[0]).toMatchObject({ call: "K26AB", watch: true });
+    const other = await expectEnvelope(await get("/v1/pota?calls=US-4578"), 200, MAX);
+    expect(other.spots[0]).toMatchObject({ call: "K27AB", watch: true });
+    const fromComment = await expectEnvelope(await get("/v1/pota?calls=US-9002"), 200, MAX);
+    expect(fromComment.spots[0]).toMatchObject({ call: "K28AB", watch: true });
+    // internal `more` list never leaks
+    expect(JSON.stringify(other)).not.toContain('"more"');
+  });
+
+  it("calls= never filters, combines with other filters, and costs no upstream fetch", async () => {
+    const plain = await expectEnvelope(await get("/v1/pota"), 200, MAX);
+    const w = await expectEnvelope(await get("/v1/pota?calls=N6HU"), 200, MAX);
+    expect([...calls(w)].sort()).toEqual([...calls(plain)].sort());
+    expect(w.spots[0]).toMatchObject({ call: "N6HU", watch: true });
+    expect(plain.spots.some((s: any) => "watch" in s)).toBe(false);
+    const f = await expectEnvelope(await get("/v1/pota?calls=N6HU&modes=SSB"), 200, MAX);
+    expect(f.spots.some((s: any) => s.call === "N6HU")).toBe(false); // filters still apply to watched spots
+    expect(potaCalls()).toBe(1);
+  });
+
+  it.each(["calls=a!b", `calls=${"A1BC,".repeat(2)}x%20y`, "calls=TOOLONGCALLSIGN12"])("bad %s -> 400", async (q) => {
+    await expectEnvelope(await get(`/v1/pota?${q}`), 400);
+    expect(potaCalls()).toBe(0);
+  });
+
+  it("at most 30 entries are used", async () => {
+    const list = Array.from({ length: 40 }, (_, i) => `K${i}AB`).join(",");
+    override = { body: many() };
+    const b = await expectEnvelope(await get(`/v1/pota?calls=${list}`), 200, MAX);
+    expect(b.spots.every((s: any) => s.watch)).toBe(true);
+    expect(b.spots).toHaveLength(20);
+  });
+});
+
 describe("GET /v1/pota", () => {
   it("envelope, poll 60, small, newest first, no params -> everything (RBN included)", async () => {
     const res = await get("/v1/pota");
     const b = await expectEnvelope(res, 200, MAX);
     expect(b).toMatchObject({ v: 1, ts: NOW_S, poll: 60, stale: false });
     expect(res.headers.get("x-relay-cache")).toBe("miss");
-    expect(b.spots).toHaveLength(14);
+    expect(b.spots).toHaveLength(11);
     expect(b.spots.some((s: any) => s.src === "RBN")).toBe(true);
     expect(Object.keys(b)).toEqual(["v", "ts", "poll", "stale", "spots"]);
   });
@@ -163,7 +266,7 @@ describe("GET /v1/pota", () => {
 
   it("filters combine", async () => {
     const b = await expectEnvelope(await get("/v1/pota?bands=20&modes=CW&rbn=0"), 200, MAX);
-    expect(calls(b)).toEqual(["N6HU", "W6CSN", "K5OHY"]);
+    expect(calls(b)).toEqual(["N6HU"]);
   });
 
   it("serve-time age: a spot ages out of an already-cached body", async () => {

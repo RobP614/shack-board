@@ -1,6 +1,6 @@
 /** /v1/dx: HamQTH v2 DX cluster spots (HF + 6 m) -> newest 20, optional filters, watch flags. Data provided by HamQTH.com. */
 import { UpstreamError, fetchJson, isObj, isoToEpoch, numOrNull } from "../http";
-import { BASE_CAP, HF_BANDS, MAX_COMMENT, MAX_SPOTS, MAX_SPOT_AGE_S, bandOf, callWatched, clip, modeMatches, type SpotQuery } from "./spots";
+import { BASE_CAP, HF_BANDS, MAX_COMMENT, MAX_SPOTS, MAX_SPOT_AGE_S, bandOf, callWatched, clip, modeMatches, watchedFirst, type SpotQuery } from "./spots";
 
 /** HamQTH asks for no more than one request per 15 s; one per minute for the whole relay. */
 export const DX_TTL_S = 60;
@@ -52,17 +52,17 @@ export function mapDx(raw: unknown, nowS: number): { spots: DxSpot[] } {
   return { spots: spots.slice(0, BASE_CAP) };
 }
 
-/** Serve-time filter (age, bands, modes), newest 20, then the watch flags (flag only, never a filter). */
+/** Serve-time filter (age, bands, modes), watch flags (flag only, never a filter), watched first, then newest, cap 20. */
 export function filterDx(spots: DxSpot[], q: SpotQuery, nowS: number): DxSpot[] {
-  return spots
+  const flagged = spots
     .filter((s) => s.time >= nowS - MAX_SPOT_AGE_S)
     .filter((s) => q.bands.size === 0 || q.bands.has(s.band))
     .filter((s) => q.modes.size === 0 || modeMatches(s.mode, q.modes))
-    .slice(0, MAX_SPOTS)
     .map((s) => {
       const { watch: _w, ...rest } = s;
       return q.dxcc.has(s.dxcc) || callWatched(s.call, q.calls) ? { ...rest, watch: true as const } : rest;
     });
+  return watchedFirst(flagged).slice(0, MAX_SPOTS); // watched spots are never cut by the cap
 }
 
 export async function fetchDx(nowS: number) {

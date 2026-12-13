@@ -86,7 +86,7 @@ export function parseSpotQuery(sp: URLSearchParams): SpotQuery | { error: string
   }
   const calls = new Set<string>();
   for (const c of listParam(sp, "calls")) {
-    if (!/^[A-Z0-9/]{2,14}$/.test(c)) return { error: `calls: bad callsign "${c}"` };
+    if (!/^[A-Z0-9/-]{2,14}$/.test(c)) return { error: `calls: bad callsign "${c}"` };
     calls.add(c);
   }
   return { bands, modes, rbn: rbnRaw !== "0", dxcc, calls };
@@ -96,6 +96,18 @@ export function parseSpotQuery(sp: URLSearchParams): SpotQuery | { error: string
 export function callWatched(call: string, calls: Set<string>): boolean {
   if (calls.has(call)) return true;
   return call.split("/").some((part) => part.length >= 3 && calls.has(part));
+}
+
+const NOT_A_CALL = new Set(["P", "M", "MM", "AM", "QRP", "QRPP", "A", "B", "LH", "T"]);
+/** Base callsign without portable/mobile/QRP-style affixes: "DL/OK2CQR/P" -> "OK2CQR". */
+export function baseCall(call: string): string {
+  const parts = call.toUpperCase().split("/").filter((p) => p && !NOT_A_CALL.has(p) && !/^\d$/.test(p));
+  return parts.sort((a, b) => b.length - a.length)[0] ?? call.toUpperCase();
+}
+
+/** Newest first, but watched spots (watch:true) ahead of the rest; each group keeps its order. */
+export function watchedFirst<T extends object>(spots: T[]): T[] {
+  return [...spots.filter((s) => "watch" in s), ...spots.filter((s) => !("watch" in s))];
 }
 
 export const clip = (x: unknown, max: number): string => (typeof x === "string" ? x.trim().slice(0, max).trimEnd() : "");

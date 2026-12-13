@@ -125,6 +125,9 @@ Checked 2026-12-08 (UTC; POTA and HamQTH 2026-12-13) by reading the pages linked
   is unsorted (relay sorts), `locationDesc` can hold several regions.
 - Freshness: spots are seconds old. The relay drops spots older than 30 min (at build and again at serve time) and caps
   the answer at 20, newest first.
+- QRT: 18 of 49 captured spots had a comment containing `QRT` (activator signing off). POTA lists the latest spot per
+  activator, so the relay drops any spot whose comment matches `\bQRT\b` (case-insensitive) and older spots of the same
+  activator and park. The cap and `calls=` watch ranking are applied after that.
 - Attribution: not required. Suggest "Spots: Parks on the Air" on the setup page and the POTA screen. No POTA logos.
 - Risk: an API without a stability promise; if it changes shape, `/v1/pota` returns last good then 503 and the POTA
   screen drops out of rotation.
