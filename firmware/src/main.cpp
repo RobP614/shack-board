@@ -31,6 +31,9 @@
 #define SB_DEMO 0   // -DSB_DEMO=1 boots straight into demo mode (pio env "demo")
 #endif
 
+// The Arduino loop task defaults to 8 KB of stack; settings validation, JSON and rendering need more headroom.
+SET_LOOP_TASK_STACK_SIZE(24 * 1024);
+
 static App app;
 static Frame shown;              // what is on the panel now (present only on change)
 static bool haveShown = false;

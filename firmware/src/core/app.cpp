@@ -27,7 +27,7 @@ bool App::showNow(const char *id, uint32_t nowMs) {
   return true;
 }
 
-// Priority: OTA progress > WiFi setup > test pattern > safe mode > demo > no-WiFi notice (4 s a minute) > rotation.
+// Priority: OTA progress > test pattern (asked for over USB, e.g. first light before WiFi) > WiFi setup > safe mode > demo > no-WiFi notice (4 s a minute) > rotation.
 void App::tick(uint32_t nowMs, const Clock &clock) {
   const Settings &s = settings.get();
   if (overlayChanged_) {
@@ -39,17 +39,17 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
     screenId_ = "updating";
     return;
   }
-  if (overlay_ == Overlay::WifiSetup) {
-    renderWifiSetup(frame, (int)((nowMs - overlaySince_) / SYSTEM_PAGE_MS) % 2, WIFI_AP_SSID);
-    screenId_ = "wifi-setup";
-    return;
-  }
   if (test_) {
     ScreenCtx ctx{s, clock, data, 0, false};
     ctx.page = testPage_;
     ctx.nowMs = nowMs;
     SCREEN_TEST.render(frame, ctx);
     screenId_ = SCREEN_TEST.id;
+    return;
+  }
+  if (overlay_ == Overlay::WifiSetup) {
+    renderWifiSetup(frame, (int)((nowMs - overlaySince_) / SYSTEM_PAGE_MS) % 2, WIFI_AP_SSID);
+    screenId_ = "wifi-setup";
     return;
   }
   if (overlay_ == Overlay::SafeMode) {

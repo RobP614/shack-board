@@ -27,7 +27,7 @@ void timeBegin() {
     return;
   }
   int64_t e = 0;
-  if (rtc.read(e) && epochPlausible(e)) {
+  if (rtc.read(e) && rtcEpochPlausible(e)) {
     struct timeval tv = {(time_t)e, 0};
     settimeofday(&tv, nullptr);
     source = TimeSource::Rtc;
@@ -67,7 +67,7 @@ Clock timeNow() {
 void timeDescribe(char *out, int n) {
   const Clock c = timeNow();
   int64_t r = 0;
-  const bool rtcOk = boardRtc().present() && boardRtc().read(r);
+  const bool rtcOk = boardRtc().present() && boardRtc().read(r) && rtcEpochPlausible(r);
   snprintf(out, n, "time source=%s epoch=%lld ntpSyncs=%u rtc=%s%s", timeSourceName(c.source), (long long)c.epoch,
            (unsigned)ntpSyncs, boardRtc().present() ? boardRtc().name() : "absent",
            boardRtc().present() ? (rtcOk ? " (valid)" : " (not valid)") : "");

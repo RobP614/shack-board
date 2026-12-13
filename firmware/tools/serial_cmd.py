@@ -43,9 +43,12 @@ def main():
     s.port = port
     s.baudrate = 115200
     s.timeout = 0.1
-    s.dtr = False   # set before open(): opening must not toggle the reset/boot lines
-    s.rts = False
+    # ESP32-S3 USB serial resets the chip when RTS is high while DTR is low. macOS raises both on open(), and pyserial
+    # lowers DTR before RTS if both are preset False, which passes through exactly that state. So open with both
+    # high (no reset), then drop RTS first and DTR second: never RTS-high-DTR-low.
     s.open()
+    s.rts = False
+    s.dtr = False
     try:
         s.reset_input_buffer()
         s.write(args.command.encode() + (b"\n" if args.enter else b""))

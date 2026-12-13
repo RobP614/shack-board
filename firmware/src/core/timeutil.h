@@ -57,6 +57,9 @@ void civilFromDays(int64_t z, int &y, int &m, int &d);
 // "Valid" wall clock: anything before 2025-01-01 means the board has no real time yet.
 constexpr int64_t PLAUSIBLE_EPOCH = 1735689600;
 inline bool epochPlausible(int64_t e) { return e >= PLAUSIBLE_EPOCH; }
+// An RTC that was never set reads garbage that can land far in the future (first light read 2056): trust its time at
+// boot only before 2055 (PLAUSIBLE_EPOCH + 30 years). NTP still corrects any time and rewrites the RTC.
+inline bool rtcEpochPlausible(int64_t e) { return epochPlausible(e) && e < PLAUSIBLE_EPOCH + 30LL * 365 * 86400; }
 
 inline int hour12(int hour24) { return hour24 % 12 == 0 ? 12 : hour24 % 12; }
 // "21:34" (always 24 h, zero-padded hour).

@@ -460,6 +460,9 @@ static void test_time_formatting() {
     TEST_ASSERT_FALSE_MESSAGE(parseDate(bad, y, m, d), bad);
   TEST_ASSERT_FALSE(epochPlausible(0));
   TEST_ASSERT_TRUE(epochPlausible(T_MOCK));
+  TEST_ASSERT_TRUE(rtcEpochPlausible(T_MOCK));
+  TEST_ASSERT_FALSE(rtcEpochPlausible(2721932234LL));   // the unset RTC on first light read April 2056
+  TEST_ASSERT_FALSE(rtcEpochPlausible(0));
 }
 
 // ------------------------------------------------------------------ settings
@@ -815,6 +818,112 @@ static void test_minire() {
   TEST_ASSERT_TRUE(minireMatch("(", "anything"));   // invalid pattern never blocks a save
 }
 
+static const char *schemaPattern(const char *section, const char *key) {
+  for (size_t i = 0; i < SCHEMA_KEY_COUNT; i++)
+    if (!strcmp(SCHEMA_KEYS[i].section, section) && !strcmp(SCHEMA_KEYS[i].key, key)) return SCHEMA_KEYS[i].pattern;
+  return nullptr;
+}
+
+static void expectPattern(const char *section, const char *key, std::initializer_list<const char *> good,
+                          std::initializer_list<const char *> bad) {
+  const char *pat = schemaPattern(section, key);
+  TEST_ASSERT_NOT_NULL_MESSAGE(pat, key);
+  char msg[200];
+  for (const char *s : good) {
+    snprintf(msg, sizeof msg, "%s.%s should accept \"%s\"", section, key, s);
+    TEST_ASSERT_TRUE_MESSAGE(minireMatch(pat, s), msg);
+  }
+  for (const char *s : bad) {
+    snprintf(msg, sizeof msg, "%s.%s should reject \"%s\"", section, key, s);
+    TEST_ASSERT_FALSE_MESSAGE(minireMatch(pat, s), msg);
+  }
+}
+
+static void test_minire_schema_patterns() {
+  expectPattern("station", "call", {"W2MXL", "VP2E/W2MXL", "W2MXL/P", "K1A"}, {"", "W2MXL-1", "W2 MXL", "w2mxl"});
+  expectPattern("station", "grid", {"", "FN20", "FN20XR", "AA00"}, {"FN2", "FN20X", "fn20", "FN20XRA", "F120", "FN20 "});
+  expectPattern("station", "hostname", {"w2mxl", "shack-board-2", "a"}, {"", "W2MXL", "shack.board", "shack board"});
+  expectPattern("location", "lat", {"", "40.7128", "-40.7128", "90", "-90.000000", "0", "8", "89.999999", "07.5"},
+                {"90.1", "91", "100", "-", "40.", "40.1234567", "+40", "4O.1", " 40", "--40"});
+  expectPattern("location", "lon", {"", "-74.006", "180", "-180.0", "179.999999", "99", "0", "105.25"},
+                {"180.5", "181", "190", "200", "-1800", "74.", "-74.0060001", "1.2.3", "74,0"});
+  expectPattern("wsjtx", "addr", {"224.0.0.1", "239.255.255.255", "230.10.200.9", "224.0.0.0"},
+                {"192.168.1.1", "223.0.0.1", "240.0.0.1", "224.0.0.256", "224.0.0", "224.0.0.1.1", "224.00.0.1",
+                 "224.0.0.01", "224.0.0.1 ", "", "2240.0.0.1"});
+  expectPattern("wsjtx", "highlightCall", {"", "K1ABC", "VE3/W2MXL"}, {"K1-ABC", "k1abc"});
+  expectPattern("wsjtx", "watchDxcc", {"JA", "VP2E", "3D2C", "W"}, {"", "VP2EAB", "JA-", "ja"});
+  expectPattern("wsjtx", "watchGrids", {"IL", "IL18", "RR99", "AA00"}, {"", "IL1", "SL18", "IL18AA", "il18", "I"});
+}
+
+static void test_minire_js_semantics() {
+  // unanchored unless ^ / $ (RegExp.test())
+  TEST_ASSERT_TRUE(minireMatch("MXL", "W2MXL"));
+  TEST_ASSERT_TRUE(minireMatch("^W2", "W2MXL"));
+  TEST_ASSERT_FALSE(minireMatch("^MXL", "W2MXL"));
+  TEST_ASSERT_TRUE(minireMatch("MXL$", "W2MXL"));
+  TEST_ASSERT_FALSE(minireMatch("W2$", "W2MXL"));
+  TEST_ASSERT_TRUE(minireMatch("", "anything"));
+  TEST_ASSERT_TRUE(minireMatch("", ""));
+  TEST_ASSERT_TRUE(minireMatch("^$", ""));
+  TEST_ASSERT_FALSE(minireMatch("^$", "x"));
+  TEST_ASSERT_TRUE(minireMatch("x*", "abc"));    // empty match anywhere
+  TEST_ASSERT_FALSE(minireMatch("a", nullptr));
+  // alternation, top level and nested
+  TEST_ASSERT_TRUE(minireMatch("^cat|dog$", "catfish"));    // | binds loosest: (^cat)|(dog$)
+  TEST_ASSERT_TRUE(minireMatch("^cat|dog$", "hotdog"));
+  TEST_ASSERT_FALSE(minireMatch("^cat|dog$", "dogcat"));
+  TEST_ASSERT_TRUE(minireMatch("^(a|b(c|d(e|f)))+$", "abcbdebdfa"));
+  TEST_ASSERT_FALSE(minireMatch("^(a|b(c|d(e|f)))+$", "abdg"));
+  TEST_ASSERT_TRUE(minireMatch("^(?:ab|a)(?:bc|c)$", "abc"));    // needs the second alternative path
+  TEST_ASSERT_TRUE(minireMatch("^(a|)+$", "aaa"));               // empty alternative inside a loop
+  TEST_ASSERT_TRUE(minireMatch("^(a*)*b$", "aaab"));             // nested stars terminate
+  TEST_ASSERT_FALSE(minireMatch("^(a*)*b$", "aaac"));
+  // counted repetition
+  TEST_ASSERT_TRUE(minireMatch("^a{3}$", "aaa"));
+  TEST_ASSERT_FALSE(minireMatch("^a{3}$", "aa"));
+  TEST_ASSERT_TRUE(minireMatch("^a{2,}$", "aaaaaaa"));
+  TEST_ASSERT_FALSE(minireMatch("^a{2,}$", "a"));
+  TEST_ASSERT_TRUE(minireMatch("^(ab){1,2}c$", "ababc"));
+  TEST_ASSERT_FALSE(minireMatch("^(ab){1,2}c$", "abababc"));
+  TEST_ASSERT_TRUE(minireMatch("^a{0}b$", "b"));
+  TEST_ASSERT_TRUE(minireMatch("^x{0,2}$", ""));
+  TEST_ASSERT_TRUE(minireMatch("^(a{1,2}){2}$", "aaa"));
+  TEST_ASSERT_FALSE(minireMatch("^(a{1,2}){2}$", "aaaaa"));
+  // classes, negation, escapes
+  TEST_ASSERT_TRUE(minireMatch("^[^0-9]+$", "abc"));
+  TEST_ASSERT_FALSE(minireMatch("^[^0-9]+$", "ab1"));
+  TEST_ASSERT_TRUE(minireMatch("^[]a]+$", "]a]"));               // ] first in a class is literal
+  TEST_ASSERT_TRUE(minireMatch("^[a\\]-]+$", "a]-"));             // escaped ] and trailing -
+  TEST_ASSERT_TRUE(minireMatch("^[\\-x]$", "-"));
+  TEST_ASSERT_TRUE(minireMatch("^\\.\\*\\($", ".*("));
+  TEST_ASSERT_FALSE(minireMatch("^\\.$", "x"));
+  TEST_ASSERT_TRUE(minireMatch("^.$", "x"));
+  TEST_ASSERT_FALSE(minireMatch("^.$", "\n"));
+  TEST_ASSERT_TRUE(minireMatch("^\\d{3}-\\d{4}$", "555-1212"));
+  TEST_ASSERT_FALSE(minireMatch("^\\d{3}-\\d{4}$", "555-12a2"));
+  // limits: too many NFA states or too deep nesting = invalid, which matches everything
+  TEST_ASSERT_FALSE(minireValid("(a{100}){30}"));
+  TEST_ASSERT_TRUE(minireMatch("(a{100}){30}", "b"));
+  TEST_ASSERT_FALSE(minireValid("a{99999}"));
+  std::string deep(200, '(');
+  deep += "a";
+  deep += std::string(200, ')');
+  TEST_ASSERT_FALSE(minireValid(deep.c_str()));
+}
+
+static void test_minire_long_input() {
+  // A 5000-char value must not recurse per character (the old backtracker overflowed the 8 KB loop task stack).
+  std::string s(5000, 'A');
+  for (size_t i = 0; i < s.size(); i += 7) s[i] = '/';
+  TEST_ASSERT_TRUE(minireMatch("^[A-Z0-9/]*$", s.c_str()));
+  s.back() = 'a';
+  TEST_ASSERT_FALSE(minireMatch("^[A-Z0-9/]*$", s.c_str()));
+  TEST_ASSERT_FALSE(minireMatch("^(A|A)*$", s.c_str()));      // exponential for a backtracker, linear here
+  TEST_ASSERT_TRUE(minireMatch("a$", s.c_str()));
+  const char *addr = schemaPattern("wsjtx", "addr");
+  TEST_ASSERT_FALSE(minireMatch(addr, s.c_str()));
+}
+
 static void test_schema_payload() {
   JsonDocument d = parse(SCHEMA_JSON);
   TEST_ASSERT_EQUAL_STRING("My call sign", d["station"]["call"]["label"]);
@@ -995,7 +1104,11 @@ static void test_app_priorities_and_brightness() {
   app.setOverlay(Overlay::WifiSetup);
   app.setTestPattern(true);
   app.tick(4400, c);
+  TEST_ASSERT_EQUAL_STRING("test", app.screenId().c_str());   // first light happens before WiFi: test card wins
+  app.setTestPattern(false);
+  app.tick(4450, c);
   TEST_ASSERT_EQUAL_STRING("wifi-setup", app.screenId().c_str());
+  app.setTestPattern(true);
   app.setOverlay(Overlay::Updating, 40);
   app.tick(4500, c);
   TEST_ASSERT_EQUAL_STRING("updating", app.screenId().c_str());
@@ -2107,6 +2220,9 @@ int main() {
   RUN_TEST(test_settings_screens);
   RUN_TEST(test_settings_migrate);
   RUN_TEST(test_minire);
+  RUN_TEST(test_minire_schema_patterns);
+  RUN_TEST(test_minire_js_semantics);
+  RUN_TEST(test_minire_long_input);
   RUN_TEST(test_schema_payload);
   RUN_TEST(test_rotation_boot_then_clock);
   RUN_TEST(test_rotation_playlist_order_dwell_and_show_now);

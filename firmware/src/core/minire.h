@@ -1,6 +1,7 @@
 #pragma once
-// Tiny backtracking regex for the `pattern` fields of webdev/schema.json, so the firmware checks values with the same
-// patterns the setup page uses (and avoids std::regex's size and stack use on the ESP32).
+// Tiny regex for the `pattern` fields of webdev/schema.json, so the firmware checks values with the same patterns the
+// setup page uses (and avoids std::regex's size and stack use on the ESP32). Compiled to a Thompson NFA (capped at 2048
+// states) and simulated as a state set: stack use does not grow with the input length.
 // Supported: ^ $ . literals \x escapes [a-z] [^...] (groups) | and the quantifiers ? * + {n} {n,} {n,m}.
 // Semantics match JavaScript RegExp.test(): the pattern may match anywhere unless anchored.
 #include <stddef.h>
