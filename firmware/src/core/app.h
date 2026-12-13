@@ -7,6 +7,7 @@
 #include <string>
 
 #include "demo.h"
+#include "logbook.h"
 #include "rotation.h"
 #include "settings.h"
 
@@ -22,6 +23,8 @@ class App {
   // (hal/fetch.h); everything else reads them on the loop task under the same lock.
   DataStore data;
   FeedRunner feeds;
+  // Logbook counter (startTotal + WSJT-X logged QSOs). The HAL persists it whenever logbook.dirty().
+  Logbook logbook;
 
   void begin(uint32_t nowMs, bool playBoot);
   // One WSJT-X datagram (copied off the UDP callback by the HAL; never parsed there). Loop task, under the data lock.

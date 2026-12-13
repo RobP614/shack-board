@@ -594,6 +594,7 @@ void WsjtxState::apply(const WsjtxMessage &m, uint32_t nowMs, const Settings &s)
       upperAscii(m.log.dxGrid, logged.grid, sizeof logged.grid);
       upperAscii(m.log.mode, logged.mode, sizeof logged.mode);
       logged.hz = m.log.txHz;
+      logged.offEpoch = m.log.timeOff.epoch();
       snprintf(logged.band, sizeof logged.band, "%s", bandForHz(m.log.txHz));
       loggedSeq++;
       loggedCount++;

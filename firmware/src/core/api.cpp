@@ -60,6 +60,7 @@ static HttpReply applySettings(App &app, Platform &pf, const std::string &body, 
   bool saved = true;
   if (r.changed) {
     saved = pf.saveSettings(app.settings.toJson(SettingsJson::File));
+    app.logbook.onSettingsApplied(before, app.settings.get());
     pf.settingsApplied(before, app.settings.get());
   }
   JsonDocument d;
@@ -150,6 +151,18 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
         !wj.is<JsonObject>())
       wj.to<JsonObject>();
     d["wsjtx"] = wj.as<JsonVariantConst>();
+    {
+      const LogbookInfo li = app.logbook.info(app.settings.get());
+      JsonObject lb = d["logbook"].to<JsonObject>();
+      lb["total"] = li.total;
+      if (li.hasConfirmed) lb["confirmed"] = li.confirmed;
+      else lb["confirmed"] = nullptr;
+      lb["next"] = li.next;
+      lb["nextLabel"] = Logbook::label(li.next);
+      lb["toGo"] = li.toGo;
+      lb["frac"] = li.frac;
+      lb["wsjtxAdded"] = li.wsjtxAdded;
+    }
     d["heapFree"] = st.heapFree;
     return jsonReply(d);
   }

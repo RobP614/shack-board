@@ -79,6 +79,61 @@ void storageEraseSettings() {
   LittleFS.remove(SETTINGS_BAD);
 }
 
+// ---------------------------------------------------------------- /logbook.json
+static const char *LOGBOOK = "/logbook.json";
+static const char *LOGBOOK_TMP = "/logbook.tmp";
+static const char *LOGBOOK_BAD = "/logbook.bad.json";
+
+bool storageReadLogbook(std::string &out) {
+  if (!mounted) return false;
+  const SettingsFile which = settingsFileToLoad(LittleFS.exists(LOGBOOK), LittleFS.exists(LOGBOOK_TMP));
+  if (which == SettingsFile::None) return false;
+  File f = LittleFS.open(which == SettingsFile::Tmp ? LOGBOOK_TMP : LOGBOOK, "r");
+  if (!f) return false;
+  out.clear();
+  uint8_t buf[256];
+  while (f.available()) {
+    const size_t n = f.read(buf, sizeof buf);
+    if (!n) break;
+    out.append((const char *)buf, n);
+  }
+  f.close();
+  return true;
+}
+
+void storageQuarantineLogbook() {
+  if (!mounted) return;
+  LittleFS.remove(LOGBOOK_BAD);
+  if (!LittleFS.rename(LOGBOOK, LOGBOOK_BAD) && !LittleFS.rename(LOGBOOK_TMP, LOGBOOK_BAD)) {
+    LittleFS.remove(LOGBOOK);
+    LittleFS.remove(LOGBOOK_TMP);
+  }
+  Serial.printf("storage: unreadable %s kept as %s; counting from 0\n", LOGBOOK, LOGBOOK_BAD);
+}
+
+bool storageSaveLogbook(const std::string &json) {
+  if (!mounted) return false;
+  wdtFeed();
+  File f = LittleFS.open(LOGBOOK_TMP, "w");
+  if (!f) return false;
+  const size_t n = f.write((const uint8_t *)json.data(), json.size());
+  f.close();
+  if (n != json.size()) {
+    LittleFS.remove(LOGBOOK_TMP);
+    return false;
+  }
+  if (LittleFS.rename(LOGBOOK_TMP, LOGBOOK)) return true;
+  LittleFS.remove(LOGBOOK);
+  return LittleFS.rename(LOGBOOK_TMP, LOGBOOK);
+}
+
+void storageEraseLogbook() {
+  if (!mounted) return;
+  LittleFS.remove(LOGBOOK);
+  LittleFS.remove(LOGBOOK_TMP);
+  LittleFS.remove(LOGBOOK_BAD);
+}
+
 void storageDescribe(char *out, size_t n) {
   if (!mounted) {
     snprintf(out, n, "storage: not mounted");

@@ -70,7 +70,7 @@
   },
   "logbook": {
     "source": {"label": "Where the count comes from", "type": "enum", "default": "manual", "enum": [{"v": "manual", "l": "Count it here (no account needed)"}], "soon": ["QRZ logbook", "LoTW"], "help": "The board keeps the count itself. Linking QRZ or LoTW will come in a later update."},
-    "startTotal": {"label": "Your QSO total today", "type": "int", "default": 0, "min": 0, "max": 999999, "help": "How many contacts are in your log right now. The board adds new ones on top of this."},
+    "startTotal": {"label": "Your QSO total today", "type": "int", "default": 0, "min": 0, "max": 999999, "help": "Enter your total from your logbook. The board adds each contact WSJT-X logs after this."},
     "startConfirmed": {"label": "Confirmed so far (optional)", "type": "int", "default": 0, "min": 0, "max": 999999, "help": "How many of those are confirmed (QSL, LoTW or eQSL). Leave at 0 if you do not keep track."},
     "milestone": {"label": "Next big goal", "type": "int", "default": 10000, "min": 100, "max": 1000000, "help": "The logbook screen counts down to this number of contacts, like 10000."},
     "showConfirmed": {"label": "Show the confirmed count", "type": "bool", "default": true, "help": "On shows how many contacts are confirmed on the logbook screen."},

@@ -7,7 +7,10 @@
 void App::begin(uint32_t nowMs, bool playBoot) { rotation_.begin(nowMs, playBoot); }
 
 WsjtxParse App::wsjtxPacket(const uint8_t *p, size_t n, uint32_t nowMs) {
-  return data.wsjtx.packet(p, n, nowMs, settings.get());
+  const uint32_t seq = data.wsjtx.loggedSeq;
+  const WsjtxParse r = data.wsjtx.packet(p, n, nowMs, settings.get());
+  if (data.wsjtx.loggedSeq != seq) logbook.onLogged(data.wsjtx.logged, settings.get(), nowMs);
+  return r;
 }
 
 void App::setDemo(bool on, uint32_t nowMs) {
