@@ -14,6 +14,10 @@ main{max-width:760px;margin:0 auto;padding:0 12px}
 .status .warn{color:var(--amber)}
 .banner{max-width:736px;margin:8px auto;padding:12px 14px;background:#4a1612;border:2px solid var(--red);border-radius:var(--r);font-size:18px}
 .banner[hidden],.toast[hidden]{display:none}
+.nudge{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0 0;padding:10px 12px;background:var(--card2);border:2px solid var(--amberd);border-radius:12px;font-size:16px}
+.nudge[hidden]{display:none}
+.nudge span{flex:1 1 220px}
+.nudge a{color:var(--dim);padding:10px 4px}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 10px}
 .tab{min-height:54px;border:2px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;font:inherit;font-weight:600;position:relative}
 .tab[aria-selected=true]{background:var(--amber);color:#111;border-color:var(--amber)}

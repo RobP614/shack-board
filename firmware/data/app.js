@@ -41,6 +41,7 @@ function setReach(ok, why) {
   var off = fails >= 2;
   $('offline').hidden = !off;
   if (off && why) $('offlineMsg').textContent = why;
+  updateNudge();
 }
 // Returns {ok, status, data}. Throws only when the board cannot be reached.
 function api(method, path, body, raw) {
@@ -58,6 +59,27 @@ function api(method, path, body, raw) {
 
 /* ---------- state ---------- */
 var S = { schema: null, settings: null, screens: null, status: null, tab: null, view: null };
+
+/* ---------- page password nudge ---------- */
+// Shown only while the board is reachable and reports no page password. "Not now" hides it for 30 days.
+function nudgeSnoozed() { try { return Number(localStorage.getItem('sb.pwNudgeUntil')) > Date.now(); } catch (e) { return false; } }
+function updateNudge() {
+  var el = $('pwNudge'); if (!el) return;
+  var pw = S.settings && S.settings.system && S.settings.system.pagePassword;
+  el.hidden = !(pw === '' && fails < 2 && !nudgeSnoozed());
+}
+function nudgeSetOne() {
+  if (S.tab !== 'system') { showTab('system'); if (S.tab !== 'system') return; }
+  var b = $('pwSet'); if (b) b.click();
+  var i = $('pwInput') || b; if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); }
+}
+function nudgeLater(ev) {
+  ev.preventDefault();
+  try { localStorage.setItem('sb.pwNudgeUntil', String(Date.now() + 30 * 86400000)); } catch (e) {}
+  updateNudge();
+}
+$('pwSetBtn').addEventListener('click', nudgeSetOne);
+$('pwLater').addEventListener('click', nudgeLater);
 
 /* ---------- live preview ---------- */
 var cv = $('preview'), cx = cv.getContext('2d'), SC = 10;
@@ -221,12 +243,12 @@ var TYPE_CONTROLS = {
           h('button', { class: 'btn small', type: 'button', onclick: function () { edit(); } }, 'Change'),
           h('button', { class: 'btn small danger', type: 'button', onclick: function () { c.set(''); c.value = ''; draw(); } }, 'Remove')));
       } else if (c.value === '') {
-        box.appendChild(h('div', { class: 'row' }, h('b', null, 'No password'), h('button', { class: 'btn small', type: 'button', onclick: edit }, 'Set a password')));
+        box.appendChild(h('div', { class: 'row' }, h('b', null, 'No password'), h('button', { class: 'btn small', type: 'button', id: 'pwSet', onclick: edit }, 'Set a password')));
       }
     }
     function edit() {
       box.textContent = '';
-      var inp = h('input', { type: 'password', maxlength: c.def.maxLen, autocomplete: 'new-password', placeholder: 'Type the new password' });
+      var inp = h('input', { type: 'password', id: 'pwInput', maxlength: c.def.maxLen, autocomplete: 'new-password', placeholder: 'Type the new password' });
       inp.addEventListener('input', function () { c.set(inp.value === '' ? c.orig : inp.value); });
       box.appendChild(inp);
       box.appendChild(h('button', { class: 'btn small', type: 'button', onclick: function () { c.set(c.orig); c.value = c.orig; draw(); } }, 'Cancel'));
@@ -297,7 +319,7 @@ function FormView(tab) {
       if (!d) { toast('The board did not understand that. Nothing was saved.', true); return; }
       var errors = d.errors || [];
       if (d.settings) {
-        S.settings = d.settings;
+        S.settings = d.settings; updateNudge();
         base = clone(d.settings[section] || {});
         // keep what was typed for fields with problems, take the board's value for the rest
         Object.keys(base).forEach(function (k) { if (!errors.some(function (e) { return String(e.key).split('.').pop() === k; })) values[k] = clone(base[k]); });
@@ -384,6 +406,7 @@ function ScreensView() {
       if (!d) { toast('The board did not understand that. Nothing was saved.', true); return; }
       if (d.errors && d.errors.length) { toast('Not saved: ' + d.errors.map(function (e) { return e.msg; }).join(' '), true); return; }
       if (d.settings) S.settings = d.settings;
+      updateNudge();
       base = merge(); rows = clone(base); draw(); mark();
       toast('Saved — on the board now');
     }, function () { saveBtn.disabled = false; saveBtn.textContent = 'Save'; toast('Could not reach the board. Nothing was saved. Try again.', true); });
@@ -595,6 +618,7 @@ function loadAll() {
     if (r.some(function (x) { return !x.ok || !x.data; })) throw new Error('bad reply');
     S.schema = r[0].data; S.settings = r[1].data; S.screens = r[2].data; S.status = r[3].data;
     setReach(true);
+    updateNudge();
     renderStatusLine();
     $('callTitle').textContent = (S.settings.station && S.settings.station.call) || '';
   });

@@ -20,6 +20,11 @@
   <section class="card preview">
     <canvas id="preview" width="640" height="320" aria-label="Live picture of what the board is showing"></canvas>
     <p id="statusLine" class="status">Connecting to the board...</p>
+    <div id="pwNudge" class="nudge" hidden>
+      <span>No page password yet. Anyone on your home WiFi could change this board's settings.</span>
+      <button id="pwSetBtn" class="btn small" type="button">Set one</button>
+      <a id="pwLater" href="#">Not now</a>
+    </div>
   </section>
   <nav id="tabs" class="tabs" role="tablist"></nav>
   <section id="panel" class="panel" role="tabpanel"></section>
