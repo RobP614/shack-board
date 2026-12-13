@@ -69,7 +69,13 @@ bool es8311Init() {
   ok &= writeReg(0x13, 0x10);   // output drive
   ok &= writeReg(0x1C, 0x6A);
   ok &= writeReg(0x37, 0x08);   // DAC EQ bypass
+  // Not in Waveshare's driver: this board's ES8311 comes up with the DAC soft-muted (reg 0x31 = 0x60, DSM and DEM
+  // mute). Clear both bits or nothing reaches the amp (found on the bench 2026-12-13).
+  ok &= updateReg(0x31, 0x9F, 0x00);
   return ok;
 }
 
 bool es8311SetDacVolume(uint8_t reg32) { return writeReg(0x32, reg32); }
+
+bool es8311ReadReg(uint8_t reg, uint8_t &val) { return readReg(reg, val); }
+bool es8311WriteReg(uint8_t reg, uint8_t val) { return writeReg(reg, val); }

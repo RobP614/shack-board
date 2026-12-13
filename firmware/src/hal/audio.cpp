@@ -134,3 +134,46 @@ bool audioPlay(ChimeKind k, int volume) {
   const ChimeReq r{k, (uint8_t)(volume < 0 ? 0 : volume > 100 ? 100 : volume)};
   return xQueueSend(queue_, &r, 0) == pdTRUE;
 }
+
+bool audioDiag(uint8_t gainReg) {
+  if (!ok_ || audioBusy()) return false;
+  busy_ = true;
+  Serial.print("es8311 regs:");
+  for (int r = 0; r <= 0x45; r++) {
+    uint8_t v = 0;
+    if ((r & 15) == 0) Serial.printf("\n  %02X:", r);
+    Serial.printf(es8311ReadReg((uint8_t)r, v) ? " %02X" : " --", v);
+  }
+  uint8_t id1 = 0, id2 = 0, ver = 0;
+  es8311ReadReg(0xFD, id1); es8311ReadReg(0xFE, id2); es8311ReadReg(0xFF, ver);
+  Serial.printf("\n  chip id %02X %02X ver %02X\n", id1, id2, ver);
+  if (!i2sStart()) { busy_ = false; Serial.println("diag: I2S would not start"); return true; }
+  bool init = es8311Init() && es8311SetDacVolume(gainReg);
+  uint8_t r31 = 0;
+  es8311ReadReg(0x31, r31);
+  init &= es8311WriteReg(0x31, (uint8_t)(r31 & 0x9F));   // clear DSM/DEM mute bits
+  uint8_t r31b = 0;
+  es8311ReadReg(0x31, r31b);
+  Serial.printf("diag: reg31 after init %02X, after unmute %02X\n", r31, r31b);
+  Serial.printf("diag: codec re-init %s, gain reg 0x%02X, amp on, 1 kHz for 2 s\n", init ? "ok" : "FAILED", gainReg);
+  writeSilence(40);
+  digitalWrite(PIN_AMP_EN, HIGH);
+  writeSilence(30);
+  static int16_t buf[CHUNK_FRAMES * 2];
+  uint32_t phase = 0, written = 0, fails = 0;
+  for (int blk = 0; blk < 2 * CHIME_RATE / (int)CHUNK_FRAMES; blk++) {
+    for (size_t i = 0; i < CHUNK_FRAMES; i++) {
+      const int16_t v = (int16_t)(16000.0f * sinf(6.2831853f * 1000.0f * (float)phase++ / CHIME_RATE));
+      buf[2 * i] = v; buf[2 * i + 1] = v;
+    }
+    if (writeFrames(buf, CHUNK_FRAMES)) written += CHUNK_FRAMES; else fails++;
+  }
+  writeSilence(60);
+  Serial.printf("diag: wrote %u frames, %u failed blocks, amp pin read %d\n", (unsigned)written, (unsigned)fails,
+                digitalRead(PIN_AMP_EN));
+  digitalWrite(PIN_AMP_EN, LOW);
+  i2s.end();
+  es8311SetDacVolume(DAC_VOLUME_REG);
+  busy_ = false;
+  return true;
+}

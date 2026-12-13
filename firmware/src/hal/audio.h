@@ -15,3 +15,7 @@ const char *audioLastError();   // "" = none
 // queued (the request is dropped). Any task.
 bool audioPlay(ChimeKind k, int volume);
 bool audioBusy();
+
+// Bench diagnostic (serial 'A'/'B'): dumps codec registers, then plays a plain 1 kHz tone for 2 s with the amp on,
+// at codec gain `gainReg`, re-initialising the codec while MCLK runs. Blocks the caller ~2.5 s. False if busy/off.
+bool audioDiag(uint8_t gainReg);

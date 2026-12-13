@@ -16,3 +16,5 @@ bool es8311Probe();
 bool es8311Init();
 // Register 0x32, DAC digital volume: 0x00 = -95.5 dB, 0.5 dB steps, 0xBF = 0 dB, 0xFF = +32 dB.
 bool es8311SetDacVolume(uint8_t reg32);
+bool es8311ReadReg(uint8_t reg, uint8_t &val);
+bool es8311WriteReg(uint8_t reg, uint8_t val);
