@@ -78,12 +78,12 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
   ScreenCtx ctx{s, clock, data, p.msInScreen, false};
   ctx.page = p.page;
   ctx.nowMs = nowMs;
-  eventsShown(data, p, ctx);   // new spot turn; an alert's first frame starts its time and plays its chime
   if (overlay_ == Overlay::NoWifi && noWifiNoticeDue(value_)) {
     renderNoWifi(frame, value_);
     screenId_ = "no-wifi";
     return;
   }
+  eventsShown(data, p, ctx);   // new spot turn; an alert's first frame on the panel starts its time and plays its chime
   p.def->render(frame, ctx);
   screenId_ = p.def->id;
 }
