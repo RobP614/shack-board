@@ -45,3 +45,18 @@ constexpr int8_t PIN_BOOT_BUTTON = 0;
 constexpr int8_t PIN_I2C_SDA = 47;
 constexpr int8_t PIN_I2C_SCL = 48;
 constexpr uint8_t I2C_ADDR_RTC = 0x51;
+
+// Audio: ES8311 codec (I2C 0x18 on the bus above) -> power amp -> the 8 ohm speaker header. Source, same commit:
+//   example/arduino_v3.3.7/09_Music_Player/09_Music_Player.ino  (BOARD_I2S_BCLK 43, LRC 38, DOUT 21, MCLK 12,
+//                                                                BOARD_PA_ENABLE 11, codec.begin(47, 48, ...))
+//   example/arduino_v3.3.7/09_Music_Player/es8311.h             (ES8311_ADDR 0x18)
+//   example/idf_v5.5.2/components/bsp/esp32_s3_matrix/include/bsp/config.h  (BSP_I2S_SCLK 43, MCLK 12, LCLK 38,
+//                                                                DOUT 21, DSIN 39, BSP_POWER_AMP_IO 11)
+// GPIO43 is UART0 TX by default; the console here is native USB (ARDUINO_USB_CDC_ON_BOOT=1), so nothing of ours uses
+// UART0. The I2S input (DIN 39, the microphones) is not used. None of these are HUB75 pins.
+constexpr int8_t PIN_I2S_MCLK = 12;
+constexpr int8_t PIN_I2S_BCLK = 43;
+constexpr int8_t PIN_I2S_WS   = 38;
+constexpr int8_t PIN_I2S_DOUT = 21;
+constexpr int8_t PIN_AMP_EN   = 11;   // power amp enable, active high: LOW except while a chime plays
+constexpr uint8_t I2C_ADDR_ES8311 = 0x18;

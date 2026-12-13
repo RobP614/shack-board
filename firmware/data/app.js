@@ -661,6 +661,7 @@ function alertsLayout(L) {
     api('POST', '/api/chime-test', {}).then(function (r) {
       testBtn.disabled = false;
       if (r.status === 501) toast('The chime is not built into this board yet.', true);
+      else if (r.status === 503) toast('The speaker is not working. Check that it is plugged into the board.', true);
       else if (r.ok) toast('Playing the chime now');
       else toast('The board would not play the chime.', true);
     }, function () { testBtn.disabled = false; toast('Could not reach the board.', true); });

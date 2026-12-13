@@ -379,7 +379,7 @@ function route(method, path, body, schema) {
     if (path === '/api/status') return json({
       fw: FW, channel: settings.system.updateChannel, uptimeS: Math.floor((Date.now() - t0) / 1000),
       wifi: { ssid: 'HomeNetwork', rssi: -58, ip: '192.168.1.57' }, time: { source: 'ntp', epoch: Math.floor(Date.now() / 1000) },
-      screen: currentScreen().id, demo: demo, testPattern: !!testPattern, safeMode: false, feeds: feeds(), wsjtx: wsjtxStatus(), heapFree: 142000
+      screen: currentScreen().id, demo: demo, testPattern: !!testPattern, safeMode: false, feeds: feeds(), wsjtx: wsjtxStatus(), audio: { ok: true, lastError: '' }, heapFree: 142000
     });
     if (path === '/api/frame') return new Response(currentFrame().slice().buffer, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
     if (path === '/api/backup') { var b = clone(settings); delete b.system.pagePassword; delete b.logbook.qrzKey; return new Response(JSON.stringify(b, null, 2), { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename=shack-board-settings.json' } }); }
@@ -401,7 +401,7 @@ function route(method, path, body, schema) {
     if (path === '/api/demo') { demo = !!(body && body.on); return json({ ok: true, on: demo }); }
     if (path === '/api/test-pattern') { testPattern = body && body.on ? Date.now() : false; return json({ ok: true, on: !!testPattern }); }
     if (path === '/api/update/check') return json({ started: true });
-    if (path === '/api/chime-test') return json({ ok: false, error: 'The chime is not built yet.' }, 501);
+    if (path === '/api/chime-test') return json({ ok: true });
     if (path === '/api/reboot') return json({ ok: true });
     if (path === '/api/factory-reset') return body && body.confirm === 'RESET' ? json({ ok: true }) : json({ ok: false, error: 'confirm must be RESET' }, 400);
   }

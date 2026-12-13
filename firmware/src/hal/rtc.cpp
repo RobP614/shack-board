@@ -14,6 +14,7 @@ static void wireBegin() {
   Wire.setTimeOut(50);   // ms: a stuck bus never blocks the loop for long
   wireStarted = true;
 }
+void i2cBusBegin() { wireBegin(); }
 
 class Pcf85063 : public RtcChip {
  public:
