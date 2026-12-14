@@ -149,6 +149,20 @@ static uint32_t alertKey(const WxAlert &a) {
   return h ^ (uint32_t)a.onset;
 }
 
+bool alertIsWarning(const WxAlert &a) {
+  static const char kWord[] = "WARNING";
+  const size_t n = sizeof kWord - 1;
+  for (const char *p = a.event; *p; p++) {
+    size_t i = 0;
+    while (i < n && p[i] && (p[i] & ~0x20) == kWord[i]) i++;
+    if (i != n) continue;
+    const bool startOk = p == a.event || p[-1] == ' ';
+    const bool endOk = p[n] == 0 || p[n] == ' ';
+    if (startOk && endOk) return true;
+  }
+  return false;
+}
+
 void eventsShown(DataStore &d, const ScreenPick &p, const ScreenCtx &c) {
   if (!p.def) return;
   BoardEvents &ev = d.ev;
@@ -178,12 +192,12 @@ void eventsShown(DataStore &d, const ScreenPick &p, const ScreenCtx &c) {
   } else if (def == &SCREEN_SEVERE) {
     const WxAlert *a[3];
     const int n = activeAlerts(c, a);
-    bool fresh = false;
+    bool fresh = false;   // a warning not chimed for yet (watches, advisories and statements never chime)
     for (int i = 0; i < n; i++) {
       const uint32_t key = alertKey(*a[i]);
       if (ev.severeChimed.has(key)) continue;
       ev.severeChimed.add(key);
-      fresh = true;
+      if (alertIsWarning(*a[i])) fresh = true;
     }
     if (fresh) chimeRequest(ChimeKind::Severe, c.nowMs, chimeNight(c));
   }

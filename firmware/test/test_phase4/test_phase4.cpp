@@ -479,6 +479,75 @@ static void test_watch_alert_waits_for_onair() {
   TEST_ASSERT_EQUAL(0, (int)chimes.size());
 }
 
+// The severe weather chime: warnings only (watches, advisories, statements show but never chime), once per alert,
+// and silent during the night hours (alerts.chimeNightMute).
+static std::string alertsJson(int64_t ts, std::initializer_list<const char *> events) {
+  std::string j = "{\"v\":1,\"ts\":" + std::to_string(ts) + ",\"poll\":180,\"stale\":false,\"alerts\":[";
+  bool first = true;
+  for (const char *e : events) {
+    j += std::string(first ? "" : ",") + "{\"event\":\"" + e + "\",\"sev\":\"Severe\",\"urg\":\"Expected\",\"onset\":" +
+         std::to_string(ts - 600) + ",\"ends\":" + std::to_string(ts + 7200) + "}";
+    first = false;
+  }
+  return j + "]}";
+}
+
+static void test_severe_chime_warnings_only() {
+  WxAlert w;
+  for (const char *e : {"Tornado Warning", "WINTER STORM WARNING", "Red Flag Warning", "warning"}) {
+    snprintf(w.event, sizeof w.event, "%s", e);
+    TEST_ASSERT_TRUE_MESSAGE(alertIsWarning(w), e);
+  }
+  for (const char *e : {"Winter Storm Watch", "Wind Chill Advisory", "Special Weather Statement", "Forewarning", ""}) {
+    snprintf(w.event, sizeof w.event, "%s", e);
+    TEST_ASSERT_FALSE_MESSAGE(alertIsWarning(w), e);
+  }
+
+  const Settings s = settingsWith("{\"station\":{\"grid\":\"FN20\"}}");
+  SettingsStore chimeSettings;   // chimes on (defaults)
+  chimeBind(&chimeSettings, recordChime);
+  ScreenPick p;
+  p.def = &SCREEN_SEVERE;
+  const int64_t t = T_WX;   // 19:42 EST: not night
+  {
+    DataStore d;
+    const std::string j = alertsJson(t, {"Wind Chill Advisory", "Winter Storm Watch"});
+    feed(d, FEED_ALERTS, j.c_str(), t);
+    const At a(s, t, d, 1000);
+    TEST_ASSERT_TRUE(SCREEN_SEVERE.available(a.x()));   // shown ...
+    eventsShown(d, p, a.x());
+    TEST_ASSERT_EQUAL(0, countChimes(ChimeKind::Severe));   // ... but no chime
+    // a warning joins: one chime, once
+    const std::string j2 = alertsJson(t, {"Wind Chill Advisory", "Winter Storm Watch", "Blizzard Warning"});
+    feed(d, FEED_ALERTS, j2.c_str(), t);
+    const At b(s, t, d, 100000);
+    eventsShown(d, p, b.x());
+    TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Severe));
+    const At c(s, t, d, 300000);
+    eventsShown(d, p, c.x());
+    TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Severe));
+  }
+  chimeResetForTest();
+  chimes.clear();
+  chimeBind(&chimeSettings, recordChime);
+  {
+    DataStore d;   // the same warning at 22:42 EST, inside the night hours: silent
+    const int64_t night = t + 3 * 3600;
+    const std::string j = alertsJson(night, {"Tornado Warning"});
+    feed(d, FEED_ALERTS, j.c_str(), night);
+    const At a(s, night, d, 1000);
+    eventsShown(d, p, a.x());
+    TEST_ASSERT_EQUAL(0, countChimes(ChimeKind::Severe));
+    // with the night mute off it chimes (a new alert: the first one is already marked)
+    const Settings loud = settingsWith("{\"station\":{\"grid\":\"FN20\"},\"alerts\":{\"chimeNightMute\":false}}");
+    const std::string j2 = alertsJson(night, {"Tornado Warning", "Flash Flood Warning"});
+    feed(d, FEED_ALERTS, j2.c_str(), night);
+    const At b(loud, night, d, 100000);
+    eventsShown(d, p, b.x());
+    TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Severe));
+  }
+}
+
 static void test_pota_watch_call_and_park() {
   const Settings s = settingsWith("{\"spots\":{\"potaWatch\":[\"K3CBK\",\"US-0660\"]}}");
   DataStore d;
@@ -781,6 +850,7 @@ int main() {
   RUN_TEST(test_watch_alert_once_per_spot);
   RUN_TEST(test_watch_alert_waits_for_onair);
   RUN_TEST(test_pota_watch_call_and_park);
+  RUN_TEST(test_severe_chime_warnings_only);
   RUN_TEST(test_net_soon_and_net);
   RUN_TEST(test_milestone_and_logbook);
   RUN_TEST(test_contest_screen);

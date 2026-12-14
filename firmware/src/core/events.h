@@ -60,5 +60,9 @@ int netDefsFrom(const Settings &s, NetDef *out, int max);
 // Settings own contests -> ContestDefs; entries with bad dates are skipped.
 struct ContestDef;
 int contestDefsFrom(const Settings &s, ContestDef *out, int max);
+// An NWS warning (its event name has the word WARNING, any case: "Tornado Warning"), not a watch, advisory or
+// statement. Only warnings chime (alerts.chimeSevere); every alert still shows on the severe screen.
+struct WxAlert;
+bool alertIsWarning(const WxAlert &a);
 // "2027-02-06T18:00Z" -> epoch s; false if malformed.
 bool parseUtcStamp(const char *s, int64_t &out);
