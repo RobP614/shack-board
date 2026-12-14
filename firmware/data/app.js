@@ -49,7 +49,7 @@ function api(method, path, body, raw) {
   var opt = { method: method, cache: 'no-store' };
   if (body !== undefined) { opt.headers = { 'Content-Type': 'application/json' }; opt.body = JSON.stringify(body); }
   return fetch(path, opt).then(function (r) {
-    if (r.status === 401) toast('The board wants its page password. Reload this page and sign in (user name: admin).', true);
+    if (r.status === 401) toast('This board has a page password, and the board did not accept this change. Close this browser tab, open the board\'s address again, and sign in when the browser asks (user name: admin).', true);
     if (raw) return r.arrayBuffer().then(function (b) { return { ok: r.ok, status: r.status, data: b }; });
     return r.text().then(function (t) {
       var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
@@ -185,9 +185,11 @@ function renderStatusLine() {
   var wj = st.wsjtx;
   if (wj && wj.active) bits.push(h('span', null, 'WSJT-X: ', h('b', null, wsjtxWords(wj))));
   if (st.demo) bits.push(h('span', { class: 'warn' }, 'Demo mode is on'));
+  var relayNote = Object.keys(st.feeds || {}).some(function (k) { return /relay/.test((st.feeds[k] || {}).err || ''); });
   if (st.safeMode) bits.push(h('span', { class: 'warn' }, 'Safe mode (the board had trouble starting)'));
   el.textContent = '';
   bits.forEach(function (b, i) { if (i) el.appendChild(document.createTextNode('  ·  ')); el.appendChild(b); });
+  if (relayNote) el.appendChild(h('span', { class: 'relaynote' }, 'The relay is a small internet service run for this board that collects the weather, band and spot data and sends the board a short summary (System tab, Where the data comes from).'));
 }
 // One bit per feed that is switched on, e.g. "Weather: 4 min old". Feeds the settings turned off are left out.
 var FEED_NAMES = { wx: 'Weather', alerts: 'Alerts', bands: 'Bands', space: 'Space weather', pota: 'POTA', dx: 'DX' };
@@ -392,7 +394,10 @@ function FormView(tab) {
     markDirty();
   };
 
-  function markDirty() { if (saveBtn) { note.textContent = self.dirty() ? 'You have changes that are not saved yet.' : ''; } updateDot(); }
+  // tab.anyDirty / tab.onDirty: set by CombinedView, whose parts share one Save button and one note.
+  function refreshNote() { if (saveBtn) note.textContent = (tab.anyDirty ? tab.anyDirty() : self.dirty()) ? 'You have changes that are not saved yet.' : ''; }
+  self.refreshNote = refreshNote;
+  function markDirty() { refreshNote(); updateDot(); if (tab.onDirty) tab.onDirty(); }
 
   function field(key) {
     var d = sdef[key];
@@ -426,26 +431,37 @@ function FormView(tab) {
     general.textContent = other.join('  ');
     if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
+  // The board's reply to a save (d.settings, and `errors` for this section): take its values, mark the problems.
+  function applyReply(d, errors) {
+    if (d.settings) {
+      S.settings = d.settings; updateNudge(); volRowUpdate(true);
+      base = clone(d.settings[section] || {});
+      // keep what was typed for fields with problems, take the board's value for the rest
+      Object.keys(base).forEach(function (k) { if (!errors.some(function (e) { return String(e.key).split('.').pop() === k; })) values[k] = clone(base[k]); });
+    }
+    showErrors(errors);
+    if (!errors.length) rebuild();
+    markDirty();
+    if (S.settings.station) $('callTitle').textContent = S.settings.station.call || '';
+  }
+  self.section = section;
+  self.payload = function () { return clone(values); };
+  self.applyReply = applyReply;
+  function busy(b) { saveBtn.disabled = b; saveBtn.textContent = b ? 'Saving...' : 'Save'; }
+  self.busy = busy;
   function save() {
+    if (tab.sharedSave) { tab.sharedSave(); return; }
     var body = {}; body[section] = clone(values);
-    saveBtn.disabled = true; saveBtn.textContent = 'Saving...';
+    busy(true);
     api('POST', '/api/settings', body).then(function (r) {
-      saveBtn.disabled = false; saveBtn.textContent = 'Save';
+      busy(false);
       var d = r.data;
       if (!d) { toast('The board did not understand that. Nothing was saved.', true); return; }
       var errors = d.errors || [];
-      if (d.settings) {
-        S.settings = d.settings; updateNudge(); volRowUpdate(true);
-        base = clone(d.settings[section] || {});
-        // keep what was typed for fields with problems, take the board's value for the rest
-        Object.keys(base).forEach(function (k) { if (!errors.some(function (e) { return String(e.key).split('.').pop() === k; })) values[k] = clone(base[k]); });
-      }
-      showErrors(errors);
-      if (errors.length) { toast('Not saved. Please fix the items marked in red.', true); }
-      else { rebuild(); toast('Saved — on the board now'); }
-      markDirty();
-      if (S.settings.station) $('callTitle').textContent = S.settings.station.call || '';
-    }, function () { saveBtn.disabled = false; saveBtn.textContent = 'Save'; toast('Could not reach the board. Nothing was saved. Try again.', true); });
+      applyReply(d, errors);
+      if (errors.length) toast('Not saved. Please fix the items marked in red.', true);
+      else toast('Saved — on the board now');
+    }, function () { busy(false); toast('Could not reach the board. Nothing was saved. Try again.', true); });
   }
   function rebuild() { // redraw controls after a successful save (e.g. secret shows "set")
     var old = root, parent = old.parentNode;
@@ -458,7 +474,7 @@ function FormView(tab) {
     note = h('span', { class: 'dirtynote' });
     saveBtn = h('button', { class: 'btn primary', type: 'button', onclick: save }, 'Save');
     var bar = h('div', { class: 'savebar' }, saveBtn, note);
-    var lctx = { field: field, bar: bar, general: general, root: root, section: section, values: values };
+    var lctx = { field: field, bar: tab.noBar ? null : bar, general: general, root: root, section: section, values: values };
     var nodes = tab.layout ? tab.layout(lctx) : Object.keys(sdef).filter(function (k) { return !sdef[k].hidden; }).map(field).concat([general, bar]);
     nodes.forEach(function (n) { root.appendChild(n); });
     return root;
@@ -466,12 +482,37 @@ function FormView(tab) {
   build();
 }
 
-/* ---------- a tab made of several form sections (each with its own Save) ---------- */
+/* ---------- a tab made of several form sections, with one Save button (the last part's) for all of them ---------- */
 function CombinedView(tab) {
-  var self = this, root = h('div'), parts = tab.parts.map(function (p) { return new FormView(p); });
+  var self = this, root = h('div'), parts = [];
+  function anyDirty() { return parts.some(function (v) { return v.dirty(); }); }
+  function onDirty() { parts.forEach(function (v) { v.refreshNote(); }); }
+  function sharedSave() {
+    var body = {}, last = parts[parts.length - 1];
+    parts.forEach(function (v) { body[v.section] = v.payload(); });
+    last.busy(true);
+    api('POST', '/api/settings', body).then(function (r) {
+      last.busy(false);
+      var d = r.data;
+      if (!d) { toast('The board did not understand that. Nothing was saved.', true); return; }
+      var errors = d.errors || [], mine = function (v) {
+        return errors.filter(function (e) {
+          var sec = String(e.key).split('.')[0];
+          return sec === v.section || (v === last && !parts.some(function (o) { return o.section === sec; }));
+        });
+      };
+      parts.forEach(function (v) { v.applyReply(d, mine(v)); });
+      if (errors.length) toast('Not saved. Please fix the items marked in red.', true);
+      else toast('Saved — on the board now');
+    }, function () { last.busy(false); toast('Could not reach the board. Nothing was saved. Try again.', true); });
+  }
+  parts = tab.parts.map(function (p, i) {
+    var t = Object.assign({}, p, { anyDirty: anyDirty, onDirty: onDirty, sharedSave: sharedSave, noBar: i < tab.parts.length - 1 });
+    return new FormView(t);
+  });
   parts.forEach(function (v) { root.appendChild(v.root); });
   self.root = root;
-  self.dirty = function () { return parts.some(function (v) { return v.dirty(); }); };
+  self.dirty = anyDirty;
 }
 
 /* ---------- Screens tab ---------- */
@@ -604,11 +645,14 @@ function systemLayout(L) {
     h('h2', null, "This board's address"),
     h('div', { class: 'field' }, h('dl', { class: 'kv' }, h('dt', null, 'Name'), addrName, h('dt', null, 'IP address'), addrIp),
       h('p', { class: 'help' }, 'Either address opens this page from a phone or computer on the same Wi-Fi network as the board. The panel shows both for 10 seconds after the board connects to Wi-Fi at power-on. To show them again, press the button labelled BOOT on the controller board and let go within 1 second. The name is set on the Station tab (Board name on my network).')),
+    h('h2', null, 'Where the data comes from'),
+    h('div', { class: 'field' }, h('p', { class: 'help' }, 'Weather, severe weather alerts, band conditions, space weather, and POTA and DX spots come through the relay: a small internet service run for this board. It collects the public feeds and sends the board a short summary. The board sends the relay only what those feeds need: its location rounded to two decimal places (about 1 km), the units, the spot bands and modes, whether to hide skimmer spots, the parks, call signs and country prefixes to watch for on the Spots tab, and the Stations to watch for on the WSJT-X tab. To check for software updates it also sends the update type and its software version; the update file itself comes from GitHub. It does not send your call sign, your QSO total or the page password. WSJT-X decodes and logged contacts are not sent anywhere.')),
     h('h2', null, 'Software'),
     h('div', { class: 'field' }, h('dl', { class: 'kv' }, h('dt', null, 'Version'), fw, h('dt', null, 'Update type'), ch),
+      h('p', { class: 'help' }, 'Check for update now looks at once for a newer version of the type chosen under Software updates. If there is one, the board downloads it, shows UPDATING on the panel, and restarts with the new version. If the new version does not show a screen and reach the relay within 20 minutes, the board goes back to the version before it.'),
       h('button', { class: 'btn', type: 'button', onclick: function (ev) {
         var b = ev.currentTarget; b.disabled = true;
-        api('POST', '/api/update/check', {}).then(function () { b.disabled = false; toast('Checking for a new version. The board updates itself if there is one.'); }, function () { b.disabled = false; toast('Could not reach the board.', true); });
+        api('POST', '/api/update/check', {}).then(function () { b.disabled = false; toast('Checking for a new version. If there is one, the board installs it and restarts.'); }, function () { b.disabled = false; toast('Could not reach the board.', true); });
       } }, 'Check for update now')),
     L.field('updateChannel'),
     h('h2', null, 'Page password'),
@@ -622,7 +666,7 @@ function systemLayout(L) {
       h('button', { class: 'btn', type: 'button', onclick: function () { file.click(); } }, 'Restore from a backup file'), file),
     h('div', { class: 'field stack' },
       h('div', { class: 'lbl' }, 'Checks'),
-      h('p', { class: 'help' }, 'Demo mode cycles through every screen with sample data. The test pattern lights every dot so you can check the panel. Both are for testing only.'),
+      h('p', { class: 'help' }, 'Demo mode shows every screen in turn with sample data in place of your own. The test pattern shows a fixed picture for checking the panel: a green dot in the top-left corner and a blue one in the top-right, thin and thick line samples, small text, and color bars along the bottom (from the left: red, green, blue, white, amber, yellow, teal, navy). Each one stays on until you tap its button again, use Show on board now on the Screens tab, or restart the board.'),
       toggleBtn('Demo mode', '/api/demo', 'demo'), toggleBtn('Test pattern', '/api/test-pattern', 'testPattern')),
     h('div', { class: 'field stack' },
       h('div', { class: 'lbl' }, 'Restart'),
@@ -722,9 +766,8 @@ function spotsLayout(L) {
     L.general, L.bar
   ];
 }
-function netsLayout(L) {
-  L.bar.classList.add('static');
-  return [h('h2', null, 'Nets'), L.field('list'), L.field('alertMin'), L.general, L.bar];
+function netsLayout(L) {   // no Save button of its own: the one under Contests saves both (CombinedView)
+  return [h('h2', null, 'Nets'), L.field('list'), L.field('alertMin'), L.general];
 }
 function contestsLayout(L) {
   L.bar.classList.add('static');

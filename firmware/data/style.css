@@ -12,6 +12,7 @@ main{max-width:760px;margin:0 auto;padding:0 12px}
 .status{margin:10px 2px 0;color:var(--dim);font-size:16px}
 .status b{color:var(--text);font-weight:600}
 .status .warn{color:var(--amber)}
+.status .relaynote{display:block;margin-top:6px}
 .banner{max-width:736px;margin:8px auto;padding:12px 14px;background:#4a1612;border:2px solid var(--red);border-radius:var(--r);font-size:18px}
 .banner[hidden],.toast[hidden]{display:none}
 .nudge{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:10px 0 0;padding:10px 12px;background:var(--card2);border:2px solid var(--amberd);border-radius:12px;font-size:16px}
