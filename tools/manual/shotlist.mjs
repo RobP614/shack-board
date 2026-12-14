@@ -48,7 +48,7 @@ export const SHOTS = [
   { name: 'main-desktop', w: 1000, h: 762, scale: 1.5, seed: SAMPLE, status: RUNNING },
   // ---- page password
   {
-    name: 'password-set', w: P, h: 602, status: FRESH, tab: 'system',
+    name: 'password-set', w: P, h: 672, status: FRESH, tab: 'system',
     steps: [NOSTICK, `$q('#pwSet').click();`, `$type('#pwInput', 'sample-only');`, `$q('#pwInput').blur();`],
     scrollTo: `$text('h2', 'Page password')`,
     callouts: [
@@ -187,13 +187,22 @@ export const SHOTS = [
   },
   // ---- Display
   {
-    name: 'display-brightness', w: P, h: 733, seed: SAMPLE, status: RUNNING, tab: 'display', steps: [NOSTICK],
+    name: 'display-brightness', w: P, h: 892, seed: SAMPLE, status: RUNNING, tab: 'display', steps: [NOSTICK],
     scrollTo: f('brightDay'),
     callouts: [
       { n: 1, el: `$q('#f_brightDay')`, side: 'left' },
       { n: 2, el: `$q('#f_brightNight')`, side: 'left' },
       { n: 3, el: `$q('#f_quietStart')`, side: 'left' },
       { n: 4, el: `$q('#f_quietEnd')`, side: 'left' },
+    ],
+  },
+  {
+    name: 'display-messages', w: P, h: 820, seed: { ...SAMPLE, display: { customText: ['CLUB NET WEDNESDAY AT 8 PM', '73 TO ALL'] } },
+    status: RUNNING, tab: 'display', steps: [NOSTICK],
+    scrollTo: f('customText'),
+    callouts: [
+      { n: 1, el: `$field('customText').querySelector('.list')`, side: 'left', ay: 26 },
+      { n: 2, el: `$q('#f_scrollSpeed')`, side: 'left' },
     ],
   },
   // ---- chimes
@@ -206,13 +215,12 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'alerts-chimes', w: P, h: 880, seed: SAMPLE, status: RUNNING, tab: 'alerts', steps: [NOSTICK],
+    name: 'alerts-chimes', w: P, h: 700, seed: SAMPLE, status: RUNNING, tab: 'alerts', steps: [NOSTICK],
     scrollTo: `$text('h2', 'Chimes')`,
     callouts: [
       { n: 1, el: `$field('chime').querySelector('.switch')`, side: 'left' },
       { n: 2, el: `$q('#f_volume')`, side: 'left' },
       { n: 3, el: `$text('button', 'Test chime')`, side: 'left' },
-      { n: 4, el: `$field('chimeNightMute').querySelector('.switch')`, side: 'left' },
     ],
   },
   // ---- System tools
@@ -234,7 +242,7 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'system-reset', w: P, h: 312, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
+    name: 'system-reset', w: P, h: 622, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
     scrollTo: `$text('.lbl', 'Factory reset').closest('.field')`,
     callouts: [
       { n: 1, el: `$q('input[placeholder="Type RESET"]')`, side: 'left' },

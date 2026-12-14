@@ -6,6 +6,9 @@ firmware/sim), so the manual shows what the panel shows. Each 64x32 RGB565 frame
 round dot per LED, like the live preview on the setup page. Standard library only (no Pillow).
 
 usage: led.py OUT_DIR [NAME ...]     no names = every frame named in docs/manual/manual.html (img/board/NAME.png)
+
+A name that begins "v2_" is not in frames.json: it is the golden picture assets/mockups/v2/raw/<rest>_raw.png (a true
+64x32 PNG, for example v2_pota_green for the POTA screen with Text color set to Green).
 """
 import base64, json, pathlib, re, struct, sys, zlib
 
@@ -58,6 +61,48 @@ def png(path, width, height, rows):
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
+def read_png(path):
+    """Pixels of an 8-bit RGB or RGBA, non-interlaced PNG as an RGB565 little-endian byte string (as frames.json holds)."""
+    data = pathlib.Path(path).read_bytes()
+    pos, idat, ihdr = 8, b"", None
+    while pos < len(data):
+        n, tag = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + n]
+        if tag == b"IHDR":
+            ihdr = struct.unpack(">IIBBBBB", body)
+        elif tag == b"IDAT":
+            idat += body
+        pos += 12 + n
+    w, h, depth, ctype, _, _, interlace = ihdr
+    if (w, h) != (W, H) or depth != 8 or ctype not in (2, 6) or interlace:
+        sys.exit("led.py: %s is not a 64x32 8-bit RGB PNG" % path)
+    bpp = 3 if ctype == 2 else 4
+    raw, stride = zlib.decompress(idat), w * bpp
+    out, prev = bytearray(), bytearray(stride)
+    for y in range(h):
+        ft, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            if ft == 1:
+                line[i] = (line[i] + a) & 255
+            elif ft == 2:
+                line[i] = (line[i] + b) & 255
+            elif ft == 3:
+                line[i] = (line[i] + ((a + b) >> 1)) & 255
+            elif ft == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        for x in range(w):
+            r, g, bl = line[x * bpp], line[x * bpp + 1], line[x * bpp + 2]
+            v = ((r >> 3) << 11) | ((g >> 2) << 5) | (bl >> 3)
+            out += bytes((v & 255, v >> 8))
+        prev = line
+    return bytes(out)
+
+
 def render(frame_bytes, path):
     rows = []
     for y in range(H):
@@ -87,6 +132,9 @@ def main():
     names = sys.argv[2:]
     if not names:
         names = sorted(set(re.findall(r"img/board/([a-z0-9_]+)\.png", MANUAL.read_text())))
+    for n in names:
+        if n.startswith("v2_") and n not in frames:
+            frames[n] = read_png(ROOT / "assets" / "mockups" / "v2" / "raw" / (n[3:] + "_raw.png"))
     missing = [n for n in names if n not in frames]
     if missing:
         sys.exit("led.py: no such frame in frames.json: " + ", ".join(missing))
