@@ -9,6 +9,7 @@
 #include <atomic>
 
 #include "config.h"
+#include "memory.h"
 #include "net.h"
 #include "ota.h"
 #include "timekeeper.h"
@@ -26,6 +27,7 @@ void dataUnlock() {
   if (mu) xSemaphoreGiveRecursive(mu);
 }
 bool fetchRelayPollGood() { return relayGood; }
+bool fetchRelayFailing() { return polls.load() > 0 && !relayGood; }
 
 // One HTTPS GET of SB_RELAY_BASE + path. Returns the HTTP status (or a negative HTTPClient error) and the body.
 static int relayGet(const char *path, String &body) {
@@ -86,7 +88,9 @@ static void fetchTask(void *) {
       otaNoteGoodPoll();   // rollback gate: one good relay poll
     } else {
       failures++;
-      Serial.printf("fetch: %s failed (%d)\n", req.path, status);
+      char mem[200];
+      memDescribe(mem, sizeof mem);   // TLS out of memory shows as a transport error: log the heap with every failure
+      Serial.printf("fetch: %s failed (%d); %s\n", req.path, status, mem);
     }
   }
 }

@@ -146,7 +146,7 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 
 ## Serial commands
 
-`h` help, `s` status (includes one feeds line: relay URL, polls, failures, each feed's age and last error), `S` health, `d` demo on/off, `t` test card (each press: next page, then off), `w` full-white calibration,
+`h` help, `s` status (includes one feeds line: relay URL, polls, failures, each feed's age and last error, plus the `mem:` and `self-heal:` lines), `S` health (heap, crash and self-heal counters), `d` demo on/off, `t` test card (each press: next page, then off), `w` full-white calibration,
 `+` / `-` brightness (never above the cap), `c` cap and levels, `x` back to normal, `i` I2C scan + RTC,
 `v` version / partition / OTA state, `u` + Enter check for an update (`u!` forces), `W` forget WiFi,
 `R` reboot. Dev builds only: `P` panic reset, `H` hang the loop 40 s (watchdog test).
@@ -179,6 +179,15 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   relay's manifest) within 20 min or it rolls back; a version is given up after 3 installs that never validated.
 - **Crash guard**: 3 abnormal resets in 10 min = safe mode (safe-mode screen; WiFi, setup page and OTA keep running);
   normal again after 30 min without a crash.
+- **Self-heal** (`core/self_heal.*`): WiFi up but every relay poll failing for 15 min, or the largest free
+  internal-RAM block under 20 KB for 10 min, restarts the board cleanly (logbook saved first; a software reset,
+  never counted as a crash). At most one restart per reason per hour, kept in RTC memory across the restart, so a
+  relay that is really down cannot cause a loop. Never during an update download, a pending-verify image or the
+  WiFi portal. The next boot logs `previous restart: self-heal (...)`.
+- **Memory** (`hal/memory.*`): mbedTLS (its 16 KB record buffers) and every ArduinoJson document allocate from PSRAM;
+  the App and the shown frame live in PSRAM too. Internal RAM is left to WiFi, lwIP and task stacks. `s` / `S`
+  print a `mem:` line (internal free, largest block, low-water mark, PSRAM, TLS allocation counters); it is also
+  logged every 10 min and with every failed relay poll, and is in `/api/status` as `heap`.
 - **Watchdog**: 30 s task watchdog; long network calls in the OTA and fetch tasks step off it under a 75 s
   supervised limit.
 

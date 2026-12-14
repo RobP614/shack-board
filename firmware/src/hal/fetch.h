@@ -13,6 +13,7 @@ void fetchBegin(App *app);       // after settings are loaded and WiFi is starte
 void dataLock();
 void dataUnlock();
 bool fetchRelayPollGood();       // the most recent relay poll succeeded (OTA: download only after a good poll)
+bool fetchRelayFailing();        // at least one relay poll was made and the most recent one failed (self-heal)
 void fetchDescribe(char *out, size_t n);   // one line for the serial status
 
 // RAII helper for dataLock / dataUnlock.

@@ -113,6 +113,32 @@ bool crashGuardTick(CrashRecord &r, uint32_t uptimeS) {
   return exited;
 }
 
+void crashNoteHealRestart(CrashRecord &r, uint8_t reason, uint32_t uptimeS) {
+  if (reason < 1 || reason > 2) return;
+  r.aliveS = uptimeS;
+  uint32_t at = r.accumS + uptimeS;
+  r.healAtS[reason - 1] = at ? at : 1;   // 0 means never
+  r.healTotal++;
+  r.healPending = reason;
+  seal(r);
+}
+
+uint32_t crashSinceHealS(const CrashRecord &r, uint8_t reason, uint32_t uptimeS) {
+  if (reason < 1 || reason > 2 || !r.healAtS[reason - 1]) return UINT32_MAX;
+  const uint32_t now = r.accumS + uptimeS;
+  const uint32_t at = r.healAtS[reason - 1];
+  return now >= at ? now - at : 0;
+}
+
+uint8_t crashTakeHealPending(CrashRecord &r) {
+  const uint8_t v = r.healPending;
+  if (v) {
+    r.healPending = 0;
+    seal(r);
+  }
+  return v;
+}
+
 uint32_t crashSafeRemainingS(const CrashRecord &r, uint32_t uptimeS) {
   if (!r.safe) return 0;
   const uint32_t since = r.accumS + uptimeS - lastCrashS(r);

@@ -27,9 +27,11 @@ struct CrashRecord {
   uint8_t nCrash;
   uint8_t safe;                    // 1 = safe mode active
   uint8_t lastReason;              // ResetReason of the last boot
-  uint8_t pad;
+  uint8_t healPending;             // HealReason of a self-heal restart just requested (core/self_heal.h), 0 = none
   uint32_t safeEntries;            // times safe mode was entered since power-on
   uint32_t abnormalTotal;          // abnormal resets since power-on
+  uint32_t healAtS[2];             // accumS-axis time of the last self-heal restart per reason (relay, memory), 0 = never
+  uint32_t healTotal;              // self-heal restarts since power-on (software resets: never counted as crashes)
   uint32_t check;                  // checksum of everything above
 };
 
@@ -50,3 +52,12 @@ CrashBootResult crashGuardBoot(CrashRecord &r, ResetReason reason, uint32_t fwHa
 bool crashGuardTick(CrashRecord &r, uint32_t uptimeS);
 // Seconds of safe mode left (0 if not in safe mode) at this boot's uptime.
 uint32_t crashSafeRemainingS(const CrashRecord &r, uint32_t uptimeS);
+
+// Self-heal restarts (core/self_heal.h). `reason` 1 = relay stuck, 2 = low memory (HealReason values). The record
+// keeps when each last happened on the accumulated-uptime axis, so the hourly limit holds across the restart itself.
+// Note just before ESP.restart(): stamps the time, counts it and sets healPending (read once at the next boot).
+void crashNoteHealRestart(CrashRecord &r, uint8_t reason, uint32_t uptimeS);
+// Seconds since the last self-heal restart for `reason` (UINT32_MAX = never, or not since power-on / new firmware).
+uint32_t crashSinceHealS(const CrashRecord &r, uint8_t reason, uint32_t uptimeS);
+// The self-heal reason of the restart that started this boot (0 = none), cleared on read.
+uint8_t crashTakeHealPending(CrashRecord &r);

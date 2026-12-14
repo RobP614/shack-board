@@ -29,6 +29,7 @@
 #include "core/schema_gen.h"
 #include "core/screens/registry.h"
 #include "core/screens/system.h"
+#include "core/self_heal.h"
 #include "core/semver.h"
 #include "core/settings.h"
 #include "core/timeutil.h"
@@ -1527,6 +1528,13 @@ static void test_api_status_frame_screens_and_actions() {
   pf.st.rssi = -60;
   pf.st.uptimeS = 42;
   pf.st.heapFree = 123456;
+  pf.st.heap.internalFree = 123456;
+  pf.st.heap.internalLargest = 45000;
+  pf.st.heap.internalMin = 30000;
+  pf.st.heap.psramFree = 16000000;
+  pf.st.heap.psramLargest = 15000000;
+  pf.st.heap.tlsInPsram = true;
+  pf.st.selfHealRestarts = 2;
   app.begin(0, false);
   app.tick(0, pf.st.clock);
   JsonDocument d = parse(call(app, pf, "GET", "/api/status").body);
@@ -1544,6 +1552,13 @@ static void test_api_status_frame_screens_and_actions() {
   TEST_ASSERT_FALSE(d["safeMode"].as<bool>());
   TEST_ASSERT_TRUE(d["feeds"].is<JsonObject>());
   TEST_ASSERT_EQUAL(123456, d["heapFree"].as<int>());
+  TEST_ASSERT_EQUAL(123456, d["heap"]["internalFree"].as<int>());
+  TEST_ASSERT_EQUAL(45000, d["heap"]["internalLargest"].as<int>());
+  TEST_ASSERT_EQUAL(30000, d["heap"]["internalMinFree"].as<int>());
+  TEST_ASSERT_EQUAL(16000000, d["heap"]["psramFree"].as<int>());
+  TEST_ASSERT_EQUAL(15000000, d["heap"]["psramLargest"].as<int>());
+  TEST_ASSERT_TRUE(d["heap"]["tlsInPsram"].as<bool>());
+  TEST_ASSERT_EQUAL(2, d["selfHealRestarts"].as<int>());
   // frame: 4096 bytes RGB565 LE of the current frame
   HttpReply r = call(app, pf, "GET", "/api/frame");
   TEST_ASSERT_EQUAL(4096, (int)r.body.size());
@@ -2239,6 +2254,138 @@ static void test_crash_keeps_only_the_newest_crashes() {
   TEST_ASSERT_FALSE(r.safe);
 }
 
+// ---- self-heal restarts
+static HealInputs healIn(uint32_t nowMs, bool wifiUp, bool failing, uint32_t largest = 100000) {
+  HealInputs in;
+  in.nowMs = nowMs;
+  in.wifiUp = wifiUp;
+  in.relayFailing = failing;
+  in.largestInternal = largest;
+  return in;
+}
+
+static void test_self_heal_relay_stuck_after_15_min() {
+  SelfHeal h;
+  const uint32_t t0 = 5000;
+  uint32_t t = t0;
+  for (; t < t0 + HEAL_RELAY_STUCK_MS; t += 1000)
+    TEST_ASSERT_EQUAL((int)HealReason::None, (int)h.update(healIn(t, true, true)));
+  TEST_ASSERT_EQUAL_UINT32(HEAL_RELAY_STUCK_MS - 1000, h.relayStuckForMs(t - 1000));
+  TEST_ASSERT_EQUAL((int)HealReason::RelayStuck, (int)h.update(healIn(t, true, true)));
+  TEST_ASSERT_EQUAL_STRING("relay stuck", healReasonName(HealReason::RelayStuck));
+  TEST_ASSERT_EQUAL_STRING("low memory", healReasonName(HealReason::LowMemory));
+}
+
+static void test_self_heal_good_poll_or_wifi_down_starts_over() {
+  SelfHeal h;
+  uint32_t t = 1000;
+  for (; t < 1000 + HEAL_RELAY_STUCK_MS - 60000; t += 1000) h.update(healIn(t, true, true));
+  h.update(healIn(t, true, false));   // one good poll
+  TEST_ASSERT_EQUAL_UINT32(0, h.relayStuckForMs(t));
+  for (uint32_t end = t + HEAL_RELAY_STUCK_MS - 60000; t < end; t += 1000)
+    TEST_ASSERT_EQUAL((int)HealReason::None, (int)h.update(healIn(t, true, true)));
+  h.update(healIn(t, false, true));   // WiFi dropped: WiFi recovery's business, not ours
+  TEST_ASSERT_EQUAL_UINT32(0, h.relayStuckForMs(t));
+  for (uint32_t end = t + 2 * HEAL_RELAY_STUCK_MS; t < end; t += 1000)   // WiFi stays down: never
+    TEST_ASSERT_EQUAL((int)HealReason::None, (int)h.update(healIn(t, false, true)));
+  // no relay poll at all (every feed switched off): never "failing", never a restart
+  SelfHeal idle;
+  for (uint32_t u = 1000; u < 3 * HEAL_RELAY_STUCK_MS; u += 1000)
+    TEST_ASSERT_EQUAL((int)HealReason::None, (int)idle.update(healIn(u, true, false)));
+}
+
+static void test_self_heal_busy_and_hourly_limit() {
+  SelfHeal h;
+  uint32_t t = 1000;
+  HealInputs in = healIn(t, true, true);
+  in.busy = true;   // OTA download / pending verify / portal: never now
+  for (; t <= 1000 + 2 * HEAL_RELAY_STUCK_MS; t += 1000) {
+    in.nowMs = t;
+    TEST_ASSERT_EQUAL((int)HealReason::None, (int)h.update(in));
+  }
+  in.busy = false;
+  in.nowMs = t;
+  TEST_ASSERT_EQUAL((int)HealReason::RelayStuck, (int)h.update(in));   // at once when the update is done
+  // the last relay restart was 59 min 59 s ago: held, and says so
+  in.sinceRelayHealS = HEAL_MIN_GAP_S - 1;
+  TEST_ASSERT_EQUAL((int)HealReason::None, (int)h.update(in));
+  TEST_ASSERT_TRUE(h.relayHeld());
+  in.sinceRelayHealS = HEAL_MIN_GAP_S;
+  TEST_ASSERT_EQUAL((int)HealReason::RelayStuck, (int)h.update(in));
+  // the memory limit is separate
+  in.sinceMemHealS = 0;
+  TEST_ASSERT_EQUAL((int)HealReason::RelayStuck, (int)h.update(in));
+}
+
+static void test_self_heal_low_memory_for_10_min() {
+  SelfHeal h;
+  uint32_t t = 1000;
+  for (; t < 1000 + HEAL_LOW_MEM_MS - 120000; t += 1000)
+    TEST_ASSERT_EQUAL((int)HealReason::None, (int)h.update(healIn(t, true, false, HEAL_LOW_BLOCK_BYTES - 1)));
+  h.update(healIn(t, true, false, HEAL_LOW_BLOCK_BYTES));   // one sample at the limit: starts over
+  TEST_ASSERT_EQUAL_UINT32(0, h.lowMemForMs(t));
+  t += 1000;
+  const uint32_t start = t;
+  for (; t < start + HEAL_LOW_MEM_MS; t += 1000)
+    TEST_ASSERT_EQUAL((int)HealReason::None, (int)h.update(healIn(t, false, false, 4000)));   // WiFi state irrelevant
+  TEST_ASSERT_EQUAL((int)HealReason::LowMemory, (int)h.update(healIn(t, false, false, 4000)));
+  HealInputs in = healIn(t, false, false, 4000);
+  in.sinceMemHealS = 600;   // restarted for memory 10 min ago: held
+  TEST_ASSERT_EQUAL((int)HealReason::None, (int)h.update(in));
+  TEST_ASSERT_TRUE(h.memHeld());
+  // both due: memory first
+  SelfHeal both;
+  uint32_t u = 1000;
+  for (; u < 1000 + HEAL_RELAY_STUCK_MS; u += 1000) both.update(healIn(u, true, true, 4000));
+  TEST_ASSERT_EQUAL((int)HealReason::LowMemory, (int)both.update(healIn(u, true, true, 4000)));
+}
+
+// The relay is down for good: the board restarts once, then at most once an hour, across the restarts themselves,
+// and the restarts never count as crashes.
+static void test_self_heal_relay_down_restarts_at_most_hourly() {
+  CrashRecord r = freshRecord();
+  bootAfter(r, 0, ResetReason::Software);
+  TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, crashSinceHealS(r, 1, 0));
+  int restarts = 0;
+  uint32_t totalS = 0, lastRestartAtS = 0;
+  for (int boot = 0; boot < 6; boot++) {
+    SelfHeal h;
+    uint32_t up = 0;
+    HealReason why = HealReason::None;
+    for (up = 1; up < 4 * 3600 && why == HealReason::None; up++) {
+      crashGuardTick(r, up);
+      HealInputs in = healIn(up * 1000, true, true);
+      in.sinceRelayHealS = crashSinceHealS(r, 1, up);
+      in.sinceMemHealS = crashSinceHealS(r, 2, up);
+      why = h.update(in);
+    }
+    TEST_ASSERT_EQUAL((int)HealReason::RelayStuck, (int)why);
+    up--;
+    if (restarts) TEST_ASSERT_TRUE(totalS + up - lastRestartAtS >= HEAL_MIN_GAP_S);
+    else TEST_ASSERT_EQUAL_UINT32(1 + HEAL_RELAY_STUCK_MS / 1000, up);   // the first one 15 min after the first failure
+    crashNoteHealRestart(r, (uint8_t)why, up);
+    totalS += up;
+    lastRestartAtS = totalS;
+    restarts++;
+    const CrashBootResult b = crashGuardBoot(r, ResetReason::Software, FW_A);   // ESP.restart()
+    TEST_ASSERT_FALSE(b.abnormal);
+    TEST_ASSERT_FALSE(b.safe);
+    TEST_ASSERT_EQUAL(0, b.recentCrashes);
+    TEST_ASSERT_EQUAL((int)HealReason::RelayStuck, (int)crashTakeHealPending(r));
+    TEST_ASSERT_EQUAL(0, (int)crashTakeHealPending(r));   // read once
+    TEST_ASSERT_TRUE(crashRecordValid(r));
+  }
+  TEST_ASSERT_EQUAL_UINT32(6, r.healTotal);
+  TEST_ASSERT_EQUAL_UINT32(0, r.abnormalTotal);
+  // a crash in between does not reset the hourly limit; a power cycle does
+  crashNoteHealRestart(r, 1, 100);
+  bootAfter(r, 100, ResetReason::Panic);
+  TEST_ASSERT_TRUE(crashSinceHealS(r, 1, 10) < HEAL_MIN_GAP_S);
+  bootAfter(r, 10, ResetReason::PowerOn);
+  TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, crashSinceHealS(r, 1, 0));
+  TEST_ASSERT_EQUAL_UINT32(0, r.healTotal);
+}
+
 // ---- watchdog supervision of blocked tasks
 static void test_block_guard() {
   BlockGuard g;
@@ -2609,6 +2756,11 @@ int main() {
   RUN_TEST(test_crash_safe_mode_ends_after_30_min_without_crash);
   RUN_TEST(test_crash_crash_in_safe_mode_restarts_the_30_minutes);
   RUN_TEST(test_crash_keeps_only_the_newest_crashes);
+  RUN_TEST(test_self_heal_relay_stuck_after_15_min);
+  RUN_TEST(test_self_heal_good_poll_or_wifi_down_starts_over);
+  RUN_TEST(test_self_heal_busy_and_hourly_limit);
+  RUN_TEST(test_self_heal_low_memory_for_10_min);
+  RUN_TEST(test_self_heal_relay_down_restarts_at_most_hourly);
   RUN_TEST(test_block_guard);
   RUN_TEST(test_wifi_recovery_reconnect_schedule);
   RUN_TEST(test_wifi_recovery_restart_after_15_min);

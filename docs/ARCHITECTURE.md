@@ -114,7 +114,7 @@ Keys for later phases exist with their defaults now so the file never needs a br
 | POST | /api/settings | full or partial settings JSON (deep-merged); reply `{ok, errors:[{key,msg}], settings}`; applied live |
 | GET | /api/schema | `{section:{key:{label,type,default,help,...}}}` (shape below): the setup page builds forms from this |
 | GET | /api/screens | `[{id,title,tier,defaultDwell,optionsSchema,available}]` |
-| GET | /api/status | `{fw, channel, uptimeS, wifi:{ssid,rssi,ip}, time:{source:"ntp"/"rtc"/"none", epoch}, screen, demo, safeMode, feeds:{}, wsjtx:{}, heapFree}` (wsjtx: section 9) |
+| GET | /api/status | `{fw, channel, uptimeS, wifi:{ssid,rssi,ip}, time:{source:"ntp"/"rtc"/"none", epoch}, screen, demo, safeMode, feeds:{}, wsjtx:{}, heapFree, heap:{internalFree, internalLargest, internalMinFree, psramFree, psramLargest, tlsInPsram}, selfHealRestarts}` (heapFree = heap.internalFree, kept for older pages) (wsjtx: section 9) |
 | GET | /api/frame | 4096 bytes: 64x32 RGB565 little-endian, row-major |
 | POST | /api/screen/:id/show | shows that screen now for its dwell, then resumes rotation |
 | POST | /api/demo | `{on: bool}` |

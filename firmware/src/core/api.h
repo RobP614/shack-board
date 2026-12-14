@@ -16,12 +16,21 @@ struct HttpReply {
   std::vector<std::pair<std::string, std::string>> headers;
 };
 
+// Heap figures (bytes) for /api/status "heap" (the board; 0 in the simulator).
+struct HeapStatus {
+  uint32_t internalFree = 0, internalLargest = 0, internalMin = 0;   // internal RAM: free, largest block, low-water mark
+  uint32_t psramFree = 0, psramLargest = 0;
+  bool tlsInPsram = false;   // mbedTLS allocations go to PSRAM (hal/memory.h)
+};
+
 struct PlatformStatus {
   bool wifiUp = false;
   std::string ssid, ip;
   int rssi = 0;
   uint32_t uptimeS = 0;
-  uint32_t heapFree = 0;
+  uint32_t heapFree = 0;      // internal RAM free (= heap.internalFree; kept for older pages)
+  HeapStatus heap;
+  uint32_t selfHealRestarts = 0;   // since power-on (core/self_heal.h)
   bool safeMode = false;
   Clock clock;
   std::string wsjtxListen;   // what the WSJT-X listener is bound to ("224.0.0.1:2237"), "" = not listening

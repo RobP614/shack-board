@@ -20,6 +20,7 @@
 #include "hal/display.h"
 #include "hal/fetch.h"
 #include "hal/health.h"
+#include "hal/memory.h"
 #include "hal/net.h"
 #include "hal/ota.h"
 #include "hal/rtc.h"
@@ -36,8 +37,18 @@
 // The Arduino loop task defaults to 8 KB of stack; settings validation, JSON and rendering need more headroom.
 SET_LOOP_TASK_STACK_SIZE(24 * 1024);
 
-static App app;
-static Frame shown;              // what is on the panel now (present only on change)
+// The App (~31 KB: settings, two DataStores, the frame) and the shown frame live in PSRAM, not in static internal RAM:
+// internal RAM is for WiFi, lwIP and the task stacks. memBegin() first, so the App's JsonDocuments (settings) are
+// built with the PSRAM allocator and TLS never touches internal RAM. Constructed here, during static
+// initialisation (PSRAM is already on the heap then); nothing here is used by DMA or an ISR.
+static App &makeApp() {
+  memBegin();
+  App *a = psramNew<App>();
+  if (!a) abort();   // cannot happen at boot (both heaps empty); a reset is the only way on
+  return *a;
+}
+static App &app = makeApp();
+static Frame &shown = *psramNew<Frame>();   // what is on the panel now (present only on change)
 static bool haveShown = false;
 static bool displayOk = false;
 static uint32_t lastTickMs = 0;
@@ -75,6 +86,14 @@ class BoardPlatform : public Platform {
     st.rssi = st.wifiUp ? WiFi.RSSI() : 0;
     st.uptimeS = healthUptimeS();
     st.heapFree = ESP.getFreeHeap();
+    const MemStats m = memStats();
+    st.heap.internalFree = m.internalFree;
+    st.heap.internalLargest = m.internalLargest;
+    st.heap.internalMin = m.internalMin;
+    st.heap.psramFree = m.psramFree;
+    st.heap.psramLargest = m.psramLargest;
+    st.heap.tlsInPsram = memTlsInPsram();
+    st.selfHealRestarts = healthSelfHealRestarts();
     st.safeMode = healthSafeMode();
     st.clock = timeNow();
     st.wsjtxListen = wsjtxUdpListen();
@@ -215,6 +234,10 @@ static void printStatus() {
                 audioLastError(), s.volume, s.chime ? "on" : "off");
   Serial.printf("call=%s tz=%s web=%s uptime=%us heap=%u\n", s.call.c_str(), s.tz.c_str(),
                 webRunning() ? "on" : "off", (unsigned)healthUptimeS(), (unsigned)ESP.getFreeHeap());
+  memDescribe(fb, sizeof fb);
+  Serial.println(fb);
+  healthDescribeSelfHeal(fb, sizeof fb);
+  Serial.println(fb);
 }
 
 static void showCalibration() {
@@ -432,6 +455,21 @@ static void drawFrame(uint32_t now) {
   presentIfChanged();
 }
 
+// Self-heal (core/self_heal.h): WiFi up but no good relay poll for 15 min, or internal RAM fragmented for 10 min.
+// A clean software restart (settings are on flash; the logbook is saved first); never counted as a crash.
+static void selfHeal(uint32_t now) {
+  const bool busy = otaUpdating(nullptr) || otaPendingVerify() || netPortalOpen();
+  const HealReason why = healthSelfHealCheck(now, netConnected(), fetchRelayFailing(), busy);
+  if (why == HealReason::None) return;
+  char mem[200];
+  memDescribe(mem, sizeof mem);
+  Serial.printf("self-heal: restarting (%s); %s\n", healReasonName(why), mem);
+  saveLogbookIfDirty();
+  Serial.flush();
+  delay(100);
+  ESP.restart();
+}
+
 static void runPendingActions(uint32_t now) {
   if (updateCheckRequested) {
     updateCheckRequested = false;
@@ -459,6 +497,7 @@ void setup() {
   delay(1500);     // give the USB-CDC host a moment to attach so the banner is seen
   printBanner();
   healthLogBoot();
+  memLogBoot();    // mbedTLS + JSON in PSRAM (installed during static init, before the App); heap figures
 
   displayOk = displayBegin();
   // No panel is no reason to stop: WiFi, the setup page and OTA keep working, so a fix can still arrive.
@@ -482,7 +521,8 @@ void setup() {
   fetchBegin(&app);         // relay feeds on core 0 (polls once WiFi is up)
   wsjtxUdpBegin();          // WSJT-X UDP queue (the listener starts in the loop once WiFi is up)
 
-  app.begin(millis(), !healthSafeMode());   // the power-on greeting plays first (not in safe mode)
+  // The power-on greeting plays first (not in safe mode, not after a self-heal restart: that one should go unnoticed).
+  app.begin(millis(), !healthSafeMode() && !healthBootAfterSelfHeal());
   if (SB_DEMO && !healthSafeMode()) app.setDemo(true, millis());
   drawFrame(millis());
 }
@@ -503,6 +543,7 @@ void loop() {
   wsjtxUdpLoop(app);   // WSJT-X datagrams -> core, under the data lock
   saveLogbookIfDirty();
   runPendingActions(now);
+  selfHeal(now);
   if (!calibrating && now - lastTickMs >= TICK_MS) {
     lastTickMs = now;
     drawFrame(now);

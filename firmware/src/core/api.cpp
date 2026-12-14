@@ -1,6 +1,7 @@
 #include "api.h"
 
 #include <ArduinoJson.h>
+#include "json_alloc.h"
 #include <string.h>
 
 #include "base64.h"
@@ -16,14 +17,14 @@ static HttpReply jsonReply(const JsonDocument &doc, int status = 200) {
 }
 
 static HttpReply error(int status, const char *msg) {
-  JsonDocument d;
+  JsonDocument d(jsonAllocator());
   d["ok"] = false;
   d["error"] = msg;
   return jsonReply(d, status);
 }
 
 static HttpReply okReply() {
-  JsonDocument d;
+  JsonDocument d(jsonAllocator());
   d["ok"] = true;
   return jsonReply(d);
 }
@@ -63,19 +64,19 @@ static HttpReply applySettings(App &app, Platform &pf, const std::string &body, 
     app.logbook.onSettingsApplied(before, app.settings.get());
     pf.settingsApplied(before, app.settings.get());
   }
-  JsonDocument d;
+  JsonDocument d(jsonAllocator());
   d["ok"] = r.ok && saved;
   SettingsErrors errs = r.errors;
   if (!saved) errs.push_back({"", "The board could not save the settings to its memory. They apply until a restart."});
   addErrors(d, errs);
-  JsonDocument s;
+  JsonDocument s(jsonAllocator());
   deserializeJson(s, app.settings.toJson(SettingsJson::Masked));
   d["settings"] = s.as<JsonVariantConst>();
   return jsonReply(d);
 }
 
 static bool bodyFlag(const std::string &body, const char *key, bool &out) {
-  JsonDocument d;
+  JsonDocument d(jsonAllocator());
   if (deserializeJson(d, body) || !d[key].is<bool>()) return false;
   out = d[key].as<bool>();
   return true;
@@ -109,7 +110,7 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     const PlatformStatus st = pf.status();
     ScreenCtx ctx{app.settings.get(), st.clock, app.data, 0, false};
     ctx.nowMs = nowMs;
-    JsonDocument d;
+    JsonDocument d(jsonAllocator());
     JsonArray a = d.to<JsonArray>();
     size_t n;
     const ScreenDef *const *all = allScreens(n);
@@ -126,7 +127,7 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
   }
   if (get && path == "/api/status") {
     const PlatformStatus st = pf.status();
-    JsonDocument d;
+    JsonDocument d(jsonAllocator());
     d["fw"] = FW_VERSION;
     d["channel"] = app.settings.get().updateChannel;
     d["uptimeS"] = st.uptimeS;
@@ -141,12 +142,12 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     d["demo"] = app.demo();
     d["testPattern"] = app.testPattern();
     d["safeMode"] = st.safeMode;
-    JsonDocument feeds;
+    JsonDocument feeds(jsonAllocator());
     if (deserializeJson(feeds, feedsStatusJson(app.settings.get(), app.data, st.clock.valid() ? st.clock.epoch : 0)) ||
         !feeds.is<JsonObject>())
       feeds.to<JsonObject>();
     d["feeds"] = feeds.as<JsonVariantConst>();
-    JsonDocument wj;
+    JsonDocument wj(jsonAllocator());
     if (deserializeJson(wj, wsjtxStatusJson(app.settings.get(), app.data.wsjtx, nowMs, st.wsjtxListen)) ||
         !wj.is<JsonObject>())
       wj.to<JsonObject>();
@@ -167,6 +168,14 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     au["ok"] = st.audioOk;
     au["lastError"] = st.audioError;
     d["heapFree"] = st.heapFree;
+    JsonObject hp = d["heap"].to<JsonObject>();
+    hp["internalFree"] = st.heap.internalFree;
+    hp["internalLargest"] = st.heap.internalLargest;
+    hp["internalMinFree"] = st.heap.internalMin;
+    hp["psramFree"] = st.heap.psramFree;
+    hp["psramLargest"] = st.heap.psramLargest;
+    hp["tlsInPsram"] = st.heap.tlsInPsram;
+    d["selfHealRestarts"] = st.selfHealRestarts;
     return jsonReply(d);
   }
   if (get && path == "/api/frame") {
@@ -189,7 +198,7 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     if (!bodyFlag(body, "on", on)) return error(400, "Send {\"on\": true} or {\"on\": false}.");
     if (path == "/api/demo") app.setDemo(on, nowMs);
     else app.setTestPattern(on);
-    JsonDocument d;
+    JsonDocument d(jsonAllocator());
     d["ok"] = true;
     d["on"] = on;
     return jsonReply(d);
@@ -202,14 +211,14 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
   }
   if (post && path == "/api/update/check") {
     pf.requestUpdateCheck();
-    JsonDocument d;
+    JsonDocument d(jsonAllocator());
     d["started"] = true;
     return jsonReply(d);
   }
   if (post && path == "/api/chime-test") {
     int vol = app.settings.get().volume;   // no body / {} = the saved volume; {"volume":N} tries N without saving it
     if (!body.empty()) {
-      JsonDocument d;
+      JsonDocument d(jsonAllocator());
       if (deserializeJson(d, body)) return error(400, "Send {\"volume\": 0 to 100}, or nothing to use the saved volume.");
       if (!d["volume"].isNull()) {
         if (!d["volume"].is<int>() || d["volume"].is<bool>() || d["volume"].as<int>() < 0 || d["volume"].as<int>() > 100)
@@ -225,7 +234,7 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     return okReply();
   }
   if (post && path == "/api/factory-reset") {
-    JsonDocument d;
+    JsonDocument d(jsonAllocator());
     if (deserializeJson(d, body) || !d["confirm"].is<const char *>() || strcmp(d["confirm"].as<const char *>(), "RESET"))
       return error(400, "To erase everything, send {\"confirm\": \"RESET\"}.");
     pf.requestFactoryReset();
