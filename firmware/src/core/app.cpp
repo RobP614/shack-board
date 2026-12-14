@@ -30,12 +30,32 @@ bool App::showNow(const char *id, uint32_t nowMs) {
   return true;
 }
 
-// Priority: OTA progress > test pattern (asked for over USB, e.g. first light before WiFi) > WiFi setup > safe mode > demo > no-WiFi notice (4 s a minute) > rotation.
+void App::showAddress(uint32_t nowMs, const char *host, const char *ip) {
+  addressHost_ = host ? host : "";
+  addressIp_ = ip ? ip : "";
+  addressPending_ = true;
+  addressOn_ = false;
+  addressSince_ = nowMs;
+}
+
+// Priority: BOOT held (reset countdown, RESETTING) > OTA progress > test pattern (asked for over USB, e.g. first light
+// before WiFi) > WiFi setup > safe mode > demo > setup page address (alerts first) > no-WiFi notice (4 s a minute) >
+// rotation.
 void App::tick(uint32_t nowMs, const Clock &clock) {
   const Settings &s = settings.get();
   if (overlayChanged_) {
     overlayChanged_ = false;
     overlaySince_ = nowMs;
+  }
+  if (overlay_ == Overlay::Resetting) {
+    renderResetting(frame);
+    screenId_ = "resetting";
+    return;
+  }
+  if (overlay_ == Overlay::BootHold) {
+    renderBootHold(frame, value_, BOOT_HOLD_MS);
+    screenId_ = "boot-hold";
+    return;
   }
   if (overlay_ == Overlay::Updating) {
     renderUpdating(frame, (int)value_);
@@ -78,6 +98,18 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
   ScreenCtx ctx{s, clock, data, p.msInScreen, false};
   ctx.page = p.page;
   ctx.nowMs = nowMs;
+  if (addressPending_ && !rotation_.booting()) {   // after the power-on greeting
+    addressPending_ = false;
+    addressOn_ = true;
+    addressSince_ = nowMs;
+  }
+  if (addressOn_ && nowMs - addressSince_ >= ADDRESS_SHOW_MS) addressOn_ = false;
+  if (addressOn_ && p.def->tier != Tier::Alert) {
+    const char *host = addressHost_.c_str();
+    renderAddress(frame, addressPage(nowMs - addressSince_, host), host, addressIp_.c_str());
+    screenId_ = "address";
+    return;
+  }
   if (overlay_ == Overlay::NoWifi && noWifiNoticeDue(value_)) {
     renderNoWifi(frame, value_);
     screenId_ = "no-wifi";

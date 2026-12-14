@@ -547,8 +547,12 @@ function ScreensView() {
 function systemLayout(L) {
   var st = S.status || {};
   L.bar.classList.add('static');
-  var fw = h('dd', { id: 'sysFw' }), ch = h('dd', { id: 'sysCh' });
-  function paint(s) { fw.textContent = 'v' + (s.fw || '?'); ch.textContent = s.channel === 'beta' ? 'Beta (test versions)' : 'Stable'; }
+  var fw = h('dd', { id: 'sysFw' }), ch = h('dd', { id: 'sysCh' }), addrName = h('dd'), addrIp = h('dd');
+  function paint(s) {
+    fw.textContent = 'v' + (s.fw || '?'); ch.textContent = s.channel === 'beta' ? 'Beta (test versions)' : 'Stable';
+    addrName.textContent = 'http://' + ((S.settings.station && S.settings.station.hostname) || 'w2mxl') + '.local';
+    addrIp.textContent = (s.wifi && s.wifi.ip) ? 'http://' + s.wifi.ip : 'not connected';
+  }
   paint(st);
   var cb = function (s) { if (fw.isConnected) paint(s); else statusListeners.splice(statusListeners.indexOf(cb), 1); };
   statusListeners.push(cb);
@@ -597,6 +601,9 @@ function systemLayout(L) {
   resetIn.addEventListener('input', function () { resetBtn.disabled = resetIn.value.trim() !== 'RESET'; });
 
   return [
+    h('h2', null, "This board's address"),
+    h('div', { class: 'field' }, h('dl', { class: 'kv' }, h('dt', null, 'Name'), addrName, h('dt', null, 'IP address'), addrIp),
+      h('p', { class: 'help' }, 'Either address opens this page from a phone or computer on the same Wi-Fi network as the board. The panel shows both for 10 seconds after the board connects to Wi-Fi at power-on. To show them again, press the button labelled BOOT on the controller board and let go within 1 second. The name is set on the Station tab (Board name on my network).')),
     h('h2', null, 'Software'),
     h('div', { class: 'field' }, h('dl', { class: 'kv' }, h('dt', null, 'Version'), fw, h('dt', null, 'Update type'), ch),
       h('button', { class: 'btn', type: 'button', onclick: function (ev) {

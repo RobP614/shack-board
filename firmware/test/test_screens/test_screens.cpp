@@ -17,6 +17,7 @@
 #include "../wsjtx_builder.h"
 #include "../screen_util.h"
 #include "core/app.h"
+#include "core/boot_button.h"
 #include "core/colors.h"
 #include "core/demo.h"
 #include "core/rotation.h"
@@ -700,6 +701,20 @@ static void test_every_frame_passes_the_bold_check() {
       assertBold(f, "updating");
       assertEdges(f, "updating", false);
     }
+    for (const char *ip : {"192.168.1.50", "10.0.0.2", "192.168.100.200", "255.255.255.255"})
+      for (int p = 0; p < 2; p++) {
+        renderAddress(f, p, "w2mxl", ip);
+        assertBold(f, "address");
+        assertEdges(f, "address", false);
+      }
+    for (uint32_t held = 1000; held <= 5000; held += 250) {
+      renderBootHold(f, held, 5000);
+      assertBold(f, "boot hold");
+      assertEdges(f, "boot hold", false);
+    }
+    renderResetting(f);
+    assertBold(f, "resetting");
+    assertEdges(f, "resetting", false);
     frames += 16;
   }
   TEST_ASSERT_TRUE(frames > 300);
@@ -795,6 +810,28 @@ static void test_wsjtx_mockups() {
   assertFrameEquals(EXPECTED_updating_1, f, "updating 1 (2 px fill)");
   renderUpdating(f, 100);
   assertFrameEquals(EXPECTED_updating_100, f, "updating 100");
+  renderAddress(f, 0, "w2mxl", "192.168.1.50");
+  assertFrameEquals(EXPECTED_address, f, "address page 1 (name in upper case)");
+  renderAddress(f, 1, "w2mxl", "192.168.1.50");
+  assertFrameEquals(EXPECTED_address_p2, f, "address page 2");
+  renderAddress(f, 0, "shack-2", "192.168.100.200");
+  assertFrameEquals(EXPECTED_address_split, f, "address other name");
+  renderAddress(f, 1, "shack-2", "192.168.100.200");
+  assertFrameEquals(EXPECTED_address_split_p2, f, "address: IP split after its second dot");
+  renderBootHold(f, 2000, 5000);
+  assertFrameEquals(EXPECTED_boot_hold, f, "boot hold 3 s left");
+  renderBootHold(f, 1000, 5000);
+  assertFrameEquals(EXPECTED_boot_hold_4, f, "boot hold 4 s left");
+  renderBootHold(f, 4999, 5000);
+  assertFrameEquals(EXPECTED_boot_hold_1, f, "boot hold 1 s left");
+  renderResetting(f);
+  assertFrameEquals(EXPECTED_resetting, f, "resetting");
+  // the name page is left out when the name does not fit a row (a cut name would be a wrong address)
+  TEST_ASSERT_TRUE(addressNameFits("w2mxl"));
+  TEST_ASSERT_FALSE(addressNameFits("my-shack-board"));
+  TEST_ASSERT_EQUAL(0, addressPage(0, "w2mxl"));
+  TEST_ASSERT_EQUAL(1, addressPage(ADDRESS_PAGE_MS, "w2mxl"));
+  TEST_ASSERT_EQUAL(1, addressPage(0, "my-shack-board"));
   char a[24], b[24];
   TEST_ASSERT_EQUAL(2, splitName("W2MXL-BOARD", a, b));
   TEST_ASSERT_EQUAL_STRING("W2MXL-", a);
@@ -1200,6 +1237,82 @@ static void test_rotation_live_tier() {
 }
 
 // ---------------------------------------------------------------- rotation and demo
+// BOOT button: short press, hold with countdown, release early, reset once.
+static void test_boot_button() {
+  BootButton b(5000, 1000);
+  TEST_ASSERT_TRUE(b.update(0, false) == BootAction::None);
+  // a bounce shorter than the debounce does nothing
+  b.update(100, true);
+  TEST_ASSERT_TRUE(b.update(110, false) == BootAction::None);
+  // short press
+  b.update(200, true);
+  TEST_ASSERT_FALSE(b.counting());
+  TEST_ASSERT_TRUE(b.update(500, false) == BootAction::ShortPress);
+  // held past 1 s: the countdown; let go at 3 s: nothing happens
+  b.update(1000, true);
+  b.update(1999, true);
+  TEST_ASSERT_FALSE(b.counting());
+  b.update(2000, true);
+  TEST_ASSERT_TRUE(b.counting());
+  TEST_ASSERT_EQUAL_UINT32(1000, b.heldMs());
+  TEST_ASSERT_TRUE(b.update(4000, false) == BootAction::None);
+  TEST_ASSERT_FALSE(b.counting());
+  // held 5 s: Reset, once
+  b.update(10000, true);
+  TEST_ASSERT_TRUE(b.update(14999, true) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(15000, true) == BootAction::Reset);
+  TEST_ASSERT_FALSE(b.counting());
+  TEST_ASSERT_TRUE(b.update(16000, true) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(17000, false) == BootAction::None);
+}
+
+// The App's address screen: waits for the power-on greeting, 10 s, two pages, gives way to alerts. BOOT overlays.
+static void test_app_address_and_boot_hold() {
+  const Clock c = clockAt(T_WX);
+  {
+    App app;
+    app.begin(0, true);   // greeting first
+    app.showAddress(0, "w2mxl", "192.168.1.50");
+    app.tick(0, c);
+    TEST_ASSERT_EQUAL_STRING("boot", app.screenId().c_str());
+    const uint32_t end = bootDurationMs(app.settings.get());
+    app.tick(end, c);   // greeting over: the address starts now
+    TEST_ASSERT_EQUAL_STRING("address", app.screenId().c_str());
+    assertFrameEquals(EXPECTED_address, app.frame, "app address page 1");
+    app.tick(end + ADDRESS_PAGE_MS, c);
+    assertFrameEquals(EXPECTED_address_p2, app.frame, "app address page 2");
+    app.tick(end + ADDRESS_SHOW_MS - 1, c);
+    TEST_ASSERT_EQUAL_STRING("address", app.screenId().c_str());
+    app.tick(end + ADDRESS_SHOW_MS, c);
+    TEST_ASSERT_EQUAL_STRING("clock", app.screenId().c_str());
+    TEST_ASSERT_FALSE(app.addressShowing());
+  }
+  {
+    App app;
+    const char *j = "{\"station\":{\"grid\":\"FN20\"}}";
+    TEST_ASSERT_TRUE(app.settings.post(j, strlen(j)).ok);
+    app.begin(0, false);
+    app.showAddress(0, "w2mxl", "192.168.1.50");
+    app.tick(0, c);
+    TEST_ASSERT_EQUAL_STRING("address", app.screenId().c_str());
+    feed(app.data, FEED_ALERTS, SIM_ALERTS_MOCKUP, T_WX);   // a severe weather alert comes first
+    app.tick(1000, c);
+    TEST_ASSERT_EQUAL_STRING("severe", app.screenId().c_str());
+    // BOOT held: the countdown over everything, then RESETTING; let go before 5 s: back to the screen
+    app.setOverlay(Overlay::BootHold, 2000);
+    app.tick(1100, c);
+    TEST_ASSERT_EQUAL_STRING("boot-hold", app.screenId().c_str());
+    assertFrameEquals(EXPECTED_boot_hold, app.frame, "app boot hold");
+    app.setOverlay(Overlay::None);
+    app.tick(1200, c);
+    TEST_ASSERT_EQUAL_STRING("severe", app.screenId().c_str());
+    app.setOverlay(Overlay::Resetting);
+    app.tick(1300, c);
+    TEST_ASSERT_EQUAL_STRING("resetting", app.screenId().c_str());
+    assertFrameEquals(EXPECTED_resetting, app.frame, "app resetting");
+  }
+}
+
 static void test_alert_screens_first_and_interrupt() {
   SettingsStore st;
   const char *j = "{\"station\":{\"grid\":\"FN20\"}}";
@@ -1349,6 +1462,8 @@ int main() {
   RUN_TEST(test_night_sky_rules);
   RUN_TEST(test_every_frame_passes_the_bold_check);
   RUN_TEST(test_alert_screens_first_and_interrupt);
+  RUN_TEST(test_boot_button);
+  RUN_TEST(test_app_address_and_boot_hold);
   RUN_TEST(test_screen_registry_and_demo);
   RUN_TEST(test_wsjtx_mockups);
   RUN_TEST(test_wsjtx_full_path);

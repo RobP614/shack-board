@@ -13,7 +13,8 @@
 
 // WifiSetup: the portal is open. NoWifi: the saved network is down (value = how long, ms); the notice takes the panel
 // for 4 s a minute (screens/system.h), the rotation runs in between. SafeMode: crash guard. Updating: value = percent.
-enum class Overlay : uint8_t { None, WifiSetup, NoWifi, SafeMode, Updating };
+// BootHold: BOOT is being held (value = ms held; the reset countdown). Resetting: BOOT was held long enough.
+enum class Overlay : uint8_t { None, WifiSetup, NoWifi, SafeMode, Updating, BootHold, Resetting };
 
 class App {
  public:
@@ -54,8 +55,14 @@ class App {
     value_ = value;
   }
   Overlay overlay() const { return overlay_; }
+  // The setup page address (screens/system.h renderAddress) for ADDRESS_SHOW_MS: after WiFi connects at power-on and
+  // on a short BOOT press. `host` is the bare name ("w2mxl"). It waits for the power-on greeting to finish and gives
+  // way to alert screens (the address keeps counting down under them).
+  void showAddress(uint32_t nowMs, const char *host, const char *ip);
+  bool addressShowing() const { return addressOn_; }
 
-  // Id of what is on the panel ("clock", "boot", "test", "wifi-setup", "no-wifi", "safe-mode", "updating").
+  // Id of what is on the panel ("clock", "boot", "test", "wifi-setup", "no-wifi", "safe-mode", "updating", "address",
+  // "boot-hold", "resetting").
   const std::string &screenId() const { return screenId_; }
   // Day/night brightness target from the settings and the clock (1..BRIGHTNESS_CAP).
   uint8_t brightnessTarget(const Clock &clock) const;
@@ -70,5 +77,8 @@ class App {
   uint32_t value_ = 0;
   bool overlayChanged_ = false;
   uint32_t overlaySince_ = 0;   // millis() when the current overlay started (WiFi setup pages)
+  bool addressPending_ = false, addressOn_ = false;
+  uint32_t addressSince_ = 0;
+  std::string addressHost_, addressIp_;
   std::string screenId_ = "boot";
 };

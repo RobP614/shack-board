@@ -13,6 +13,7 @@
 #include "config.h"
 #include "core/api.h"
 #include "core/app.h"
+#include "core/boot_button.h"
 #include "core/brightness.h"
 #include "core/chime.h"
 #include "core/screens/system.h"
@@ -29,6 +30,7 @@
 #include "hal/watchdog.h"
 #include "hal/web.h"
 #include "hal/wsjtx_udp.h"
+#include "pins.h"
 
 #ifndef SB_DEMO
 #define SB_DEMO 0   // -DSB_DEMO=1 boots straight into demo mode (pio env "demo")
@@ -63,6 +65,12 @@ static uint8_t calLevel = CAL_START;
 static BrightnessFader fader;
 static bool faderStarted = false;
 static bool manualBrightness = false;
+
+// BOOT button (core/boot_button.h): a short press shows the setup page address again; held, a countdown, then the
+// WiFi + page password reset (bootResetAtMs: when RESETTING has been up long enough).
+static BootButton bootButton(BOOT_HOLD_MS, BOOT_SHORT_MAX_MS);
+static uint32_t bootResetAtMs = 0;
+static bool addressShownAtBoot = false;
 
 // Requests from the API, acted on in the loop after the reply has gone out.
 static uint32_t rebootAtMs = 0, factoryResetAtMs = 0;
@@ -126,7 +134,7 @@ class BoardPlatform : public Platform {
 static BoardPlatform platform;
 
 // BOOT held 5 s: someone at the board can always get back in. Clears only the page password (the rest of the
-// settings stay); net.cpp then forgets WiFi and reboots into the setup portal.
+// settings stay); netEraseAndReboot() then forgets WiFi and reboots into the setup portal.
 static void bootHoldClearPassword() {
   static const char kClear[] = "{\"system\":{\"pagePassword\":\"\"}}";
   const SettingsStore::ApplyResult r = app.settings.post(kClear, sizeof kClear - 1);
@@ -441,7 +449,9 @@ static void applyAutoBrightness(uint32_t now, const Clock &clock) {
 
 static void drawFrame(uint32_t now) {
   int otaPct = 0;
-  if (otaUpdating(&otaPct)) app.setOverlay(Overlay::Updating, otaPct);
+  if (bootResetAtMs) app.setOverlay(Overlay::Resetting);
+  else if (bootButton.counting()) app.setOverlay(Overlay::BootHold, bootButton.heldMs());
+  else if (otaUpdating(&otaPct)) app.setOverlay(Overlay::Updating, otaPct);
   else if (netPortalOpen()) app.setOverlay(Overlay::WifiSetup);
   else if (healthSafeMode()) app.setOverlay(Overlay::SafeMode);
   else if (netDownForMs() >= NO_WIFI_AFTER_MS) app.setOverlay(Overlay::NoWifi, netDownForMs());
@@ -468,6 +478,37 @@ static void selfHeal(uint32_t now) {
   Serial.flush();
   delay(100);
   ESP.restart();
+}
+
+static void showAddress(uint32_t now) {
+  const std::string ip = WiFi.localIP().toString().c_str();
+  DataLock lock;
+  app.showAddress(now, app.settings.get().hostname.c_str(), ip.c_str());
+  Serial.printf("panel: setup page address %s.local / %s\n", app.settings.get().hostname.c_str(), ip.c_str());
+}
+
+// BOOT button and the address screen. The address shows once WiFi first connects after power-on (not after a
+// self-heal restart, which should go unnoticed) and again on each short press while connected.
+static void bootButtonLoop(uint32_t now) {
+  switch (bootButton.update(now, digitalRead(PIN_BOOT_BUTTON) == LOW)) {
+    case BootAction::ShortPress:
+      if (netConnected()) showAddress(now);
+      break;
+    case BootAction::Reset:
+      Serial.println("BOOT held: resetting WiFi and the page password");
+      bootResetAtMs = now + RESETTING_SHOW_MS;
+      if (!bootResetAtMs) bootResetAtMs = 1;
+      break;
+    case BootAction::None: break;
+  }
+  if (bootResetAtMs && (int32_t)(now - bootResetAtMs) >= 0) {
+    bootHoldClearPassword();
+    netEraseAndReboot();   // does not return
+  }
+  if (!addressShownAtBoot && netConnected() && !netPortalOpen()) {
+    addressShownAtBoot = true;
+    if (!healthBootAfterSelfHeal()) showAddress(now);
+  }
 }
 
 static void runPendingActions(uint32_t now) {
@@ -513,7 +554,7 @@ void setup() {
   timeBegin();              // RTC -> system clock if its time is valid
   audioBegin();             // ES8311 on the same I2C bus; a missing codec only disables the chimes
   chimeBind(&app.settings, audioPlay);
-  netOnBootHold(bootHoldClearPassword);
+  pinMode(PIN_BOOT_BUTTON, INPUT_PULLUP);
   netBegin(s.hostname.c_str());
   applyRuntimeSettings(s);
   otaBegin();               // rollback gate + nightly / update-now task
@@ -534,6 +575,7 @@ void loop() {
   healthLoop(now);
   pollSerial();
   netLoop();
+  bootButtonLoop(now);
   if (netConnected()) timeStartNtp();
   timeLoop();
   {

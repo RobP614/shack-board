@@ -9,7 +9,6 @@
 
 #include "config.h"
 #include "core/wifi_recovery.h"
-#include "pins.h"
 
 static WiFiManager wm;
 static bool portalOpen = false;
@@ -17,7 +16,6 @@ static char host[33] = "w2mxl-board";
 static volatile uint32_t connectCount = 0;
 static uint32_t connectedSince = 0;   // millis() when the current connection started, 0 = not connected
 static uint32_t portalSuccessAt = 0;  // millis() when the portal flow got a connection, 0 = no
-static uint32_t bootDownSince = 0;
 static uint32_t beginMs = 0;          // millis() at netBegin()
 static bool verified = false;         // saved network has connected at least once (wrong-password guard)
 static WifiRecovery recovery;         // outage timers: reconnect kicks + last-resort restart
@@ -79,7 +77,6 @@ void netSetHostname(const char *hostname) {
 }
 
 void netBegin(const char *hostname) {
-  pinMode(PIN_BOOT_BUTTON, INPUT_PULLUP);
   WiFi.persistent(true);
   netSetHostname(hostname);
   WiFi.mode(WIFI_STA);
@@ -101,9 +98,6 @@ uint32_t netConnectedForMs() { return connectedSince ? millis() - connectedSince
 uint32_t netConnectCount() { return connectCount; }
 uint32_t netDownForMs() { return recovery.downForMs(millis()); }
 
-static void (*bootHoldHook)() = nullptr;
-void netOnBootHold(void (*fn)()) { bootHoldHook = fn; }
-
 void netEraseAndReboot() {
   Serial.println("WiFi: erasing saved credentials, rebooting into the setup portal");
   clearVerified();
@@ -115,17 +109,6 @@ void netEraseAndReboot() {
 
 void netLoop() {
   const uint32_t now = millis();
-
-  // ---- BOOT held 5 s: forget WiFi (and, via the hook, the page password) and reboot into the portal
-  if (digitalRead(PIN_BOOT_BUTTON) == LOW) {
-    if (!bootDownSince) bootDownSince = now ? now : 1;
-    else if (now - bootDownSince >= BOOT_HOLD_MS) {
-      if (bootHoldHook) bootHoldHook();
-      netEraseAndReboot();
-    }
-  } else {
-    bootDownSince = 0;
-  }
 
   // ---- connection bookkeeping
   const bool up = netConnected();

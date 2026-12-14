@@ -466,6 +466,39 @@ def safe_mode(call="W2MXL", primary=AMB):
     ctext(cv, "SAFE MODE", ROW[1], YEL); ctext(cv, "RECOVERING", ROW[2], GRY)
     return [('', cv, 0)]
 
+def split_ip(ip, maxw=62):
+    """An IP address wider than a row splits after its second dot ("192.168." / "100.200")."""
+    if tw(ip) <= maxw: return [ip]
+    p = ip.split('.')
+    return ['.'.join(p[:2]) + '.', '.'.join(p[2:])] if len(p) == 4 else [ip]
+
+def address(host="W2MXL", ip="192.168.1.50"):
+    """Where the setup page is: for 10 s after Wi-Fi connects at power-on, and again on a short press of BOOT.
+    Page 1 the name (upper case: B8 has no lower case; mDNS names ignore case) over ".LOCAL", page 2 the IP address
+    (split at a dot when it does not fit one row). 5 s each. The firmware leaves page 1 out when the name is wider
+    than a row (it would have to be cut, and a cut name is a wrong address)."""
+    cv = Canvas(); bar(cv); ctext(cv, "SETUP PAGE", ROW[0], WHT)
+    ctext(cv, host, ROW[1], YEL); ctext(cv, ".LOCAL", ROW[2], YEL)
+    cv2 = Canvas(); bar(cv2); ctext(cv2, "IP ADDRESS", ROW[0], WHT)
+    parts = split_ip(ip)
+    if len(parts) == 1: ctext(cv2, parts[0], ROW[1] + 5, YEL)
+    else: ctext(cv2, parts[0], ROW[1], YEL); ctext(cv2, parts[1], ROW[2], YEL)
+    return [('', cv, 5000), ('_p2', cv2, 5000)]
+
+def boot_hold(secs=3):
+    """BOOT held for more than 1 s: counts down to the Wi-Fi and page password reset at 5 s. Letting go before then
+    goes back to the screen that was up. Amber bar: a warning."""
+    cv = Canvas(); bar(cv, AMB35); ctext(cv, "HOLD TO", ROW[0], WHT)
+    ctext(cv, "RESET WIFI", ROW[1], WHT); ctext(cv, f"{secs} SECOND{'' if secs == 1 else 'S'}", ROW[2], YEL)
+    return [('', cv, 0)]
+
+def resetting():
+    """BOOT held 5 s: shown for 1.5 s while the board forgets its Wi-Fi and page password, then it restarts into
+    WIFI SETUP. Red bar: it is happening now."""
+    cv = Canvas(); bar(cv, RED35); ctext(cv, "RESETTING", ROW[0], WHT)
+    ctext(cv, "WIFI AND", ROW[1], WHT); ctext(cv, "PASSWORD", ROW[2], WHT)
+    return [('', cv, 0)]
+
 UPD_TRACK = (2, 25, 36, 28)   # x0, y0, x1, y1 of the progress track; the percent is right-aligned beside it
 def updating(pct=42):
     """OTA download: what is happening, what not to do, and how far. "DON'T UNPLUG" is 68 px: LEAVE IT ON (60).
@@ -890,6 +923,9 @@ def all_screens():
         ('no_wifi', no_wifi(), None, 'system: new, WiFi down (4 s a minute)'),
         ('safe_mode', safe_mode(), _old_safe, 'system'),
         ('updating', updating(), _old_updating, 'system: OTA download'),
+        ('address', address(), None, 'system: setup page address, 10 s after Wi-Fi connects and on a short BOOT press'),
+        ('boot_hold', boot_hold(), None, 'system: BOOT held, countdown to the Wi-Fi reset'),
+        ('resetting', resetting(), None, 'system: BOOT held 5 s'),
         # Phase 4 (tier in brackets)
         ('dx_spot', dx_spot(), None, 'phase 4 [2]: DX spot'),
         ('dx_watch', dx_watch(), None, 'phase 4 [1]: watched DX call or DXCC'),

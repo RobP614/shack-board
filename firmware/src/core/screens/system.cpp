@@ -96,3 +96,77 @@ void renderUpdating(Frame &f, int pct) {
 bool noWifiNoticeDue(uint32_t downMs) {
   return downMs >= NO_WIFI_AFTER_MS && (downMs - NO_WIFI_AFTER_MS) % NO_WIFI_EVERY_MS < NO_WIFI_SHOW_MS;
 }
+
+// v2.py split_ip(): wider than a row -> split after the second dot.
+static int splitIp(const char *ip, char a[24], char b[24]) {
+  snprintf(a, 24, "%s", ip);
+  b[0] = 0;
+  if (textWidth(ip) <= TEXT_W) return 1;
+  int dots = 0;
+  for (int i = 0; ip[i]; i++) {
+    if (ip[i] != '.' || ++dots != 2) continue;
+    snprintf(a, 24, "%.*s", i + 1, ip);
+    snprintf(b, 24, "%s", ip + i + 1);
+    return 2;
+  }
+  return 1;
+}
+
+static void upperName(const char *host, char *out, size_t n) {
+  size_t i = 0;
+  for (; host[i] && i + 1 < n; i++) out[i] = (host[i] >= 'a' && host[i] <= 'z') ? (char)(host[i] - 32) : host[i];
+  out[i] = 0;
+}
+
+bool addressNameFits(const char *host) {
+  char up[40];
+  upperName(host, up, sizeof up);
+  return up[0] && textWidth(up) <= TEXT_W;
+}
+
+int addressPage(uint32_t msIn, const char *host) {
+  if (!addressNameFits(host)) return 1;
+  return (int)((msIn / ADDRESS_PAGE_MS) % 2);
+}
+
+void renderAddress(Frame &f, int page, const char *host, const char *ip) {
+  f.clear();
+  drawBar(f, COLOR_NAVY);
+  if (page % 2 == 0) {
+    char up[40];
+    upperName(host, up, sizeof up);
+    drawTextCentered(f, "SETUP PAGE", ROW0, COLOR_WHITE);
+    drawTextCentered(f, up, ROW1, COLOR_YELLOW);
+    drawTextCentered(f, ".LOCAL", ROW2, COLOR_YELLOW);
+    return;
+  }
+  drawTextCentered(f, "IP ADDRESS", ROW0, COLOR_WHITE);
+  char a[24], b[24];
+  if (splitIp(ip, a, b) == 1) {
+    drawTextCentered(f, a, ROW1 + 5, COLOR_YELLOW);
+  } else {
+    drawTextCentered(f, a, ROW1, COLOR_YELLOW);
+    drawTextCentered(f, b, ROW2, COLOR_YELLOW);
+  }
+}
+
+void renderBootHold(Frame &f, uint32_t heldMs, uint32_t holdMs) {
+  const uint32_t left = heldMs >= holdMs ? 0 : holdMs - heldMs;
+  unsigned secs = (unsigned)((left + 999) / 1000);
+  if (secs < 1) secs = 1;
+  f.clear();
+  drawBar(f, COLOR_AMBER35);
+  drawTextCentered(f, "HOLD TO", ROW0, COLOR_WHITE);
+  drawTextCentered(f, "RESET WIFI", ROW1, COLOR_WHITE);
+  char t[20];
+  snprintf(t, sizeof t, "%u SECOND%s", secs, secs == 1 ? "" : "S");
+  drawTextCentered(f, t, ROW2, COLOR_YELLOW);
+}
+
+void renderResetting(Frame &f) {
+  f.clear();
+  drawBar(f, COLOR_RED35);
+  drawTextCentered(f, "RESETTING", ROW0, COLOR_WHITE);
+  drawTextCentered(f, "WIFI AND", ROW1, COLOR_WHITE);
+  drawTextCentered(f, "PASSWORD", ROW2, COLOR_WHITE);
+}
