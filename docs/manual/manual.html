@@ -180,7 +180,7 @@
     <li><b>Controller.</b> The board's computer. It plugs onto the panel's data connector.</li>
     <li><b>POWER port</b> (USB-C). Connect the power supply to this port only.</li>
     <li><b>USB port</b> (USB-C). For the builder's use. Leave it empty.</li>
-    <li><b>BOOT button.</b> Hold it for 5 seconds to make the board forget its Wi-Fi network and its page password. See <a class="xref" href="#sec-boot-hold"></a>.</li>
+    <li><b>BOOT button.</b> Press it briefly to show the setup page address on the panel. See <a class="xref" href="#scr-address"></a>. Hold it for 5 seconds to make the board forget its Wi-Fi network and its page password. See <a class="xref" href="#sec-boot-hold"></a>.</li>
     <li><b>RESET button.</b> One press restarts the board. Your settings are kept.</li>
     <li><b>Speaker</b>, on its own short lead. It plays the chimes.</li>
     <li><b>Power lead</b> from the controller to the panel.</li>
@@ -287,7 +287,7 @@
         </li>
         <li>Type your Wi-Fi password in the <span class="ui">Password</span> box <span class="c">2</span>. To check your typing, tick <span class="ui">Show Password</span>.</li>
         <li>Tap <span class="ui">Save</span> <span class="c">3</span>.
-          <p class="result">The phone shows <span class="ui wrap">Saving Credentials</span>. Within about 30 seconds the board joins your network, restarts, plays its power-on greeting (<a class="xref near" href="#fig-greeting"></a>) and then shows the Clock screen.</p>
+          <p class="result">The phone shows <span class="ui wrap">Saving Credentials</span>. Within about 30 seconds the board joins your network, restarts, plays its power-on greeting (<a class="xref near" href="#fig-greeting"></a>), shows the address of the setup page for 10 seconds (<a class="xref" href="#scr-address"></a>) and then shows the Clock screen.</p>
           <p class="ifnot">If the panel still shows the Wi-Fi setup screen a minute after you tapped <span class="ui">Save</span>, the board could not join. The most likely cause is a mistyped password. Start again from step 1.</p>
         </li>
         <li>Check that the phone has gone back to your home Wi-Fi. The <b>W2MXL-BOARD</b> network disappears once the board has joined yours.</li>
@@ -317,15 +317,16 @@
     <h4>Before you begin</h4>
     <p>The board shows the Clock screen. Your phone or computer is on the same home network as the board, not on a guest network and not on cellular data.</p>
   </div>
+  <p>The board shows the address of the setup page on the panel for 10 seconds after it joins your Wi-Fi network and plays its greeting. To show it again, press the <b>BOOT</b> button briefly. See <a class="xref" href="#scr-address"></a>.</p>
   <ol class="steps">
     <li>Open a web browser on the phone or computer.</li>
     <li>In the address bar, type <kbd>http://w2mxl.local</kbd> and press Enter (or tap Go). Type the <kbd>http://</kbd> part: without it, some browsers search the web for the words instead.
       <p class="result">A dark page headed <span class="ui">Shack Board W2MXL</span>, with a live picture of the panel at the top (<a class="xref near" href="#fig-main"></a>).</p>
-      <p class="ifnot">Some phones and computers cannot find names that end in <kbd>.local</kbd>. Use the board's numeric address instead: open your router's list of connected devices, find the device named <b>w2mxl</b>, and type its address into the browser, for example <kbd>http://192.168.1.57</kbd>. Other causes are in <a class="xref" href="#sec-t-page"></a>.</p>
+      <p class="ifnot">Some phones and computers cannot find names that end in <kbd>.local</kbd>. Use the board's numeric address instead. The panel shows it as <span class="led">IP ADDRESS</span> on the address screen. Type it into the browser, for example <kbd>http://192.168.1.57</kbd>. Other causes are in <a class="xref" href="#sec-t-page"></a>.</p>
     </li>
     <li>Save the page as a bookmark or add it to the phone's home screen.</li>
   </ol>
-  <p>Once the page is open, the board's numeric address is on the <span class="ui">WSJT-X</span> tab, under <span class="ui">Right now</span>, beside <span class="ui">This board's address</span>. Write the address here, and use it if the name does not work: <span class="fill"></span></p>
+  <p>Once the page is open, the board's numeric address is on the <span class="ui">System</span> tab, under <span class="ui wrap">This board's address</span>, and on the <span class="ui">WSJT-X</span> tab, under <span class="ui">Right now</span>, beside <span class="ui">This board's address</span>. Write the address here, and use it if the name does not work: <span class="fill"></span></p>
 
   <!-- ............................................................ 3.4 -->
   <h2 id="sec-tour" class="pb">The parts of the setup page</h2>
@@ -860,6 +861,23 @@
       <p>The board tries to reconnect every 30 seconds and restarts itself after 15 minutes without Wi-Fi. If the router was off or restarting, no action is needed. For other causes, see <a class="xref" href="#sec-t-nowifi"></a>.</p>
       <h3>SAFE MODE</h3>
       <p>The board's software stopped unexpectedly three times within 10 minutes, so the board shows only this screen while it recovers. It stays on your Wi-Fi and can still receive a software fix. It returns to normal by itself after 30 minutes without another stop. If this screen appears more than once, contact the builder.</p>
+    </div>
+  </div>
+
+  <div class="scr" id="scr-address" data-label="Setup page address">
+    <div class="panel-row"><figure><img src="img/board/sys_address.png" alt=""><div class="cap">View 1: the name</div></figure><figure><img src="img/board/sys_address_p2.png" alt=""><div class="cap">View 2: the numeric address (an example)</div></figure></div>
+    <div>
+      <h3>Setup page address</h3>
+      <p>After the board first connects to Wi-Fi at power-on, and after the power-on greeting, the panel shows the address of the setup page for 10 seconds, 5 seconds for each view. View 1 gives <span class="led">SETUP PAGE</span>, the board's name in capitals and <span class="led">.LOCAL</span>. It stands for <kbd>http://</kbd> followed by the name in small letters and <kbd>.local</kbd>, for example <kbd>http://w2mxl.local</kbd>. View 2 gives <span class="led">IP ADDRESS</span> and the numeric address. A numeric address that is too wide for one row is split after its second dot. If the board name is too wide for one row, view 1 is left out.</p>
+      <p>A short press of the <b>BOOT</b> button, released within 1 second, shows the screen again while the board is connected to Wi-Fi. An alert screen interrupts it, and the 10 seconds keep running while the alert shows. The board does not show the screen after it restarts itself to recover from a fault.</p>
+    </div>
+  </div>
+
+  <div class="scr" id="scr-boot-hold" data-label="BOOT button countdown">
+    <div class="panel-row"><figure><img src="img/board/sys_boot_hold.png" alt=""><div class="cap">While BOOT is held: 3 seconds left</div></figure><figure><img src="img/board/sys_resetting.png" alt=""><div class="cap">At 5 seconds</div></figure></div>
+    <div>
+      <h3>HOLD TO RESET WIFI and RESETTING</h3>
+      <p>While the <b>BOOT</b> button is held, the panel shows <span class="led">HOLD TO</span>, <span class="led">RESET WIFI</span> and the seconds left, such as <span class="led">3 SECONDS</span>, from the first second of the hold. At 5 seconds the panel shows <span class="led">RESETTING</span>, <span class="led">WIFI AND</span> and <span class="led">PASSWORD</span> for about 1.5 seconds. The board then clears its saved Wi-Fi network and the page password, and restarts into Wi-Fi setup. Letting go of the button before the panel shows <span class="led">RESETTING</span> cancels the reset. See <a class="xref" href="#sec-boot-hold"></a>.</p>
     </div>
   </div>
 
@@ -1414,7 +1432,7 @@
   <p>The board does not offer its Wi-Fi setup network while it remembers a network that has worked before. It shows <span class="led">NO WIFI</span> and keeps trying the old network. Make it forget the old network first.</p>
   <ol class="steps">
     <li>Hold the <b>BOOT</b> button for 5 seconds, as described in <a class="xref" href="#sec-boot-hold"></a>.
-      <p class="result">The board restarts and shows the Wi-Fi setup screen.</p>
+      <p class="result">The panel counts down, shows <span class="led">RESETTING</span>, and the board restarts and shows the Wi-Fi setup screen.</p>
     </li>
     <li>Join the board to the new network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
     <li>Open the setup page and set the page password again. Follow <a class="xref" href="#sec-password"></a>. Holding <b>BOOT</b> removed the old one.</li>
@@ -1423,12 +1441,12 @@
   <p>All other settings are kept.</p>
 
   <h2 id="sec-boot-hold">Make the board forget its Wi-Fi network and page password</h2>
-  <p>Holding the <b>BOOT</b> button for 5 seconds does two things: the board forgets its Wi-Fi network, and it removes the page password. Every other setting and the logbook count are kept. Use it when the Wi-Fi network has changed or when you have forgotten the page password.</p>
+  <p>Holding the button labelled <b>BOOT</b> on the controller board for 5 seconds clears two things: the saved Wi-Fi network and the page password. Every other setting and the logbook count are kept. Use it when the Wi-Fi network has changed or when you have forgotten the page password.</p>
   <ol class="steps">
     <li>With the board plugged in, find the button marked <b>BOOT</b> on the controller (<a class="xref" href="#fig-hardware"></a>, item <span class="c">5</span>).</li>
-    <li>Press the button and keep it pressed for a count of 6, then release it. The panel does not change while the button is held.
-      <p class="result">The board restarts and shows the Wi-Fi setup screen.</p>
-      <p class="ifnot">Check that the button is <b>BOOT</b> and not <b>RESET</b>. A press of <b>RESET</b> restarts the board without forgetting anything.</p>
+    <li>Press the button and keep it pressed. After 1 second the panel shows <span class="led">HOLD TO RESET WIFI</span> and counts down the seconds left (<a class="xref" href="#scr-boot-hold"></a>). Keep holding until the panel shows <span class="led">RESETTING</span>, which happens at 5 seconds.
+      <p class="result">The panel shows <span class="led">RESETTING</span>, <span class="led">WIFI AND</span>, <span class="led">PASSWORD</span> for about 1.5 seconds. The board then restarts and shows the Wi-Fi setup screen.</p>
+      <p class="ifnot">If you let go before the panel shows <span class="led">RESETTING</span>, the countdown stops and nothing is cleared. Press and hold again. If no countdown appears, check that the button is <b>BOOT</b> and not <b>RESET</b>. A press of <b>RESET</b> restarts the board without forgetting anything. A press of <b>BOOT</b> shorter than 1 second shows the setup page address.</p>
     </li>
     <li>Join the board to your Wi-Fi network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
     <li>Set a page password again, if you use one. Follow <a class="xref" href="#sec-password"></a>.</li>
@@ -1512,10 +1530,30 @@
     <li>Look at the panel. If it shows the Wi-Fi setup screen, the board is not on your network and the setup page is not available. Go to <a class="xref" href="#sec-t-portal"></a>. If it shows <span class="led">NO WIFI</span>, go to <a class="xref" href="#sec-t-nowifi"></a>.</li>
     <li>Check that the phone or computer is on the same Wi-Fi network as the board. Turn off cellular data on a phone for this check. A guest network and a VPN both prevent the connection.</li>
     <li>Check the address. Type <kbd>http://w2mxl.local</kbd> in full, with <kbd>http://</kbd> and without <kbd>www</kbd>. If the browser changes it to <kbd>https://</kbd>, type the address again.</li>
-    <li>Use the board's numeric address in place of the name, for example <kbd>http://192.168.1.57</kbd>. The address is the one you wrote down in <a class="xref" href="#sec-open-page"></a>. If you did not write it down, look in the router's list of connected devices for the device named <b>w2mxl</b>.</li>
+    <li>Use the board's numeric address in place of the name, for example <kbd>http://192.168.1.57</kbd>. The address is the one you wrote down in <a class="xref" href="#sec-open-page"></a>. If you did not write it down, or it no longer works, follow <a class="xref" href="#sec-t-address"></a>.</li>
     <li>Restart the board by pressing <b>RESET</b> once, wait 30 seconds, and try again.</li>
   </ol>
-  <p>The panel does not show the board's numeric address. A router can change the address after a power cut. To keep it fixed, reserve the address for the board in the router's settings.</p>
+  <p>A router can change the board's numeric address after a power cut, so an address written down earlier may no longer be right. To keep the address fixed, reserve it for the board in the router's settings.</p>
+
+  <h2 id="sec-t-address">I cannot find the board's address</h2>
+  <p>The panel shows the setup page address for 10 seconds when the board connects to Wi-Fi at power-on, and again each time you press the <b>BOOT</b> button briefly.</p>
+  <figure id="fig-t-address">
+    <div class="panel-row big">
+      <figure><img src="img/board/sys_address.png" alt="SETUP PAGE / W2MXL / .LOCAL"><div class="cap">View 1, 5 seconds: the name.</div></figure>
+      <figure><img src="img/board/sys_address_p2.png" alt="IP ADDRESS / 192.168.1.50"><div class="cap">View 2, 5 seconds: the numeric address (an example).</div></figure>
+    </div>
+    <figcaption><span class="fignum"></span> The setup page address screen.</figcaption>
+  </figure>
+  <ol class="steps">
+    <li>Look at the panel. The address screen is shown only while the board is connected to Wi-Fi. If the panel shows the Wi-Fi setup screen, go to <a class="xref" href="#sec-t-portal"></a>. If it shows <span class="led">NO WIFI</span>, go to <a class="xref" href="#sec-t-nowifi"></a>.</li>
+    <li>Find the button marked <b>BOOT</b> on the controller (<a class="xref" href="#fig-hardware"></a>, item <span class="c">5</span>). Press it and let go within 1 second.
+      <p class="result">The panel shows <span class="led">SETUP PAGE</span>, the board's name and <span class="led">.LOCAL</span> for 5 seconds, then <span class="led">IP ADDRESS</span> and the numeric address for 5 seconds.</p>
+      <p class="ifnot">If the panel shows <span class="led">HOLD TO RESET WIFI</span>, the button was held for more than 1 second. Let go of it before the countdown ends, which cancels the reset, and press it again more briefly.</p>
+    </li>
+    <li>In the browser's address bar, type <kbd>http://</kbd> followed by the name in small letters and <kbd>.local</kbd>, or <kbd>http://</kbd> followed by the numeric address.</li>
+    <li>If the setup page is already open on another phone or computer, the <span class="ui">System</span> tab shows both addresses under <span class="ui wrap">This board's address</span>.</li>
+  </ol>
+  <p>An alert screen can interrupt the address screen, and the 10 seconds keep running while the alert shows. If the address went by, press <b>BOOT</b> briefly again.</p>
 
   <h2 id="sec-t-offline">The setup page shows "Can't reach the board"</h2>
   <div class="with-fig">
@@ -1652,7 +1690,7 @@
     <tr><td>Clock</td><td>Set from internet time servers (pool.ntp.org and time.nist.gov), with a clock chip on the controller</td></tr>
     <tr><td>Sound</td><td>One 8-ohm speaker, for chimes</td></tr>
     <tr><td>Settings storage</td><td>In the controller's memory. Settings are kept without power.</td></tr>
-    <tr><td>Controls</td><td>BOOT button (hold 5 seconds: forget Wi-Fi and page password), RESET button (restart)</td></tr>
+    <tr><td>Controls</td><td>BOOT button (press briefly: show the setup page address; hold 5 seconds: forget Wi-Fi and page password), RESET button (restart)</td></tr>
   </table>
 
   <h2 id="sec-sources">Data sources and credits</h2>
@@ -1710,7 +1748,7 @@
   <dl class="gloss cols2">
     <dt>Alert screen</dt><dd>A screen that interrupts the rotation when an event occurs, such as a station calling you.</dd>
     <dt>Board</dt><dd>The whole device: panel, controller and speaker.</dd>
-    <dt>BOOT button</dt><dd>A button on the controller. Held for 5 seconds, it makes the board forget its Wi-Fi network and page password.</dd>
+    <dt>BOOT button</dt><dd>A button on the controller. Pressed briefly, it shows the setup page address on the panel. Held for 5 seconds, it makes the board forget its Wi-Fi network and page password.</dd>
     <dt>Chime</dt><dd>A short pattern of notes from the speaker that accompanies some alerts.</dd>
     <dt>Controller</dt><dd>The circuit board on the back of the panel that runs the board's software. It carries the ports and buttons.</dd>
     <dt>Demo mode</dt><dd>A test state in which the panel shows every screen in turn with sample data.</dd>
@@ -1757,7 +1795,8 @@
       <h3>Buttons on the controller</h3>
       <table>
         <tr><td>RESET, one press</td><td>Restarts the board. Settings are kept.</td></tr>
-        <tr><td>BOOT, held 5 seconds</td><td>Forgets the Wi-Fi network and the page password. Other settings are kept. The board then shows the Wi-Fi setup screen.</td></tr>
+        <tr><td>BOOT, pressed briefly</td><td>Shows the setup page address on the panel.</td></tr>
+        <tr><td>BOOT, held 5 seconds</td><td>The panel counts down, then forgets the Wi-Fi network and the page password. Other settings are kept. The board then shows the Wi-Fi setup screen.</td></tr>
       </table>
 
       <h3>Wi-Fi setup</h3>
@@ -1780,7 +1819,7 @@
       <p>Check on the setup page: WSJT-X tab, <b>Hearing WSJT-X: Yes</b>.</p>
 
       <h3>Chime volume</h3>
-      <p>Setup page, top of every tab: drag the <b>Chime volume</b> slider (0 is silent), tap <b>Test</b>. To silence all chimes: Alerts tab, <b>Play chimes</b> Off, <b>Save</b>.</p>
+      <p>Setup page, top of every tab: drag the <b>Chime volume</b> slider (0 is silent), tap <b>Test</b>. To silence all chimes: Alerts tab, <b>Play chimes</b> Off, <b>Save</b>. While <b>Mute chimes during night hours</b> is On (as supplied), chimes are also silent during the quiet hours set on the Display tab.</p>
 
       <h3>Colors on the panel</h3>
       <table>
@@ -1800,7 +1839,7 @@
         <tr><td>LOGGED</td><td>WSJT-X logged the contact</td><td>None</td></tr>
         <tr><td>DX or POTA with a star</td><td>A watched station, country or park is spotted</td><td>Three quick notes</td></tr>
         <tr><td>NET SOON</td><td>A net starts within the warning time</td><td>Falling two-tone</td></tr>
-        <tr><td>Red or amber rails</td><td>Weather Service alert for your location</td><td>Three low-high pairs</td></tr>
+        <tr><td>Red or amber rails</td><td>Weather Service alert for your location</td><td>Three low-high pairs, for warnings only</td></tr>
         <tr><td>SPACE WX</td><td>Kp or solar flare at your alert level</td><td>None</td></tr>
         <tr><td>QSOS! with stars</td><td>Logbook goal reached</td><td>Fanfare</td></tr>
       </table>
@@ -1816,7 +1855,7 @@
 
       <h3>Common fixes</h3>
       <table class="w1" style="--w1:1.2in">
-        <tr><td>Setup page will not open</td><td>Same Wi-Fi network as the board; type <kbd>http://</kbd> in full; use the numeric address.</td></tr>
+        <tr><td>Setup page will not open</td><td>Same Wi-Fi network as the board; type <kbd>http://</kbd> in full; use the numeric address. Press BOOT briefly to show the address on the panel.</td></tr>
         <tr><td>A screen is missing</td><td>Screens tab: switch to <b>In rotation</b>. Status line: check the age of its data.</td></tr>
         <tr><td>No weather screens</td><td>Station tab: enter <b>Grid square</b>.</td></tr>
         <tr><td>No WSJT-X screens</td><td>Check the WSJT-X settings on this card, and Outgoing interfaces.</td></tr>
