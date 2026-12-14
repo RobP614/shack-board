@@ -242,7 +242,7 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'system-reset', w: P, h: 622, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
+    name: 'system-reset', w: P, h: 690, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
     scrollTo: `$text('.lbl', 'Factory reset').closest('.field')`,
     callouts: [
       { n: 1, el: `$q('input[placeholder="Type RESET"]')`, side: 'left' },
