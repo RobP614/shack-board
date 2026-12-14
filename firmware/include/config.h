@@ -53,7 +53,7 @@ constexpr uint16_t WEB_PORT = 80;
 #define SB_RELAY_BASE "https://shack-relay.robp614.workers.dev"
 #endif
 constexpr uint32_t FEED_HTTP_TIMEOUT_MS = 8000;   // one relay GET (connect + reply)
-constexpr size_t FEED_MAX_BODY = 8192;            // relay replies are ~1 KB
+constexpr size_t FEED_MAX_BODY = 12288;           // relay replies: ~1 KB; pota / dx (20 spots) ~4 KB, ~8 KB worst case
 
 // ---- WiFi recovery (Bills rules) ----
 // Saved credentials that have never connected (wrong password): reopen the portal after this long.

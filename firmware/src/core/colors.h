@@ -24,5 +24,7 @@ constexpr uint32_t COLOR_RED35 = rgb(82, 7, 12);
 constexpr uint32_t COLOR_AMBER35 = rgb(89, 52, 0);
 constexpr uint32_t COLOR_GREEN35 = rgb(0, 73, 24);
 constexpr uint32_t COLOR_YELLOW35 = rgb(89, 71, 0);
+constexpr uint32_t COLOR_MAGENTA35 = rgb(77, 21, 77);   // v2.py MAG35: the watch alert bar
+constexpr uint32_t COLOR_TEAL35 = rgb(0, 59, 70);       // v2.py TEAL35: the NET SOON bar
 constexpr uint32_t COLOR_MOON = rgb(230, 230, 200);
 uint32_t dim35(uint32_t c);   // v2.py pct35(): int(v * 0.35) per channel, for the colors above

@@ -59,7 +59,8 @@ inline int pageAt(uint32_t msInScreen, uint32_t dwellMs, int pages) {
 const ScreenDef *const *allScreens(size_t &n);
 const ScreenDef *findScreen(const char *id);
 // Default `enabled` for a new screens[] entry: false for the power-on greeting and the test pattern (they are shown
-// on demand), true for everything else.
+// on demand) and for the contest screen (owner decision, docs/PHASE4_PLAN.md), true for everything else. A saved
+// playlist that predates a screen gets it appended with these defaults (settings.cpp).
 bool screenEnabledByDefault(const char *id);
 
 // Screens defined in their own files.
@@ -77,6 +78,17 @@ extern const ScreenDef SCREEN_ONAIR;
 extern const ScreenDef SCREEN_DECODES;
 extern const ScreenDef SCREEN_DECODE_CALL;
 extern const ScreenDef SCREEN_LOGGED;
+// Phase 4 (docs/LEGIBILITY.md "Phase 4 screens"): alerts net_soon, dx_watch, pota_watch, milestone; live pota and
+// dx_spot (while fresh spots exist); ambient net, contest (off by default), logbook.
+extern const ScreenDef SCREEN_NET_SOON;
+extern const ScreenDef SCREEN_DX_WATCH;
+extern const ScreenDef SCREEN_POTA_WATCH;
+extern const ScreenDef SCREEN_MILESTONE;
+extern const ScreenDef SCREEN_POTA;
+extern const ScreenDef SCREEN_DX_SPOT;
+extern const ScreenDef SCREEN_NET;
+extern const ScreenDef SCREEN_CONTEST;
+extern const ScreenDef SCREEN_LOGBOOK;
 
 // Boot sequence timing (v2.py boot(): 900 ms per call, then boot_end for 2.5 s).
 int bootStageCount(const Settings &s);                    // prevCalls + call

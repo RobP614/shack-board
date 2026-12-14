@@ -10,7 +10,7 @@ void Rotation::begin(uint32_t nowMs, bool playBoot) {
   resumeAfter_ = paused_ = nullptr;
   pausedEl_ = 0;
   pending_ = 0;
-  since_ = nowMs;
+  newTurn(nowMs);
 }
 
 uint32_t Rotation::dwellMs(const ScreenDef *d, const Settings &s) const {
@@ -23,7 +23,7 @@ uint32_t Rotation::screenMs(const ScreenDef *d, const ScreenCtx &probe) const {
 }
 
 ScreenPick Rotation::pick(const ScreenDef *d, uint32_t el, const ScreenCtx &probe) const {
-  return {d, el, pageAt(el, dwellMs(d, probe.s), screenPages(d, probe))};
+  return {d, el, pageAt(el, dwellMs(d, probe.s), screenPages(d, probe)), turn_};
 }
 
 bool Rotation::inPlaylist(const ScreenDef *d, const ScreenCtx &probe) const {
@@ -76,11 +76,12 @@ const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) 
 void Rotation::startInterrupt(const ScreenDef *d, uint32_t nowMs) {
   if (!interrupt_) {   // remember the playlist screen and how far into it we were
     paused_ = cur_;
+    pausedTurn_ = turn_;
     pausedEl_ = nowMs - since_;
   }
   interrupt_ = true;
   cur_ = d;
-  since_ = nowMs;
+  newTurn(nowMs);
 }
 
 // Back to the playlist: the paused screen with the time it had left, or the one after it if it is done / gone.
@@ -91,10 +92,11 @@ void Rotation::resume(uint32_t nowMs, const ScreenCtx &probe) {
   if (p && p->tier != Tier::Alert && inPlaylist(p, probe) && pausedEl_ < screenMs(p, probe)) {
     cur_ = p;
     since_ = nowMs - pausedEl_;
+    turn_ = pausedTurn_;
     return;
   }
   cur_ = next(probe, p);
-  since_ = nowMs;
+  newTurn(nowMs);
 }
 
 ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
@@ -106,11 +108,11 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   const uint32_t el = nowMs - since_;
 
   if (booting_) {   // the greeting is never interrupted; alerts then come first in the playlist anyway
-    if (el < bootDurationMs(s)) return {&SCREEN_BOOT, el, 0};
+    if (el < bootDurationMs(s)) return {&SCREEN_BOOT, el, 0, turn_};
     booting_ = false;
     pending_ = 0;
     cur_ = next(probe, nullptr);
-    since_ = nowMs;
+    newTurn(nowMs);
     resumeAfter_ = cur_;
   }
   if (showing_) {
@@ -119,7 +121,7 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
     paused_ = nullptr;
     interrupt_ = false;
     cur_ = next(probe, resumeAfter_);
-    since_ = nowMs;
+    newTurn(nowMs);
   }
 
   size_t n;
@@ -160,11 +162,11 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   if (!cur_ || !inPlaylist(cur_, probe)) {
     if (!(cur_ == &SCREEN_CLOCK && next(probe, nullptr) == &SCREEN_CLOCK)) {   // fallback clock stays put
       cur_ = next(probe, cur_);
-      since_ = nowMs;
+      newTurn(nowMs);
     }
   } else if (nowMs - since_ >= screenMs(cur_, probe)) {
     cur_ = next(probe, cur_);
-    since_ = nowMs;
+    newTurn(nowMs);
   }
   resumeAfter_ = cur_;
   return pick(cur_, nowMs - since_, probe);
@@ -179,6 +181,6 @@ bool Rotation::showNow(const char *id, uint32_t nowMs, const Settings &) {
   interrupt_ = false;
   paused_ = nullptr;
   cur_ = d;
-  since_ = nowMs;
+  newTurn(nowMs);
   return true;
 }

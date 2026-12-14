@@ -42,7 +42,10 @@ MOCKUPS = {"clock": v2.clock, "clock_big": v2.clock_big, "boot": v2.boot, "weath
            "forecast": v2.forecast, "sun_moon": v2.sun_moon, "night_sky": v2.night_sky, "severe": v2.severe,
            "bands": v2.bands, "space": v2.space, "testcard": v2.testcard, "onair": v2.onair, "decodes": v2.decodes,
            "decodes_compact": v2.decodes_compact, "decode_call": v2.decode_call, "logged": v2.logged,
-           "wifi_setup": v2.wifi_setup, "no_wifi": v2.no_wifi, "safe_mode": v2.safe_mode, "updating": v2.updating}
+           "wifi_setup": v2.wifi_setup, "no_wifi": v2.no_wifi, "safe_mode": v2.safe_mode, "updating": v2.updating,
+           # Phase 4
+           "pota": v2.pota, "pota_watch": v2.pota_watch, "dx_spot": v2.dx_spot, "dx_watch": v2.dx_watch, "net": v2.net,
+           "net_soon": v2.net_soon, "contest": v2.contest, "milestone": v2.milestone, "logbook": v2.logbook}
 for name, fn in MOCKUPS.items():
     pages = fn()
     for suf, cv, _ in pages:
@@ -54,6 +57,37 @@ add("bands_night", v2.bands(day=False, rows=night_rows))
 for suf, cv, _ in v2.bands(day=False, rows=night_rows):
     png = Image.open(os.path.join(RAW, f"bands_night{suf}_raw.png")).convert("RGB")
     assert png.tobytes() == cv.img.tobytes(), "bands_night"
+
+# ---- Phase 4 named variants in v2.py all_screens() (each has its PNG too) ----
+PHASE4_NAMED = {
+    "net_long": v2.net("HUDSON VALLEY NET", ("TODAY", "IN 45 MIN"), "147.255", "+", "PL 123.0"),
+    "contest_live": v2.contest("ARRL DX SSB", "6 HR LEFT", True),
+    "contest_long": v2.contest("WINTER FIELD DAY", "IN 30 HR"),
+    "logbook_total": v2.logbook(cfm=None),
+    "logbook_big": v2.logbook("12,345", v2.logbook_togo(7655, "20K"), None, 12345 / 20000),
+}
+for name, pages in PHASE4_NAMED.items():
+    for suf, cv, _ in pages:
+        png = Image.open(os.path.join(RAW, f"{name}{suf}_raw.png")).convert("RGB")
+        assert png.tobytes() == cv.img.tobytes(), f"v2.py {name}{suf} no longer matches its PNG (rerun v2.py)"
+    add(name, pages)
+
+# ---- Phase 4 variants: the fallbacks the firmware's build functions take (docs/LEGIBILITY.md "Phase 4 screens") ----
+add("pota_watch_park", v2.pota_watch(watch='park'))
+add("pota_watch_dx", v2.pota_watch("US-12345", "VE3/W2MXL", "VE3", "14.062", "SSB", 'park'))   # state drops for the star
+add("pota_rtty", v2.pota("US-1234", "N1ABC", "NY", "28.074", "RTTY"), only={''})     # freq + mode: x 1..62, 3 px gap
+add("pota_msk", v2.pota("US-1234", "N1ABC", "", "28.074", "MSK144"), only={''})     # MSK144 -> MSK, no state
+add("pota_nomode", v2.pota("US-1234", "N1ABC", "NY", "7.074", ""), only={''})       # frequency centred
+add("dx_long", v2.dx_spot("VP2V/W2MXL", "Tristan da Cunha & Gough Islands", "28.074", "FT8", v2.spot_age(59), "10M"))
+add("dx_noband", v2.dx_spot("KH6/W9XYZ/QRP", "Sov Mil Order of Malta", "1.830", "OLIVIA", v2.spot_age(120), ""))
+add("dx_watch_160", v2.dx_watch("KH6/W9XYZ/QRP", "Sov Mil Order of Malta", "1.830", "RTTY", v2.spot_age(0), "160M"))
+add("net_24h_simplex", v2.net("ARES NET", ("TMRW", "20:00"), "3.920", "", ""))       # no tone: freq alone (y 17)
+add("net_long_notone", v2.net("W2MXL SUNDAY NET", ("SUN", "ON NOW"), "1296.000", "+", ""))
+add("net_soon_starting", v2.net_soon("HUDSON VALLEY NET", 0, "147.255", "+", "PL 123.0"))
+add("contest_days_left", v2.contest("MY SPRINT 2027 X", v2.contest_when(12 * 24 * 60, True), True))
+add("milestone_million", v2.milestone("1,000,000"), only={''})
+add("logbook_small", v2.logbook("12", v2.logbook_togo(9988, "10K"), None, 12 / 10000))      # 2 px fill
+add("logbook_million", v2.logbook("1,234,567", v2.logbook_togo(765433, "2M"), v2.logbook_cfm(1234567), 1234567 / 2000000))
 
 # ---- clock: settings and clock variants (2026-12-07 21:34 UTC = 4:34 PM EST) ----
 one("clock_24h", v2.clock(local="16:34 EST")[0][1])
@@ -142,3 +176,53 @@ for name, data in frames.items():
     lines.append("")
 open(OUT, "w").write("\n".join(lines))
 print("wrote", OUT, len(frames), "frames")
+
+# ---- Phase 4 text helpers: v2.py's answers for the firmware ports (test/gen/phase4_cases.h) ----
+v2.phase4_fit_tests()   # the design's own checks first
+OUT4 = os.path.normpath(os.path.join(HERE, "..", "test", "gen", "phase4_cases.h"))
+
+
+def c(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+countries = list(v2.DX_TEST_NAMES) + [k.title() for k in v2.DX_SHORT] + ["Japan", "Uruguay", "Crete", "Brazil", ""]
+calls = ["VP2V/W2MXL", "VK9/W2MXL/P", "3D2AG/P", "KH6/W9XYZ/QRP", "W1AW/5", "JA1XYZ", "VE3/W2MXL/MM", "K1ABC/AM"]
+names = ["HUDSON VALLEY NE", "COUNTY ARES NET", "MORNINGCWTRAFFIC", "W2MXL SUNDAY NET", "WWWWWWWWWWWWWWWW",
+         "HUDSON VALLEY NET", "WINTER FIELD DAY", "MY SPRINT 2027 X", "ares net", "A B C D E F G H I J K L", ""]
+togo = [(158, "10K"), (7655, "20K"), (765433, "2M"), (1, "100K"), (99999, "100K"), (9988, "10K"), (842, "1.5K")]
+cfm = [5544, 99999, 999999, 1234567, 0]
+mins = [0, 1, 45, 59, 60, 61, 6 * 60 + 5, 30 * 60, 47 * 60 + 59, 48 * 60, 3 * 1440 + 600, 9 * 1440, 10 * 1440,
+        12 * 1440, 30 * 1440, 99 * 1440]
+ages = [0, 1, 3, 59, 60, 119, 120, 1439]
+out = ["// GENERATED by firmware/tools/gen_expected.py from tools/mockups/v2.py -- do not edit.", "#pragma once", "",
+       "struct StrCase { const char *in, *want; };", "struct RowsCase { const char *in; int n; const char *r0, *r1; };",
+       "struct TogoCase { unsigned n; const char *target, *want; };", "struct CfmCase { unsigned n; const char *want; };",
+       "struct WhenCase { long long minutes; bool live; const char *want; };",
+       "struct AgeCase { int minutes; const char *want; };", ""]
+out.append("static const StrCase COUNTRY_CASES[] = {")
+out += [f"    {{{c(n)}, {c(v2.country_short(n))}}}," for n in countries]
+out.append("};")
+out.append("static const StrCase CALL_CASES[] = {")
+out += [f"    {{{c(n)}, {c(v2.fit_call(n))}}}," for n in calls]
+out.append("};")
+out.append("static const RowsCase NAME_CASES[] = {")
+for n in names:
+    r = v2.name_rows(n)
+    out.append(f"    {{{c(n)}, {len(r)}, {c(r[0])}, {c(r[1] if len(r) > 1 else '')}}},")
+out.append("};")
+out.append("static const TogoCase TOGO_CASES[] = {")
+out += [f"    {{{n}u, {c(t)}, {c(v2.logbook_togo(n, t))}}}," for n, t in togo]
+out.append("};")
+out.append("static const CfmCase CFM_CASES[] = {")
+out += [f"    {{{n}u, {c(v2.logbook_cfm(n))}}}," for n in cfm]
+out.append("};")
+out.append("static const WhenCase WHEN_CASES[] = {")
+out += [f"    {{{m}, {'true' if live else 'false'}, {c(v2.contest_when(m, live))}}}," for m in mins for live in (False, True)]
+out.append("};")
+out.append("static const AgeCase AGE_CASES[] = {")
+out += [f"    {{{m}, {c(v2.spot_age(m))}}}," for m in ages]
+out.append("};")
+out.append("")
+open(OUT4, "w").write("\n".join(out))
+print("wrote", OUT4, len(countries), "countries")

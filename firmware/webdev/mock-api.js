@@ -338,13 +338,19 @@ function currentFrame() {
 }
 
 /* ----- feeds (/api/status "feeds", same shape and words as core feedsStatusJson) ----- */
-var FEED_POLL = { wx: 600, alerts: 180, bands: 3600, space: 900 };
+var FEED_POLL = { wx: 600, alerts: 180, bands: 3600, space: 900, pota: 60, dx: 60 };
 function feeds() {
   var up = Math.floor((Date.now() - t0) / 1000), out = {};
   var located = !!(settings.station.grid || settings.location.lat);
+  var sp = settings.spots, picked = sp.bands.length > 0 && sp.modes.length > 0;
   Object.keys(FEED_POLL).forEach(function (k) {
     var f = { ok: true, ageS: 40 + up % FEED_POLL[k], stale: false, err: '' };
-    if (k === 'alerts' && !settings.location.nwsAlerts) f = { ok: false, ageS: null, stale: false, err: 'turned off' };
+    if (k === 'pota' || k === 'dx') {   // spots listed by the relay / fresh enough to show
+      var on = k === 'pota' ? sp.potaEnabled : sp.dxEnabled;
+      f = on && picked ? { ok: true, ageS: up % 60, stale: false, spots: 20, fresh: k === 'pota' ? 14 : 18, err: '' }
+        : { ok: false, ageS: null, stale: false, spots: 0, fresh: 0, err: on ? 'no band or mode picked' : 'turned off' };
+    }
+    else if (k === 'alerts' && !settings.location.nwsAlerts) f = { ok: false, ageS: null, stale: false, err: 'turned off' };
     else if ((k === 'wx' || k === 'alerts') && !located) f = { ok: false, ageS: null, stale: false, err: 'no location set' };
     out[k] = f;
   });

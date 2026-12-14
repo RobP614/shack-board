@@ -10,6 +10,8 @@
 
 #include <string>
 
+#include "events.h"
+#include "spots.h"
 #include "wsjtx.h"
 
 struct Settings;
@@ -26,7 +28,8 @@ struct FeedState {
   bool scheduled = false;     // nextMs is meaningful
   uint32_t nextMs = 0;        // millis() of the next poll
   char err[48] = "";          // plain-English last error ("" = none)
-  char path[112] = "";        // path of the last request (a different path = settings changed = poll now)
+  uint32_t pathHash = 0;      // hash of the last request's path (a different path = settings changed = poll now)
+  bool havePath = false;
 };
 
 // Age of the last good reply in seconds, -1 if never fetched or the clock is unknown.
@@ -38,8 +41,8 @@ inline bool feedFresh(const FeedState &f, int64_t now, int64_t maxAgeS) {
   return a >= 0 && a <= maxAgeS;
 }
 
-enum FeedId : uint8_t { FEED_WX, FEED_ALERTS, FEED_BANDS, FEED_SPACE, FEED_COUNT };
-const char *feedName(FeedId id);   // "wx" "alerts" "bands" "space" (the /api/status.feeds keys)
+enum FeedId : uint8_t { FEED_WX, FEED_ALERTS, FEED_BANDS, FEED_SPACE, FEED_POTA, FEED_DX, FEED_COUNT };
+const char *feedName(FeedId id);   // "wx" "alerts" "bands" "space" "pota" "dx" (the /api/status.feeds keys)
 
 constexpr int NIGHT_HOURS = 13;    // /v1/wx night.cloud: hourly 18:00 .. 06:00 local
 constexpr int BAND_ROWS = 4;       // "80-40" "30-20" "17-15" "12-10"
@@ -104,12 +107,14 @@ struct DataStore {
   AlertsData alerts;
   BandsData bands;
   SpaceData space;
+  SpotList pota, dx;   // /v1/pota, /v1/dx (Phase 4): at most 20 each, as the relay ordered them
   FeedState feed[FEED_COUNT];
   WsjtxState wsjtx;   // UDP from WSJT-X (not a relay feed; written by the loop task / the simulator's UDP thread)
+  BoardEvents ev;     // Phase 4 alerts, spot turns and the logbook snapshot (core/events.h; loop task only)
 };
 
 // ARCHITECTURE section 8: data older than this drops the screens that need it.
-int64_t feedMaxAgeS(FeedId id);   // wx 2 h, alerts 15 min, bands 6 h, space 1 h
+int64_t feedMaxAgeS(FeedId id);   // wx 2 h, alerts 15 min, bands 6 h, space 1 h, pota / dx 15 min
 // Age of the DATA: now - the relay's ts (so a relay "stale" copy shows its real age); the board's receive time if
 // ts is missing or ahead of the board's clock. -1 = no data or no clock.
 int64_t dataAgeS(const DataStore &d, FeedId id, int64_t now);
@@ -124,8 +129,16 @@ int xrayRank(const char *cls);      // "C1.0" -> 2 (A0 B1 C2 M3 X4), -1 if unkno
 const char *wmoKind(int code, bool day);   // v2.py ICON_KINDS name for a WMO code ("rain", "clear_night", ...)
 const char *wmoForecastKind(int code);      // the daytime picture (forecast rows are days)
 bool feedEnabled(FeedId id, const Settings &s);
-// Relay path with query, e.g. "/v1/wx?lat=43.16&lon=-77.61&units=us". false if the feed is off.
+// Relay path with query, e.g. "/v1/wx?lat=43.16&lon=-77.61&units=us". false if the feed is off (or `out` is too
+// small). POTA / DX: bands, modes, rbn (POTA) and the watch lists (calls=, DX pfx=; spots.h).
 bool feedPath(FeedId id, const Settings &s, char *out, size_t n);
+constexpr size_t FEED_PATH_MAX = 640;   // the longest path: /v1/dx with 30 watched calls and 20 prefixes
+// The spot list behind a spot feed (FEED_POTA / FEED_DX).
+inline const SpotList &spotList(const DataStore &d, SpotKind k) { return k == SpotKind::Pota ? d.pota : d.dx; }
+inline FeedId spotFeed(SpotKind k) { return k == SpotKind::Pota ? FEED_POTA : FEED_DX; }
+// Fresh spots for a spot screen, in screen order (orderedSpots): the feed is on, its data at most 15 min old, each
+// spot at most spots.maxSpotAgeMin old. Returns the count.
+int freshSpots(const DataStore &d, const Settings &s, SpotKind k, int64_t now, const Spot *out[SPOTS_MAX]);
 
 // /api/status "feeds": {"wx":{"ok":true,"ageS":240,"stale":false,"err":""}, ...}
 std::string feedsStatusJson(const Settings &s, const DataStore &d, int64_t now);
@@ -133,7 +146,7 @@ std::string feedsStatusJson(const Settings &s, const DataStore &d, int64_t now);
 // ---- scheduling ----
 struct FeedRequest {
   FeedId id = FEED_WX;
-  char path[112] = "";
+  char path[FEED_PATH_MAX] = "";
   bool siUnits = false;
 };
 

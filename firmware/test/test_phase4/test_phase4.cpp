@@ -1,0 +1,790 @@
+// Native tests for the Phase 4 screens and events (docs/SPEC.md section 11, phase 4; docs/LEGIBILITY.md "Phase 4
+// screens"): pixel-exact goldens for every page, pulse half and fallback variant of pota, pota_watch, dx_spot,
+// dx_watch, net, net_soon, contest, milestone and logbook (tools/mockups/v2.py via tools/gen_expected.py); the text-fit
+// helpers against v2.py's own answers (test/gen/phase4_cases.h, mirroring v2.py phase4_fit_tests); the full path from
+// relay spot JSON; one-spot-per-turn cycling; watch / net_soon / milestone alerts (once each, chime once, queued
+// behind the ON AIR hold); the playlist defaults and append; and ScreenPick::turn.
+#include <stdio.h>
+#include <string.h>
+#include <unity.h>
+
+#include <set>
+#include <string>
+#include <vector>
+
+#include "../gen/expected_frames.h"
+#include "../gen/fixtures.h"
+#include "../gen/phase4_cases.h"
+#include "../screen_util.h"
+#include "../wsjtx_builder.h"
+#include "core/app.h"
+#include "core/chime.h"
+#include "core/demo.h"
+#include "core/events.h"
+#include "core/rotation.h"
+#include "core/schedule.h"
+
+static std::vector<ChimeKind> chimes;
+static bool recordChime(ChimeKind k, int) {
+  chimes.push_back(k);
+  return true;
+}
+void setUp() {
+  chimeResetForTest();
+  chimes.clear();
+}
+void tearDown() { chimeResetForTest(); }
+
+static const int64_t SPOT_TS = 1797202800;   // ts of relay/test/fixtures/board/{pota,dx}.json
+
+template <size_t N>
+static void cpy(char (&dst)[N], const char *s) {
+  snprintf(dst, N, "%s", s);
+}
+
+static Spot spot(const char *call, const char *ref, const char *tag, uint32_t khz10, const char *mode,
+                 const char *country = "", int64_t time = SPOT_TS) {
+  Spot s;
+  cpy(s.call, call);
+  cpy(s.ref, ref);
+  cpy(s.tag, tag);
+  cpy(s.mode, mode);
+  countryShort(country, s.country, sizeof s.country);
+  s.freqKhz10 = khz10;
+  s.time = time;
+  return s;
+}
+
+// ---------------------------------------------------------------- goldens
+static void assertPota(const Spot &s, WatchHit w, const uint8_t *const want[4], const char *name) {
+  PotaView v;
+  potaViewFrom(s, v);
+  v.watch = w;
+  Frame f;
+  const char *suf[] = {"", " dim", " p2", " p2 dim"};
+  for (int i = 0; i < 4; i++) {
+    if (!want[i]) continue;
+    v.bright = i % 2 == 0;
+    drawPota(f, v, i / 2);
+    std::string n = std::string(name) + suf[i];
+    assertFrameEquals(want[i], f, n.c_str());
+  }
+}
+
+static void assertDx(const Spot &s, int64_t now, bool watch, const uint8_t *const want[4], const char *name) {
+  DxView v;
+  dxViewFrom(s, now, v);
+  v.watch = watch;
+  Frame f;
+  const char *suf[] = {"", " dim", " p2", " p2 dim"};
+  for (int i = 0; i < 4; i++) {
+    if (!want[i]) continue;
+    v.bright = i % 2 == 0;
+    drawDx(f, v, i / 2);
+    std::string n = std::string(name) + suf[i];
+    assertFrameEquals(want[i], f, n.c_str());
+  }
+}
+
+static void test_spot_mockups() {
+  const Spot n1abc = spot("N1ABC", "US-1234", "NY", 140620, "CW");
+  {
+    const uint8_t *const w[4] = {EXPECTED_pota, nullptr, EXPECTED_pota_p2, nullptr};
+    assertPota(n1abc, WatchHit::None, w, "pota");
+  }
+  {
+    const uint8_t *const w[4] = {EXPECTED_pota_watch, EXPECTED_pota_watch_dim, EXPECTED_pota_watch_p2,
+                                 EXPECTED_pota_watch_p2dim};
+    assertPota(n1abc, WatchHit::Call, w, "pota_watch");
+  }
+  {
+    const uint8_t *const w[4] = {EXPECTED_pota_watch_park, EXPECTED_pota_watch_park_dim, EXPECTED_pota_watch_park_p2,
+                                 EXPECTED_pota_watch_park_p2dim};
+    assertPota(n1abc, WatchHit::Park, w, "pota_watch park");
+  }
+  {   // a 5-digit park and a portable call: the state word drops for the star
+    const uint8_t *const w[4] = {EXPECTED_pota_watch_dx, EXPECTED_pota_watch_dx_dim, EXPECTED_pota_watch_dx_p2,
+                                 EXPECTED_pota_watch_dx_p2dim};
+    assertPota(spot("VE3/W2MXL", "US-12345", "VE3", 140620, "SSB"), WatchHit::Park, w, "pota_watch long");
+  }
+  {
+    const uint8_t *const w[4] = {EXPECTED_pota_rtty, nullptr, nullptr, nullptr};
+    assertPota(spot("N1ABC", "US-1234", "NY", 280740, "RTTY"), WatchHit::None, w, "freq_mode tight gap");
+    const uint8_t *const m[4] = {EXPECTED_pota_msk, nullptr, nullptr, nullptr};
+    assertPota(spot("N1ABC", "US-1234", "", 280740, "MSK144"), WatchHit::None, m, "freq_mode MSK144 -> MSK");
+    const uint8_t *const e[4] = {EXPECTED_pota_nomode, nullptr, nullptr, nullptr};
+    assertPota(spot("N1ABC", "US-1234", "NY", 70740, ""), WatchHit::None, e, "freq_mode no mode");
+  }
+  {
+    const uint8_t *const w[4] = {EXPECTED_dx_spot, nullptr, EXPECTED_dx_spot_p2, nullptr};
+    assertDx(spot("JA1XYZ", "", "20M", 140250, "CW", "Japan", SPOT_TS - 180), SPOT_TS, false, w, "dx_spot");
+  }
+  {
+    const uint8_t *const w[4] = {EXPECTED_dx_watch, EXPECTED_dx_watch_dim, EXPECTED_dx_watch_p2,
+                                 EXPECTED_dx_watch_p2dim};
+    assertDx(spot("VP8PJ", "", "20M", 140230, "CW", "South Orkney Islands"), SPOT_TS + 20, true, w, "dx_watch");
+  }
+  {
+    const uint8_t *const w[4] = {EXPECTED_dx_long, nullptr, EXPECTED_dx_long_p2, nullptr};
+    assertDx(spot("VP2V/W2MXL", "", "10M", 280740, "FT8", "Tristan da Cunha & Gough Islands", SPOT_TS - 59 * 60 - 30),
+             SPOT_TS, false, w, "dx long call and country");
+    const uint8_t *const nb[4] = {EXPECTED_dx_noband, nullptr, EXPECTED_dx_noband_p2, nullptr};
+    assertDx(spot("KH6/W9XYZ/QRP", "", "", 18300, "OLIVIA", "Sov Mil Order of Malta", SPOT_TS - 7200), SPOT_TS, false,
+             nb, "dx no band");
+    const uint8_t *const w160[4] = {EXPECTED_dx_watch_160, EXPECTED_dx_watch_160_dim, EXPECTED_dx_watch_160_p2,
+                                    EXPECTED_dx_watch_160_p2dim};
+    assertDx(spot("KH6/W9XYZ/QRP", "", "160M", 18300, "RTTY", "Sov Mil Order of Malta"), SPOT_TS, true, w160,
+             "dx_watch 160M");
+  }
+}
+
+static NetView netView(const char *name, const char *day, const char *when, const char *freq, char offset,
+                       const char *tone, bool alert) {
+  NetView v;
+  v.nRows = nameRows(name, v.rows);
+  cpy(v.day, day);
+  cpy(v.when, when);
+  cpy(v.freq, freq);
+  v.offset[0] = offset;
+  cpy(v.tone, tone);
+  v.alert = alert;
+  return v;
+}
+
+static void assertNet(NetView v, const uint8_t *const want[4], const char *name) {
+  Frame f;
+  const char *suf[] = {"", " dim", " p2", " p2 dim"};
+  TEST_ASSERT_EQUAL_MESSAGE(want[2] ? 2 : 1, netPages(v), name);
+  for (int i = 0; i < 4; i++) {
+    if (!want[i]) continue;
+    v.bright = i % 2 == 0;
+    drawNet(f, v, i / 2);
+    std::string n = std::string(name) + suf[i];
+    assertFrameEquals(want[i], f, n.c_str());
+  }
+}
+
+static void test_net_contest_logbook_mockups() {
+  {
+    const uint8_t *const w[4] = {EXPECTED_net, nullptr, EXPECTED_net_p2, nullptr};
+    assertNet(netView("ARES NET", "WED", "8:00 PM", "146.940", '-', "PL 100.0", false), w, "net");
+    const uint8_t *const l[4] = {EXPECTED_net_long, nullptr, EXPECTED_net_long_p2, nullptr};
+    assertNet(netView("HUDSON VALLEY NET", "TODAY", "IN 45 MIN", "147.255", '+', "PL 123.0", false), l, "net long");
+    const uint8_t *const s[4] = {EXPECTED_net_24h_simplex, nullptr, EXPECTED_net_24h_simplex_p2, nullptr};
+    assertNet(netView("ARES NET", "TMRW", "20:00", "3.920", 0, "", false), s, "net simplex, no tone");
+    const uint8_t *const o[4] = {EXPECTED_net_long_notone, nullptr, EXPECTED_net_long_notone_p2, nullptr};
+    assertNet(netView("W2MXL SUNDAY NET", "SUN", "ON NOW", "1296.000", '+', "", false), o, "net on now");
+    const uint8_t *const a[4] = {EXPECTED_net_soon, EXPECTED_net_soon_dim, EXPECTED_net_soon_p2,
+                                 EXPECTED_net_soon_p2dim};
+    assertNet(netView("ARES NET", "", "IN 5 MIN", "146.940", '-', "PL 100.0", true), a, "net_soon");
+    const uint8_t *const st[4] = {EXPECTED_net_soon_starting, EXPECTED_net_soon_starting_dim,
+                                  EXPECTED_net_soon_starting_p2, EXPECTED_net_soon_starting_p2dim};
+    assertNet(netView("HUDSON VALLEY NET", "", "STARTING", "147.255", '+', "PL 123.0", true), st, "net_soon starting");
+    // one row, no frequency, no tone: one page
+    TEST_ASSERT_EQUAL(1, netPages(netView("ARES NET", "WED", "8:00 PM", "", 0, "", false)));
+  }
+  Frame f;
+  {
+    const struct {
+      const char *name, *when;
+      bool live;
+      const uint8_t *p1, *p2;
+    } cs[] = {{"CQ WW CW", "IN 3 DAYS", false, EXPECTED_contest, nullptr},
+              {"ARRL DX SSB", "6 HR LEFT", true, EXPECTED_contest_live, nullptr},
+              {"WINTER FIELD DAY", "IN 30 HR", false, EXPECTED_contest_long, EXPECTED_contest_long_p2},
+              {"MY SPRINT 2027 X", "12D LEFT", true, EXPECTED_contest_days_left, EXPECTED_contest_days_left_p2}};
+    for (const auto &k : cs) {
+      ContestView v;
+      v.nRows = nameRows(k.name, v.rows);
+      cpy(v.when, k.when);
+      v.live = k.live;
+      TEST_ASSERT_EQUAL_MESSAGE(k.p2 ? 2 : 1, v.nRows, k.name);
+      drawContest(f, v, 0);
+      assertFrameEquals(k.p1, f, k.name);
+      if (k.p2) {
+        drawContest(f, v, 1);
+        assertFrameEquals(k.p2, f, k.name);
+      }
+    }
+    char w[16];
+    contestWhen(12 * 1440, true, w, sizeof w);
+    TEST_ASSERT_EQUAL_STRING("12D LEFT", w);   // "12 DAYS LEFT" is too wide
+  }
+  drawMilestone(f, "10,000", true);
+  assertFrameEquals(EXPECTED_milestone, f, "milestone");
+  drawMilestone(f, "10,000", false);
+  assertFrameEquals(EXPECTED_milestone_dim, f, "milestone dim");
+  drawMilestone(f, "1,000,000", true);
+  assertFrameEquals(EXPECTED_milestone_million, f, "milestone 7 digits");
+  {
+    struct {
+      const char *total;
+      uint32_t toGo;
+      const char *target;
+      uint32_t cfm;   // 0: none
+      double frac;
+      const uint8_t *p1, *p2;
+      const char *name;
+    } ls[] = {{"9,842", 158, "10K", 5544, 0.9842, EXPECTED_logbook, EXPECTED_logbook_p2, "logbook"},
+              {"9,842", 158, "10K", 0, 0.9842, EXPECTED_logbook_total, nullptr, "logbook no confirmed"},
+              {"12,345", 7655, "20K", 0, 12345 / 20000.0, EXPECTED_logbook_big, nullptr, "logbook 10,000+"},
+              {"12", 9988, "10K", 0, 12 / 10000.0, EXPECTED_logbook_small, nullptr, "logbook small (2 px fill)"},
+              {"1,234,567", 765433, "2M", 1234567, 1234567 / 2000000.0, EXPECTED_logbook_million,
+               EXPECTED_logbook_million_p2, "logbook 7 digits"}};
+    for (const auto &k : ls) {
+      LogbookView v;
+      cpy(v.total, k.total);
+      logbookTogo(k.toGo, k.target, v.togo, sizeof v.togo);
+      if (k.cfm) logbookCfm(k.cfm, v.cfm, sizeof v.cfm);
+      v.frac = k.frac;
+      drawLogbook(f, v, 0);
+      assertFrameEquals(k.p1, f, k.name);
+      if (k.p2) {
+        drawLogbook(f, v, 1);
+        assertFrameEquals(k.p2, f, k.name);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- text fit helpers (v2.py phase4_fit_tests)
+static void test_text_helpers_match_v2() {
+  char out[32];
+  for (const StrCase &k : COUNTRY_CASES) {
+    countryShort(k.in, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(k.want, out, k.in);
+    TEST_ASSERT_TRUE_MESSAGE(textWidth(out) <= TEXT_W, k.in);
+  }
+  for (const StrCase &k : CALL_CASES) {
+    fitDxCall(k.in, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(k.want, out, k.in);
+    TEST_ASSERT_TRUE_MESSAGE(textWidth(out) <= TEXT_W, k.in);
+  }
+  for (const RowsCase &k : NAME_CASES) {
+    char rows[2][24];
+    TEST_ASSERT_EQUAL_MESSAGE(k.n, nameRows(k.in, rows), k.in);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(k.r0, rows[0], k.in);
+    if (k.n > 1) TEST_ASSERT_EQUAL_STRING_MESSAGE(k.r1, rows[1], k.in);
+    for (int r = 0; r < k.n; r++) TEST_ASSERT_TRUE_MESSAGE(textWidth(rows[r]) <= TEXT_W, k.in);
+  }
+  for (const TogoCase &k : TOGO_CASES) {
+    logbookTogo(k.n, k.target, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING(k.want, out);
+  }
+  for (const CfmCase &k : CFM_CASES) {
+    logbookCfm(k.n, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING(k.want, out);
+  }
+  for (const WhenCase &k : WHEN_CASES) {
+    contestWhen(k.minutes, k.live, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING(k.want, out);
+    TEST_ASSERT_TRUE(textWidth(out) <= TEXT_W);
+  }
+  for (const AgeCase &k : AGE_CASES) {
+    spotAgeText(k.minutes, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING(k.want, out);
+  }
+  // every country the feeds send fits one row once fitted (B8: the long tail of cty.dat names)
+  for (const char *n : {"Fed. Rep. of Germany", "Antigua & Barbuda", "Saint Vincent and the Grenadines",
+                        "Heard & McDonald Islands", "Republic of South Sudan", "Democratic Republic of the Congo"}) {
+    countryShort(n, out, sizeof out);
+    TEST_ASSERT_TRUE_MESSAGE(out[0] && textWidth(out) <= TEXT_W, n);
+  }
+  // thousands
+  fmtThousands(1234567, out, sizeof out);
+  TEST_ASSERT_EQUAL_STRING("1,234,567", out);
+  fmtThousands(999, out, sizeof out);
+  TEST_ASSERT_EQUAL_STRING("999", out);
+}
+
+// ---------------------------------------------------------------- full path: relay JSON -> screens
+// A moment on the board: owns its clock, so the ScreenCtx it hands out (references) never dangles. Assignable.
+struct At {
+  const Settings *s;
+  Clock c;
+  const DataStore *d;
+  uint32_t nowMs = 0, msInScreen = 0;
+  int page = 0;
+  At(const Settings &st, int64_t epoch, const DataStore &data, uint32_t ms = 0)
+      : s(&st), c(clockAt(epoch)), d(&data), nowMs(ms) {}
+  ScreenCtx x() const {
+    ScreenCtx k{*s, c, *d, msInScreen, false};
+    k.nowMs = nowMs;
+    k.page = page;
+    return k;
+  }
+};
+
+static void test_full_path_spots_and_cycle() {
+  const Settings s = settingsWith(nullptr);
+  DataStore d;
+  feed(d, FEED_POTA, RELAY_POTA, SPOT_TS);
+  feed(d, FEED_DX, RELAY_DX, SPOT_TS);
+  At a(s, SPOT_TS, d);
+  // before the first turn: the newest fresh spot
+  PotaView pv;
+  TEST_ASSERT_TRUE(buildPota(a.x(), pv, false));
+  TEST_ASSERT_EQUAL_STRING("WC1D", pv.call);
+  TEST_ASSERT_EQUAL_STRING("US-0660", pv.ref);
+  TEST_ASSERT_EQUAL_STRING("FL", pv.st);
+  TEST_ASSERT_EQUAL_STRING("7.068", pv.freq);
+  TEST_ASSERT_EQUAL_STRING("CW", pv.mode);
+  TEST_ASSERT_TRUE(pv.watch == WatchHit::None);
+  DxView dv;
+  TEST_ASSERT_TRUE(buildDx(a.x(), dv, false));
+  TEST_ASSERT_EQUAL_STRING("1 MIN AGO", dv.age);
+  TEST_ASSERT_TRUE(SCREEN_POTA.available(a.x()) && SCREEN_DX_SPOT.available(a.x()));
+  TEST_ASSERT_FALSE(SCREEN_POTA_WATCH.available(a.x()) || SCREEN_DX_WATCH.available(a.x()));   // no watch list
+  // one spot per turn, no repeats until every fresh spot has had its turn (11 POTA spots, all under 15 min)
+  std::set<std::string> seen;
+  for (uint32_t turn = 1; turn <= 11; turn++) {
+    ScreenPick p;
+    p.def = &SCREEN_POTA;
+    p.turn = turn;
+    for (int frame = 0; frame < 3; frame++) eventsShown(d, p, a.x());   // the same turn keeps its spot
+    TEST_ASSERT_TRUE(buildPota(a.x(), pv, false));
+    TEST_ASSERT_TRUE_MESSAGE(seen.insert(pv.call).second, pv.call);
+  }
+  TEST_ASSERT_EQUAL(11, (int)seen.size());
+  {
+    ScreenPick p;
+    p.def = &SCREEN_POTA;
+    p.turn = 12;
+    eventsShown(d, p, a.x());   // a new round
+    TEST_ASSERT_TRUE(buildPota(a.x(), pv, false));
+    TEST_ASSERT_TRUE(seen.count(pv.call) == 1);
+  }
+  // a spot that went stale is skipped; the feed older than 15 min drops both screens
+  const At late(s, SPOT_TS + 15 * 60 + 1, d);
+  TEST_ASSERT_FALSE(SCREEN_POTA.available(late.x()) || SCREEN_DX_SPOT.available(late.x()));
+  // turned off: gone at once (the data is cleared at the next scheduling pass)
+  const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false,\"dxEnabled\":false}}");
+  const At z(off, SPOT_TS, d);
+  TEST_ASSERT_FALSE(SCREEN_POTA.available(z.x()) || SCREEN_DX_SPOT.available(z.x()));
+  // rendered: every page passes the bold and edge rules
+  for (const ScreenDef *def : {&SCREEN_POTA, &SCREEN_DX_SPOT})
+    for (int pg = 0; pg < 2; pg++) {
+      Frame f;
+      a.page = pg;
+      def->render(f, a.x());
+      assertBold(f, def->id);
+      assertEdges(f, def->id, false);
+    }
+}
+
+// A DX reply with the given spots (call, kHz x 10, age s) at relay time `ts`.
+static std::string dxJson(int64_t ts, std::initializer_list<std::pair<const char *, int>> spots, int khz = 14023) {
+  std::string j = "{\"v\":1,\"ts\":" + std::to_string(ts) + ",\"poll\":60,\"stale\":false,\"spots\":[";
+  bool first = true;
+  for (const auto &sp : spots) {
+    j += std::string(first ? "" : ",") + "{\"call\":\"" + sp.first + "\",\"freqKhz\":" + std::to_string(khz) +
+         ",\"mode\":\"CW\",\"band\":\"20M\",\"country\":\"South Orkney Islands\",\"time\":" +
+         std::to_string(ts - sp.second) + "}";
+    first = false;
+  }
+  return j + "]}";
+}
+
+struct Board {
+  App app;
+  int64_t t0;
+  explicit Board(const char *settings, int64_t epoch = SPOT_TS) : t0(epoch) {
+    if (settings) TEST_ASSERT_TRUE_MESSAGE(app.settings.post(settings, strlen(settings)).ok, settings);
+    chimeBind(&app.settings, recordChime);
+    app.begin(0, false);
+  }
+  Clock clock(uint32_t ms) const { return clockAt(t0 + ms / 1000); }
+  const std::string &at(uint32_t ms) {
+    app.tick(ms, clock(ms));
+    return app.screenId();
+  }
+  void dx(const std::string &j, uint32_t ms) {
+    FeedRunner r;
+    FeedRequest q;
+    q.id = FEED_DX;
+    TEST_ASSERT_TRUE(r.complete(app.data, q, 200, j.c_str(), j.size(), ms, t0 + ms / 1000));
+  }
+  void wsjtx(const Buf &b, uint32_t ms) { TEST_ASSERT_EQUAL(WsjtxParse::Ok, app.wsjtxPacket(b.data(), b.size(), ms)); }
+};
+
+static int countChimes(ChimeKind k) {
+  int n = 0;
+  for (ChimeKind c : chimes) n += c == k;
+  return n;
+}
+
+static void test_watch_alert_once_per_spot() {
+  Board b("{\"spots\":{\"dxWatchCalls\":[\"VP8PJ\"]}}");
+  TEST_ASSERT_EQUAL_STRING("clock", b.at(0).c_str());
+  b.dx(dxJson(SPOT_TS + 1, {{"VP8PJ", 30}, {"JA1XYZ", 60}}), 1000);
+  TEST_ASSERT_EQUAL_STRING("dx_watch", b.at(1000).c_str());
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Watch));
+  TEST_ASSERT_EQUAL_STRING("VP8PJ", b.app.data.ev.dxWatch.spot.call);
+  // its 10 s (two pages, both pulsing for the first 10 s), then the playlist resumes
+  TEST_ASSERT_EQUAL_STRING("dx_watch", b.at(10999).c_str());
+  TEST_ASSERT_TRUE(b.at(11000) != "dx_watch");
+  // the same spot in the next replies never alerts again, nor chimes
+  for (uint32_t t = 12000; t < 200000; t += 1000) {
+    if (t % 60000 == 0) b.dx(dxJson(SPOT_TS + t / 1000, {{"VP8PJ", 30}, {"JA1XYZ", 60}}), t);
+    TEST_ASSERT_TRUE(b.at(t) != "dx_watch");
+  }
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Watch));
+  // the same station on another frequency is a new spot: alert and chime again
+  b.dx(dxJson(SPOT_TS + 200, {{"VP8PJ", 10}}, 7023), 200000);
+  TEST_ASSERT_EQUAL_STRING("dx_watch", b.at(200000).c_str());
+  TEST_ASSERT_EQUAL(2, countChimes(ChimeKind::Watch));
+  // the tier-2 DX screen is in the rotation only while fresh spots exist
+  const At fresh(b.app.settings.get(), SPOT_TS + 300, b.app.data, 300000);
+  TEST_ASSERT_TRUE(SCREEN_DX_SPOT.available(fresh.x()));
+  const At stale(b.app.settings.get(), SPOT_TS + 200 + 16 * 60, b.app.data, 200000 + 16 * 60000);
+  TEST_ASSERT_FALSE(SCREEN_DX_SPOT.available(stale.x()));
+  // the watch alert switched off in the playlist: raised, never shown, never chimes
+  Board off("{\"spots\":{\"dxWatchCalls\":[\"VP8PJ\"]},\"screens\":[{\"id\":\"dx_watch\",\"enabled\":false}]}");
+  chimes.clear();
+  off.dx(dxJson(SPOT_TS, {{"VP8PJ", 30}}), 0);
+  for (uint32_t t = 0; t < 30000; t += 500) TEST_ASSERT_TRUE(off.at(t) != "dx_watch");
+  TEST_ASSERT_EQUAL(0, (int)chimes.size());
+}
+
+static void test_watch_alert_waits_for_onair() {
+  Board b("{\"spots\":{\"dxWatchCalls\":[\"VP8PJ\"]}}");
+  b.at(0);
+  b.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 1000);
+  TEST_ASSERT_EQUAL_STRING("onair", b.at(1000).c_str());
+  // a watched spot during the QSO: ON AIR keeps the panel; no chime yet
+  b.dx(dxJson(SPOT_TS + 2, {{"VP8PJ", 30}}), 2000);
+  for (uint32_t t = 2000; t < 13000; t += 500) TEST_ASSERT_EQUAL_STRING("onair", b.at(t).c_str());
+  TEST_ASSERT_EQUAL(0, (int)chimes.size());
+  // the hold ends (Enable TX off): the alert shows, from its start, and chimes
+  b.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 13000);
+  TEST_ASSERT_EQUAL_STRING("dx_watch", b.at(13000).c_str());
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Watch));
+  TEST_ASSERT_EQUAL_STRING("dx_watch", b.at(22999).c_str());
+  TEST_ASSERT_TRUE(b.at(23000) != "dx_watch");
+
+  // the spot goes stale during a long QSO: dropped, never shown, never chimes
+  Board s("{\"spots\":{\"dxWatchCalls\":[\"VP8PJ\"],\"maxSpotAgeMin\":5}}");
+  chimes.clear();
+  s.at(0);
+  s.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), 1000);
+  s.dx(dxJson(SPOT_TS + 2, {{"VP8PJ", 30}}), 2000);
+  uint32_t t = 2000;
+  for (; t < 280000; t += 500) {   // transmitting every 15 s slot keeps the hold
+    if (t % 15000 == 0) s.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), t);
+    TEST_ASSERT_EQUAL_STRING("onair", s.at(t).c_str());
+  }
+  TEST_ASSERT_FALSE(s.app.data.ev.dxWatch.active);   // 30 s old + 278 s > 5 min
+  s.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "", false), t);
+  for (; t < 300000; t += 500) TEST_ASSERT_TRUE(s.at(t) != "dx_watch");
+  TEST_ASSERT_EQUAL(0, (int)chimes.size());
+}
+
+static void test_pota_watch_call_and_park() {
+  const Settings s = settingsWith("{\"spots\":{\"potaWatch\":[\"K3CBK\",\"US-0660\"]}}");
+  DataStore d;
+  feed(d, FEED_POTA, RELAY_POTA, SPOT_TS);
+  Logbook lb;
+  const Clock c = clockAt(SPOT_TS);
+  SettingsStore chimeSettings;   // chimes on (defaults)
+  chimeBind(&chimeSettings, recordChime);
+  // watched first, newest first: WC1D at the watched park US-0660 (51 s), then K3CBK (95 s)
+  eventsUpdate(d, s, c, 1000, lb);
+  const SpotAlert &w = d.ev.potaWatch;
+  TEST_ASSERT_TRUE(w.active);
+  TEST_ASSERT_EQUAL_STRING("WC1D", w.spot.call);
+  TEST_ASSERT_TRUE(w.park);
+  At a(s, SPOT_TS, d, 1000);
+  TEST_ASSERT_TRUE(SCREEN_POTA_WATCH.available(a.x()));
+  PotaView v;
+  TEST_ASSERT_TRUE(buildPota(a.x(), v, true));
+  TEST_ASSERT_TRUE(v.watch == WatchHit::Park);
+  ScreenPick p;
+  p.def = &SCREEN_POTA_WATCH;
+  eventsShown(d, p, a.x());
+  TEST_ASSERT_TRUE(w.shown);
+  // its time over: the next watched spot is a new alert (after one frame without, for the rotation's rising edge)
+  eventsUpdate(d, s, c, 1000 + alertShowMs(SCREEN_POTA_WATCH, a.x()), lb);
+  TEST_ASSERT_FALSE(w.active);
+  eventsUpdate(d, s, c, 12000, lb);
+  TEST_ASSERT_TRUE(w.active);
+  TEST_ASSERT_EQUAL_STRING("K3CBK", w.spot.call);
+  TEST_ASSERT_FALSE(w.park);
+  a.nowMs = 12000;
+  TEST_ASSERT_TRUE(buildPota(a.x(), v, true));
+  TEST_ASSERT_TRUE(v.watch == WatchHit::Call);
+  Frame f;
+  for (int pg = 0; pg < 2; pg++)
+    for (uint32_t ms : {0u, 700u}) {
+      a.page = pg;
+      a.msInScreen = ms;
+      SCREEN_POTA_WATCH.render(f, a.x());
+      assertBold(f, "pota_watch from the relay fixture");
+      assertEdges(f, "pota_watch from the relay fixture", false);
+    }
+  // potaEnabled off: the alert drops
+  const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false,\"potaWatch\":[\"K3CBK\"]}}");
+  eventsUpdate(d, off, c, 13000, lb);
+  TEST_ASSERT_FALSE(w.active);
+}
+
+static void test_net_soon_and_net() {
+  // Monday 2026-12-07; the net at 19:45 local (EST)
+  const char *j = "{\"nets\":{\"alertMin\":5,\"list\":[{\"name\":\"HUDSON VLY NET\",\"day\":\"mon\",\"time\":\"19:45\","
+                  "\"freq\":\"147.255\",\"offset\":\"+\",\"tone\":\"123.0\"}]}}";
+  const Settings s = settingsWith(j);
+  const int64_t start = T_WX + 3 * 60;   // 19:45
+  DataStore d;
+  Logbook lb;
+  SettingsStore chimeSettings;   // chimes on (defaults)
+  chimeBind(&chimeSettings, recordChime);
+  eventsUpdate(d, s, clockAt(start - 301), 0, lb);
+  TEST_ASSERT_FALSE(d.ev.netSoon.active);
+  NetView v;
+  At a(s, start - 3600 - 60, d);
+  TEST_ASSERT_TRUE(buildNet(a.x(), v));
+  TEST_ASSERT_EQUAL_STRING("TODAY", v.day);
+  TEST_ASSERT_EQUAL_STRING("7:45 PM", v.when);
+  TEST_ASSERT_EQUAL_STRING("PL 123.0", v.tone);
+  TEST_ASSERT_EQUAL(2, v.nRows);
+  // alertMin before: raised once for this occurrence
+  eventsUpdate(d, s, clockAt(start - 300), 1000, lb);
+  TEST_ASSERT_TRUE(d.ev.netSoon.active);
+  a = At(s, start - 300, d, 1000);
+  TEST_ASSERT_TRUE(SCREEN_NET_SOON.available(a.x()));
+  TEST_ASSERT_TRUE(buildNetSoon(a.x(), v));
+  TEST_ASSERT_EQUAL_STRING("IN 5 MIN", v.when);
+  TEST_ASSERT_EQUAL_STRING("147.255", v.freq);
+  Frame f;
+  {
+    const At st(s, start, d, 1000);
+    TEST_ASSERT_TRUE(buildNetSoon(st.x(), v));
+    TEST_ASSERT_EQUAL_STRING("STARTING", v.when);
+    for (int pg = 0; pg < 2; pg++) {
+      ScreenCtx k = st.x();
+      k.page = pg;
+      SCREEN_NET_SOON.render(f, k);
+      assertBold(f, "net_soon from the settings");
+      assertEdges(f, "net_soon from the settings", false);
+    }
+  }
+  ScreenPick p;
+  p.def = &SCREEN_NET_SOON;
+  eventsShown(d, p, a.x());
+  eventsShown(d, p, a.x());
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Net));
+  const uint32_t showFor = alertShowMs(SCREEN_NET_SOON, a.x());
+  eventsUpdate(d, s, clockAt(start - 290), 1000 + showFor, lb);
+  TEST_ASSERT_FALSE(d.ev.netSoon.active);
+  for (int64_t t = start - 280; t < start + 600; t += 30) {
+    eventsUpdate(d, s, clockAt(t), 20000, lb);
+    TEST_ASSERT_FALSE(d.ev.netSoon.active);
+  }
+  // the net screen: countdown in the last hour, then ON NOW
+  a = At(s, start - 45 * 60, d);
+  TEST_ASSERT_TRUE(buildNet(a.x(), v));
+  TEST_ASSERT_EQUAL_STRING("IN 45 MIN", v.when);
+  a = At(s, start + 60, d);
+  TEST_ASSERT_TRUE(buildNet(a.x(), v));
+  TEST_ASSERT_EQUAL_STRING("ON NOW", v.when);
+  // next week's occurrence alerts again
+  eventsUpdate(d, s, clockAt(start + 7 * 86400 - 120), 30000, lb);
+  TEST_ASSERT_TRUE(d.ev.netSoon.active);
+  // alertMin 0: off
+  DataStore e;
+  const Settings zero = settingsWith("{\"nets\":{\"alertMin\":0,\"list\":[{\"name\":\"ARES NET\",\"day\":\"mon\","
+                                     "\"time\":\"19:45\",\"freq\":\"3.920\"}]}}");
+  eventsUpdate(e, zero, clockAt(start - 120), 0, lb);
+  TEST_ASSERT_FALSE(e.ev.netSoon.active);
+  // no nets: the net screen is not in the rotation
+  const Settings none = settingsWith(nullptr);
+  a = At(none, start, e);
+  TEST_ASSERT_FALSE(SCREEN_NET.available(a.x()));
+  TEST_ASSERT_FALSE(SCREEN_NET_SOON.available(a.x()));
+}
+
+static void test_milestone_and_logbook() {
+  const Settings s = settingsWith("{\"logbook\":{\"startTotal\":9842,\"startConfirmed\":5544}}");
+  DataStore d;
+  Logbook lb;
+  SettingsStore chimeSettings;   // chimes on (defaults)
+  chimeBind(&chimeSettings, recordChime);
+  const Clock c = clockAt(T_WX);
+  eventsUpdate(d, s, c, 0, lb);
+  At a(s, T_WX, d);
+  TEST_ASSERT_FALSE(SCREEN_MILESTONE.available(a.x()));
+  TEST_ASSERT_TRUE(SCREEN_LOGBOOK.available(a.x()));
+  TEST_ASSERT_EQUAL(2, screenPages(&SCREEN_LOGBOOK, a.x()));
+  Frame f;
+  SCREEN_LOGBOOK.render(f, a.x());
+  assertFrameEquals(EXPECTED_logbook, f, "logbook from the settings");
+  a.page = 1;
+  SCREEN_LOGBOOK.render(f, a.x());
+  assertFrameEquals(EXPECTED_logbook_p2, f, "logbook page 2 from the settings");
+  // a WSJT-X contact crosses 10,000: the milestone alert, once, with its chime
+  lb.milestoneSeq = 1;
+  lb.milestoneValue = 10000;
+  eventsUpdate(d, s, c, 5000, lb);
+  a = At(s, T_WX, d, 5000);
+  TEST_ASSERT_TRUE(SCREEN_MILESTONE.available(a.x()));
+  SCREEN_MILESTONE.render(f, a.x());
+  assertFrameEquals(EXPECTED_milestone, f, "milestone 10,000");
+  ScreenPick p;
+  p.def = &SCREEN_MILESTONE;
+  eventsShown(d, p, a.x());
+  eventsShown(d, p, a.x());
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Milestone));
+  eventsUpdate(d, s, c, 5000 + alertShowMs(SCREEN_MILESTONE, a.x()), lb);
+  TEST_ASSERT_FALSE(d.ev.milestone.active);
+  eventsUpdate(d, s, c, 60000, lb);
+  TEST_ASSERT_FALSE(d.ev.milestone.active);   // the same seq never again
+  // never shown within an hour (screen off, a long QSO): it lapses
+  lb.milestoneSeq = 2;
+  lb.milestoneValue = 20000;
+  eventsUpdate(d, s, c, 100000, lb);
+  TEST_ASSERT_TRUE(d.ev.milestone.active);
+  eventsUpdate(d, s, c, 100000 + MILESTONE_MAX_WAIT_MS, lb);
+  TEST_ASSERT_FALSE(d.ev.milestone.active);
+  // no confirmed count: one page; a total of 0: not in the rotation
+  const Settings noCfm = settingsWith("{\"logbook\":{\"startTotal\":9842,\"startConfirmed\":0}}");
+  eventsUpdate(d, noCfm, c, 0, lb);
+  a = At(noCfm, T_WX, d);
+  TEST_ASSERT_EQUAL(1, screenPages(&SCREEN_LOGBOOK, a.x()));
+  SCREEN_LOGBOOK.render(f, a.x());
+  assertFrameEquals(EXPECTED_logbook_total, f, "logbook without a confirmed count");
+  const Settings big = settingsWith("{\"logbook\":{\"startTotal\":12345,\"milestone\":20000}}");
+  eventsUpdate(d, big, c, 0, lb);
+  a = At(big, T_WX, d);
+  SCREEN_LOGBOOK.render(f, a.x());
+  assertFrameEquals(EXPECTED_logbook_big, f, "logbook 12,345 of 20K");
+  const Settings zero = settingsWith(nullptr);
+  eventsUpdate(d, zero, c, 0, lb);
+  a = At(zero, T_WX, d);
+  TEST_ASSERT_FALSE(SCREEN_LOGBOOK.available(a.x()));
+}
+
+static void test_contest_screen() {
+   // 2026-12-07: the ARRL 10M contest is the coming weekend
+  DataStore d;
+  const Settings s = settingsWith(nullptr);
+  At a(s, T_WX, d);
+  ContestView v;
+  TEST_ASSERT_TRUE(buildContest(a.x(), v));
+  TEST_ASSERT_FALSE(v.live);
+  TEST_ASSERT_TRUE(SCREEN_CONTEST.available(a.x()));
+  Frame f;
+  SCREEN_CONTEST.render(f, a.x());
+  assertBold(f, "contest");
+  assertEdges(f, "contest", false);
+  // his own contest while it runs: CONTEST ON + time left; a two-row name pages the countdown
+  const Settings own = settingsWith("{\"contests\":{\"builtin\":false,\"own\":[{\"name\":\"WINTER FIELD DAY\","
+                                    "\"start\":\"2026-12-07T20:00Z\",\"end\":\"2026-12-08T02:00Z\"}]}}");
+  a = At(own, T_WX + 3600, d);   // 2026-12-08 01:42Z
+  TEST_ASSERT_TRUE(buildContest(a.x(), v));
+  TEST_ASSERT_TRUE(v.live);
+  TEST_ASSERT_EQUAL_STRING("18 MIN LEFT", v.when);
+  TEST_ASSERT_EQUAL(2, screenPages(&SCREEN_CONTEST, a.x()));
+  // more than 30 days away: hidden
+  const Settings far = settingsWith("{\"contests\":{\"builtin\":false,\"own\":[{\"name\":\"MY SPRINT\","
+                                    "\"start\":\"2027-03-01T00:00Z\",\"end\":\"2027-03-01T04:00Z\"}]}}");
+  a = At(far, T_WX, d);
+  TEST_ASSERT_FALSE(SCREEN_CONTEST.available(a.x()));
+}
+
+// ---------------------------------------------------------------- playlist defaults and append
+static void test_playlist_defaults_and_append() {
+  const char *phase4[] = {"pota", "pota_watch", "dx_spot", "dx_watch", "net", "net_soon", "contest", "milestone",
+                          "logbook"};
+  const Settings s = settingsWith(nullptr);
+  for (const char *id : phase4) {
+    const ScreenCfg *k = s.screen(id);
+    TEST_ASSERT_NOT_NULL_MESSAGE(k, id);
+    TEST_ASSERT_EQUAL_MESSAGE(strcmp(id, "contest") != 0, k->enabled, id);   // contest: off by default
+  }
+  // a settings file saved before Phase 4 (its own order and a screen switched off) keeps them; the new screens are
+  // appended after it with their defaults
+  SettingsStore st;
+  const char *old = "{\"screens\":[{\"id\":\"weather_now\",\"enabled\":true,\"dwell\":12,\"order\":0},"
+                    "{\"id\":\"clock\",\"enabled\":true,\"dwell\":8,\"order\":1},"
+                    "{\"id\":\"bands\",\"enabled\":false,\"dwell\":8,\"order\":2}]}";
+  st.load(old, strlen(old));
+  const Settings &g = st.get();
+  TEST_ASSERT_EQUAL_STRING("weather_now", g.screens[0].id.c_str());
+  TEST_ASSERT_EQUAL(12, g.screens[0].dwell);
+  TEST_ASSERT_FALSE(g.screen("bands")->enabled);
+  int maxOld = -1, minNew = 1 << 30;
+  for (const ScreenCfg &k : g.screens) {
+    bool isNew = false;
+    for (const char *id : phase4) isNew |= k.id == id;
+    if (isNew) minNew = std::min(minNew, k.order);
+    else if (k.id == "weather_now" || k.id == "clock" || k.id == "bands") maxOld = std::max(maxOld, k.order);
+  }
+  TEST_ASSERT_TRUE(minNew > maxOld);
+  TEST_ASSERT_TRUE(g.screen("pota")->enabled);
+  TEST_ASSERT_FALSE(g.screen("contest")->enabled);
+  TEST_ASSERT_EQUAL(8, g.screen("pota")->dwell);
+  TEST_ASSERT_EQUAL(10, g.screen("dx_watch")->dwell);
+}
+
+// ---------------------------------------------------------------- ScreenPick::turn
+static void test_rotation_turns() {
+  SettingsStore st;
+  DataStore d;
+  feed(d, FEED_POTA, RELAY_POTA, SPOT_TS);
+  Rotation r;
+  r.begin(0, false);
+  const Clock c = clockAt(SPOT_TS);
+  auto at = [&](uint32_t t) {
+    ScreenCtx probe{st.get(), c, d, 0, false};
+    probe.nowMs = t;
+    return r.update(t, probe);
+  };
+  ScreenPick p = at(0);
+  const uint32_t t0 = p.turn;
+  TEST_ASSERT_EQUAL(t0, at(5000).turn);   // the same turn through its dwell
+  // clock -> ... -> pota: a new turn each step
+  uint32_t last = t0, t = 0;
+  bool sawPota = false;
+  for (; t < 200000 && !sawPota; t += 250) {
+    p = at(t);
+    TEST_ASSERT_TRUE(p.turn >= last);
+    last = p.turn;
+    sawPota = p.def == &SCREEN_POTA;
+  }
+  TEST_ASSERT_TRUE(sawPota);
+  const uint32_t potaTurn = p.turn;
+  TEST_ASSERT_TRUE(potaTurn > t0);
+  // ON AIR interrupts (a new turn); pota resumes with its turn (the same spot)
+  const Settings &s = st.get();
+  const uint32_t tx = t + 1000;
+  at(tx - 500);
+  TEST_ASSERT_EQUAL(WsjtxParse::Ok, d.wsjtx.packet(statusPkt("WSJT-X", 14074000, "FT8", true).data(),
+                                                    statusPkt("WSJT-X", 14074000, "FT8", true).size(), tx, s));
+  p = at(tx);
+  TEST_ASSERT_EQUAL_STRING("onair", p.def->id);
+  TEST_ASSERT_TRUE(p.turn != potaTurn);
+  const Buf end = statusPkt("WSJT-X", 14074000, "FT8", false, "", false);
+  TEST_ASSERT_EQUAL(WsjtxParse::Ok, d.wsjtx.packet(end.data(), end.size(), tx + 5000, s));
+  p = at(tx + 5000);
+  TEST_ASSERT_EQUAL_STRING("pota", p.def->id);
+  TEST_ASSERT_EQUAL_UINT32(potaTurn, p.turn);
+  // show now: a new turn
+  TEST_ASSERT_TRUE(r.showNow("pota", tx + 6000, s));
+  TEST_ASSERT_TRUE(at(tx + 6000).turn != potaTurn);
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(test_spot_mockups);
+  RUN_TEST(test_net_contest_logbook_mockups);
+  RUN_TEST(test_text_helpers_match_v2);
+  RUN_TEST(test_full_path_spots_and_cycle);
+  RUN_TEST(test_watch_alert_once_per_spot);
+  RUN_TEST(test_watch_alert_waits_for_onair);
+  RUN_TEST(test_pota_watch_call_and_park);
+  RUN_TEST(test_net_soon_and_net);
+  RUN_TEST(test_milestone_and_logbook);
+  RUN_TEST(test_contest_screen);
+  RUN_TEST(test_playlist_defaults_and_append);
+  RUN_TEST(test_rotation_turns);
+  return UNITY_END();
+}

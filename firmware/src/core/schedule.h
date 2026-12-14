@@ -68,9 +68,18 @@ struct NextContest {
 // name (case-insensitive) whose start is within 7 days of it. Entries with end <= start are ignored. Ties: own first.
 bool nextContest(const ContestDef *own, size_t n, bool builtin, int64_t nowEpoch, NextContest &out);
 
-// ---------------------------------------------------------------- text for the 64x32 rows (all <= 10 chars)
-// Upcoming: "IN 3D 4H", "IN 5H 20M", "IN 12 MIN" ("IN 99D+" past 99 days). Live: "LIVE 1D 6H", "LIVE 6H", "LIVE 45M".
-// `secs` is the NextNet/NextContest value; `live` selects the wording.
-void fmtCountdown(int64_t secs, bool live, char *out, size_t n);
-// "WED 8:00P" (12 h) or "WED 20:00" (clock24); daily nets read "DLY 8:00P".
-void fmtNetWhen(const NetDef &net, bool clock24, char *out, size_t n);
+// ---------------------------------------------------------------- text for the 64x32 rows (docs/LEGIBILITY.md)
+// Words, not "3D 4H" (3D reads as three-D). Every string fits one 62 px B8 row.
+// v2.py contest_when(minutes, live): before the start "IN 45 MIN" / "IN 30 HR" (under 48 h) / "IN 3 DAYS"; live
+// "45 MIN LEFT" / "6 HR LEFT" / "3 DAYS LEFT"; "12D LEFT" when "12 DAYS LEFT" (65 px) does not fit.
+void contestWhen(int64_t minutes, bool live, char *out, size_t n);
+// The same from the NextContest seconds, rounded UP to the minute (30 s left reads "IN 1 MIN", never "IN 0 MIN").
+void fmtContestWhen(int64_t secs, bool live, char *out, size_t n);
+// The net bar's day word for an occurrence at startEpoch, seen at nowEpoch (local days in `tz`): TODAY, TMRW, or
+// MON..SUN.
+void netDayWord(int64_t startEpoch, int64_t nowEpoch, const TzRule &tz, char *out, size_t n);
+// The net screen's time row: "8:00 PM" (12 h) or "20:00" (clock24); in the last 60 minutes "IN 45 MIN" (rounded up);
+// once it has started (NextNet::live) "ON NOW".
+void netTimeText(int64_t startEpoch, int64_t nowEpoch, const TzRule &tz, bool clock24, char *out, size_t n);
+// net_soon's countdown (v2.py net_soon): "IN 5 MIN" (minutes rounded up), "STARTING" at or after the start.
+void netSoonText(int64_t secsUntil, char *out, size_t n);

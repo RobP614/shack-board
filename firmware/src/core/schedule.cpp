@@ -1,5 +1,7 @@
 #include "schedule.h"
 
+#include "frame.h"
+
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -58,7 +60,7 @@ bool nextNet(const NetDef *nets, size_t n, int64_t nowEpoch, const TzRule &tz, N
 static const ContestRule kRules[] = {
     // name              month nth off  hhmm  hrs  skipJan1
     {"CQ 160 CW",         1, -1, -1, 2200, 48, false},
-    {"ARRL RTTY RU",      1,  1,  0, 1800, 30, true},
+    {"ARRL RTTY",         1,  1,  0, 1800, 30, true},
     {"NAQP CW",           1,  2,  0, 1800, 12, false},
     {"NAQP SSB",          1,  3,  0, 1800, 12, false},
     {"ARRL DX CW",        2,  3,  0,    0, 48, false},
@@ -74,7 +76,7 @@ static const ContestRule kRules[] = {
     {"ARRL SS CW",       11,  1,  0, 2100, 30, false},
     {"ARRL SS SSB",      11,  3,  0, 2100, 30, false},
     {"CQ WW CW",         11, -1,  0,    0, 48, false},
-    {"ARRL 160",         12,  1, -1, 2200, 42, false},
+    {"ARRL 160M",        12,  1, -1, 2200, 42, false},
     {"ARRL 10M",         12,  2,  0,    0, 48, false},
 };
 
@@ -182,32 +184,55 @@ bool nextContest(const ContestDef *own, size_t n, bool builtin, int64_t nowEpoch
 }
 
 // ---------------------------------------------------------------- text
-void fmtCountdown(int64_t secs, bool live, char *out, size_t n) {
-  if (secs < 0) secs = 0;
-  const int64_t days = secs / 86400, hours = (secs % 86400) / 3600;
-  const int64_t mins = (secs % 3600) / 60;
-  if (live) {
-    if (days >= 1) {
-      snprintf(out, n, "LIVE %dD %dH", (int)days, (int)hours);
-      if (strlen(out) > 10) snprintf(out, n, "LIVE %dD", (int)(days > 999 ? 999 : days));   // "LIVE 9D 23H" is 11
-    }
-    else if (hours >= 1) snprintf(out, n, "LIVE %dH", (int)hours);
-    else snprintf(out, n, "LIVE %dM", (int)(mins < 1 ? 1 : mins));
-    return;
+void contestWhen(int64_t minutes, bool live, char *out, size_t n) {
+  if (minutes < 0) minutes = 0;
+  if (minutes > 9999LL * 1440) minutes = 9999LL * 1440;
+  const char *u;
+  long long v;
+  if (minutes < 60) {
+    v = minutes;
+    u = "MIN";
+  } else if (minutes < 48 * 60) {
+    v = minutes / 60;
+    u = "HR";
+  } else {
+    v = minutes / (24 * 60);
+    u = "DAYS";
   }
-  if (days >= 100) snprintf(out, n, "IN 99D+");
-  else if (days >= 1) snprintf(out, n, "IN %dD %dH", (int)days, (int)hours);
-  else if (hours >= 1) snprintf(out, n, "IN %dH %dM", (int)hours, (int)mins);
-  else {
-    const int m = (int)((secs + 59) / 60);   // round up: 30 s left reads "IN 1 MIN"
-    snprintf(out, n, "IN %d MIN", m < 1 ? 1 : m);
-  }
+  if (live) snprintf(out, n, "%lld %s LEFT", v, u);
+  else snprintf(out, n, "IN %lld %s", v, u);
+  if (textWidth(out) > 62) snprintf(out, n, "%lldD LEFT", v);   // "12 DAYS LEFT" is 65 px (only his own long events)
 }
 
-void fmtNetWhen(const NetDef &net, bool clock24, char *out, size_t n) {
+void fmtContestWhen(int64_t secs, bool live, char *out, size_t n) {
+  contestWhen(secs <= 0 ? 0 : (secs + 59) / 60, live, out, n);
+}
+
+void netDayWord(int64_t startEpoch, int64_t nowEpoch, const TzRule &tz, char *out, size_t n) {
   static const char *const kDays[] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-  const char *d = net.day >= 0 && net.day <= 6 ? kDays[net.day] : "DLY";
-  const int h = net.minuteOfDay / 60, m = net.minuteOfDay % 60;
-  if (clock24) snprintf(out, n, "%s %02d:%02d", d, h, m);
-  else snprintf(out, n, "%s %d:%02d%c", d, hour12(h), m, h >= 12 ? 'P' : 'A');
+  const LocalTime a = tzLocal(tz, startEpoch), b = tzLocal(tz, nowEpoch);
+  const int64_t diff = daysFromCivil(a.year, a.month, a.day) - daysFromCivil(b.year, b.month, b.day);
+  if (diff <= 0) snprintf(out, n, "TODAY");
+  else if (diff == 1) snprintf(out, n, "TMRW");
+  else snprintf(out, n, "%s", kDays[a.wday >= 0 && a.wday <= 6 ? a.wday : 0]);
+}
+
+void netTimeText(int64_t startEpoch, int64_t nowEpoch, const TzRule &tz, bool clock24, char *out, size_t n) {
+  const int64_t secs = startEpoch - nowEpoch;
+  if (secs <= 0) {
+    snprintf(out, n, "ON NOW");
+    return;
+  }
+  if (secs <= 3600) {
+    snprintf(out, n, "IN %d MIN", (int)((secs + 59) / 60));
+    return;
+  }
+  const LocalTime t = tzLocal(tz, startEpoch);
+  if (clock24) snprintf(out, n, "%02d:%02d", t.hour, t.minute);
+  else snprintf(out, n, "%d:%02d %s", hour12(t.hour), t.minute, t.hour >= 12 ? "PM" : "AM");
+}
+
+void netSoonText(int64_t secsUntil, char *out, size_t n) {
+  if (secsUntil <= 0) snprintf(out, n, "STARTING");
+  else snprintf(out, n, "IN %d MIN", (int)((secsUntil + 59) / 60));
 }

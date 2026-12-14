@@ -15,6 +15,9 @@
 #include <string.h>
 #include <unity.h>
 
+#include <initializer_list>
+
+#include "core/frame.h"
 #include "core/schedule.h"
 #include "core/timeutil.h"
 
@@ -24,7 +27,7 @@ void tearDown() {}
 struct Case { const char *name; int y, m, d, hhmm, hours; };   // start (UTC) and duration
 static const Case kCases[] = {
     {"CQ 160 CW", 2026, 1, 23, 2200, 48},
-    {"ARRL RTTY RU", 2026, 1, 3, 1800, 30},
+    {"ARRL RTTY", 2026, 1, 3, 1800, 30},
     {"NAQP CW", 2026, 1, 10, 1800, 12},
     {"NAQP SSB", 2026, 1, 17, 1800, 12},
     {"ARRL DX CW", 2026, 2, 21, 0, 48},
@@ -40,10 +43,10 @@ static const Case kCases[] = {
     {"ARRL SS CW", 2026, 11, 7, 2100, 30},
     {"ARRL SS SSB", 2026, 11, 21, 2100, 30},
     {"CQ WW CW", 2026, 11, 28, 0, 48},
-    {"ARRL 160", 2026, 12, 4, 2200, 42},
+    {"ARRL 160M", 2026, 12, 4, 2200, 42},
     {"ARRL 10M", 2026, 12, 12, 0, 48},
     {"CQ 160 CW", 2027, 1, 29, 2200, 48},
-    {"ARRL RTTY RU", 2027, 1, 2, 1800, 30},
+    {"ARRL RTTY", 2027, 1, 2, 1800, 30},
     {"NAQP CW", 2027, 1, 9, 1800, 12},
     {"NAQP SSB", 2027, 1, 16, 1800, 12},
     {"ARRL DX CW", 2027, 2, 20, 0, 48},
@@ -59,10 +62,10 @@ static const Case kCases[] = {
     {"ARRL SS CW", 2027, 11, 6, 2100, 30},
     {"ARRL SS SSB", 2027, 11, 20, 2100, 30},
     {"CQ WW CW", 2027, 11, 27, 0, 48},
-    {"ARRL 160", 2027, 12, 3, 2200, 42},
+    {"ARRL 160M", 2027, 12, 3, 2200, 42},
     {"ARRL 10M", 2027, 12, 11, 0, 48},
     {"CQ 160 CW", 2028, 1, 28, 2200, 48},
-    {"ARRL RTTY RU", 2028, 1, 8, 1800, 30},
+    {"ARRL RTTY", 2028, 1, 8, 1800, 30},
     {"NAQP CW", 2028, 1, 8, 1800, 12},
     {"NAQP SSB", 2028, 1, 15, 1800, 12},
     {"ARRL DX CW", 2028, 2, 19, 0, 48},
@@ -78,7 +81,7 @@ static const Case kCases[] = {
     {"ARRL SS CW", 2028, 11, 4, 2100, 30},
     {"ARRL SS SSB", 2028, 11, 18, 2100, 30},
     {"CQ WW CW", 2028, 11, 25, 0, 48},
-    {"ARRL 160", 2028, 12, 1, 2200, 42},
+    {"ARRL 160M", 2028, 12, 1, 2200, 42},
     {"ARRL 10M", 2028, 12, 9, 0, 48},
 };
 
@@ -117,6 +120,15 @@ void test_every_rule_covered_and_names_fit() {
   TEST_ASSERT_GREATER_OR_EQUAL(18, (int)n);
   for (size_t i = 0; i < n; i++) {
     TEST_ASSERT_LESS_OR_EQUAL(16, (int)strlen(r[i].name));
+    // the display names of v2.py CONTEST_NAMES: one 62 px row each (the contest screen's name row)
+    static const char *const DESIGN[] = {"CQ WW CW", "CQ WW SSB", "CQ WW RTTY", "CQ WPX CW", "CQ WPX SSB", "CQ 160 CW",
+                                         "CQ 160 SSB", "ARRL DX CW", "ARRL DX SSB", "ARRL 10M", "ARRL 160M", "ARRL SS CW",
+                                         "ARRL SS SSB", "ARRL RTTY", "IARU HF", "FIELD DAY", "WINTER FD", "NAQP CW",
+                                         "NAQP SSB", "NAQP RTTY", "WAE CW", "WAE SSB", "STEW PERRY"};
+    bool inDesign = false;
+    for (const char *d : DESIGN) inDesign |= !strcmp(d, r[i].name);
+    TEST_ASSERT_TRUE_MESSAGE(inDesign, r[i].name);
+    TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(62, textWidth(r[i].name), r[i].name);
     int hits = 0;
     for (const Case &c : kCases) hits += strcmp(c.name, r[i].name) == 0 && c.m == r[i].month;
     TEST_ASSERT_EQUAL_MESSAGE(3, hits, r[i].name);   // one per year 2026, 2027, 2028
@@ -127,7 +139,7 @@ void test_known_sponsor_dates() {
   int64_t s, e;
   size_t n;
   const ContestRule *r = contestRules(n);
-  const ContestRule *ten = findRule("ARRL 10M", 12), *oneSixty = findRule("ARRL 160", 12);
+  const ContestRule *ten = findRule("ARRL 10M", 12), *oneSixty = findRule("ARRL 160M", 12);
   TEST_ASSERT_NOT_NULL(ten);
   TEST_ASSERT_NOT_NULL(oneSixty);
   TEST_ASSERT_TRUE(contestOccurrence(*ten, 2026, s, e));
@@ -157,7 +169,7 @@ void test_full_weekend_edges() {
   TEST_ASSERT_TRUE(contestOccurrence(*findRule("CQ 160 CW", 1), 2030, s, e));
   TEST_ASSERT_EQUAL_INT64(utc(2030, 1, 25, 22), s);
   // RTTY Roundup never starts Jan 1 (2028: Saturday Jan 1 -> Jan 8).
-  TEST_ASSERT_TRUE(contestOccurrence(*findRule("ARRL RTTY RU", 1), 2028, s, e));
+  TEST_ASSERT_TRUE(contestOccurrence(*findRule("ARRL RTTY", 1), 2028, s, e));
   TEST_ASSERT_EQUAL_INT64(utc(2028, 1, 8, 18), s);
 }
 
@@ -166,13 +178,13 @@ void test_next_contest_year_boundary() {
   NextContest nc;
   // Dec 31 2026 -> next is the January 2027 contests: CQ 160 CW starts Jan 29, RTTY Roundup Jan 2 1800Z comes first.
   TEST_ASSERT_TRUE(nextContest(nullptr, 0, true, utc(2026, 12, 31, 12), nc));
-  TEST_ASSERT_EQUAL_STRING("ARRL RTTY RU", nc.name);
+  TEST_ASSERT_EQUAL_STRING("ARRL RTTY", nc.name);
   TEST_ASSERT_FALSE(nc.live);
   TEST_ASSERT_EQUAL_INT64(utc(2027, 1, 2, 18), nc.startEpoch);
   TEST_ASSERT_EQUAL_INT32(2 * 86400 + 6 * 3600, nc.secs);
   // Just after ARRL 10m ends (Dec 14 2026 0000Z): next in line is that same RTTY Roundup.
   TEST_ASSERT_TRUE(nextContest(nullptr, 0, true, utc(2026, 12, 14, 0, 0), nc));
-  TEST_ASSERT_EQUAL_STRING("ARRL RTTY RU", nc.name);
+  TEST_ASSERT_EQUAL_STRING("ARRL RTTY", nc.name);
 }
 
 void test_next_contest_live_window() {
@@ -202,7 +214,7 @@ void test_next_contest_overlap_prefers_live() {
   TEST_ASSERT_EQUAL_STRING("NAQP CW", nc.name);
   // After NAQP ends, RTTY remains.
   TEST_ASSERT_TRUE(nextContest(nullptr, 0, true, utc(2028, 1, 9, 7), nc));
-  TEST_ASSERT_EQUAL_STRING("ARRL RTTY RU", nc.name);
+  TEST_ASSERT_EQUAL_STRING("ARRL RTTY", nc.name);
   TEST_ASSERT_TRUE(nc.live);
 }
 
@@ -231,7 +243,7 @@ void test_own_entries_merge_and_override() {
   TEST_ASSERT_EQUAL_INT32(3600, nc.secs);
   // At 09:00Z the override is over and the built-in occurrence stays suppressed (not "live again").
   TEST_ASSERT_TRUE(nextContest(&own[1], 1, true, utc(2026, 12, 12, 9), nc));
-  TEST_ASSERT_EQUAL_STRING("ARRL RTTY RU", nc.name);
+  TEST_ASSERT_EQUAL_STRING("ARRL RTTY", nc.name);
   // An own entry far from the built-in date does not suppress it.
   own[1].startEpoch = utc(2026, 11, 1);
   own[1].endEpoch = utc(2026, 11, 2);
@@ -365,81 +377,109 @@ void test_next_net_other_zone_and_invalid() {
   TEST_ASSERT_EQUAL(1, nn.index);
 }
 
-// ---------------------------------------------------------------- text
-static void expectLen(const char *s) {
+// ---------------------------------------------------------------- text (docs/LEGIBILITY.md "Phase 4 screens")
+static void expectFits(const char *s) {
   char msg[48];
-  snprintf(msg, sizeof msg, "'%s'", s);
-  TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(10, (int)strlen(s), msg);
+  snprintf(msg, sizeof msg, "'%s' is %d px", s, textWidth(s));
+  TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(62, textWidth(s), msg);
 }
 
-void test_countdown_text() {
+// v2.py contest_when(minutes, live), the same cases as phase4_fit_tests() plus the unit boundaries.
+void test_contest_when_text() {
   char b[32];
-  fmtCountdown(3 * 86400 + 4 * 3600 + 59 * 60, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("IN 3D 4H", b);
-  fmtCountdown(5 * 3600 + 20 * 60 + 59, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("IN 5H 20M", b);
-  fmtCountdown(12 * 60, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("IN 12 MIN", b);
-  fmtCountdown(12 * 60 - 30, false, b, sizeof b);   // rounds up
-  TEST_ASSERT_EQUAL_STRING("IN 12 MIN", b);
-  fmtCountdown(0, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("IN 1 MIN", b);
-  fmtCountdown(3600, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("IN 1H 0M", b);
-  fmtCountdown(120LL * 86400, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("IN 99D+", b);
-  fmtCountdown(6 * 3600 + 5, true, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("LIVE 6H", b);
-  fmtCountdown(86400 + 6 * 3600, true, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("LIVE 1D 6H", b);
-  fmtCountdown(45 * 60, true, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("LIVE 45M", b);
-  fmtCountdown(5, true, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("LIVE 1M", b);
-}
-
-void test_countdown_width_sweep() {
-  char b[32];
-  const int64_t steps[] = {0, 1, 59, 60, 3599, 3600, 86399, 86400, 99 * 86400 + 23 * 3600 + 3599, 100 * 86400, 400 * 86400};
-  for (int64_t s : steps)
-    for (int live = 0; live < 2; live++) {
-      fmtCountdown(s, live, b, sizeof b);
-      expectLen(b);
-    }
-  for (int64_t s = 0; s < 3 * 86400; s += 997) {
-    fmtCountdown(s, false, b, sizeof b);
-    expectLen(b);
-    fmtCountdown(s, true, b, sizeof b);
-    expectLen(b);
+  const struct {
+    int64_t min;
+    bool live;
+    const char *want;
+  } cases[] = {
+      {45, false, "IN 45 MIN"},        {45, true, "45 MIN LEFT"},       {0, false, "IN 0 MIN"},
+      {59, false, "IN 59 MIN"},        {60, false, "IN 1 HR"},          {30 * 60, false, "IN 30 HR"},
+      {47 * 60 + 59, false, "IN 47 HR"}, {48 * 60, false, "IN 2 DAYS"}, {3 * 1440 + 600, false, "IN 3 DAYS"},
+      {6 * 60 + 5, true, "6 HR LEFT"}, {3 * 1440, true, "3 DAYS LEFT"}, {9 * 1440, true, "9 DAYS LEFT"},
+      {12 * 1440, true, "12D LEFT"},   {12 * 1440, false, "IN 12 DAYS"}, {30 * 1440, false, "IN 30 DAYS"},
+      {99 * 1440, true, "99D LEFT"},
+  };
+  for (const auto &c : cases) {
+    contestWhen(c.min, c.live, b, sizeof b);
+    TEST_ASSERT_EQUAL_STRING(c.want, b);
   }
+  for (int64_t m : {0LL, 59LL, 60LL, 47LL * 60 + 59, 48LL * 60, 30LL * 24 * 60, 99LL * 24 * 60, 400LL * 1440})
+    for (int live = 0; live < 2; live++) {
+      contestWhen(m, live, b, sizeof b);
+      expectFits(b);
+    }
+  // from seconds: rounded up to the minute
+  fmtContestWhen(30, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("IN 1 MIN", b);
+  fmtContestWhen(44 * 60 + 1, true, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("45 MIN LEFT", b);
+  fmtContestWhen(3 * 86400 + 4 * 3600, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("IN 3 DAYS", b);
+  for (int64_t s = 0; s < 40 * 86400; s += 997)
+    for (int live = 0; live < 2; live++) {
+      fmtContestWhen(s, live, b, sizeof b);
+      expectFits(b);
+    }
 }
 
-void test_net_when_text() {
+void test_net_day_and_time_text() {
+  const TzRule tz = tzRuleFor("America/New_York");
   char b[32];
-  NetDef n = mkNet("W", 3, 20, 0);
-  fmtNetWhen(n, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("WED 8:00P", b);
-  fmtNetWhen(n, true, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("WED 20:00", b);
-  n = mkNet("W", 0, 0, 5);
-  fmtNetWhen(n, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("SUN 12:05A", b);
-  fmtNetWhen(n, true, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("SUN 00:05", b);
-  n = mkNet("W", 6, 12, 30);
-  fmtNetWhen(n, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("SAT 12:30P", b);
-  n = mkNet("W", -1, 7, 30);
-  fmtNetWhen(n, false, b, sizeof b);
-  TEST_ASSERT_EQUAL_STRING("DLY 7:30A", b);
-  for (int day = -1; day <= 6; day++)
-    for (int mod = 0; mod < 1440; mod += 7) {
-      n = mkNet("W", day, mod / 60, mod % 60);
-      fmtNetWhen(n, false, b, sizeof b);
-      expectLen(b);
-      fmtNetWhen(n, true, b, sizeof b);
-      expectLen(b);
+  const int64_t mon1634 = ny(2026, 12, 7, 16, 34);   // Monday 4:34 PM EST
+  netDayWord(ny(2026, 12, 7, 20, 0), mon1634, tz, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("TODAY", b);
+  netDayWord(ny(2026, 12, 8, 0, 5), mon1634, tz, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("TMRW", b);
+  netDayWord(ny(2026, 12, 9, 20, 0), mon1634, tz, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("WED", b);
+  netDayWord(ny(2026, 12, 14, 9, 0), mon1634, tz, b, sizeof b);   // next Monday: its day name
+  TEST_ASSERT_EQUAL_STRING("MON", b);
+  netDayWord(ny(2026, 12, 7, 16, 30), mon1634, tz, b, sizeof b);  // started 4 min ago (live)
+  TEST_ASSERT_EQUAL_STRING("TODAY", b);
+
+  netTimeText(ny(2026, 12, 9, 20, 0), mon1634, tz, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("8:00 PM", b);
+  netTimeText(ny(2026, 12, 9, 20, 0), mon1634, tz, true, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("20:00", b);
+  netTimeText(ny(2026, 12, 8, 0, 5), mon1634, tz, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("12:05 AM", b);
+  netTimeText(ny(2026, 12, 8, 12, 30), mon1634, tz, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("12:30 PM", b);
+  netTimeText(ny(2026, 12, 7, 17, 19), mon1634, tz, false, b, sizeof b);   // in the last hour: a countdown
+  TEST_ASSERT_EQUAL_STRING("IN 45 MIN", b);
+  netTimeText(mon1634 + 3600, mon1634, tz, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("IN 60 MIN", b);
+  netTimeText(mon1634 + 3601, mon1634, tz, true, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("17:34", b);
+  netTimeText(mon1634 + 30, mon1634, tz, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("IN 1 MIN", b);
+  netTimeText(mon1634, mon1634, tz, false, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("ON NOW", b);
+
+  netSoonText(300, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("IN 5 MIN", b);
+  netSoonText(241, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("IN 5 MIN", b);
+  netSoonText(1, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("IN 1 MIN", b);
+  netSoonText(0, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("STARTING", b);
+  netSoonText(-20, b, sizeof b);
+  TEST_ASSERT_EQUAL_STRING("STARTING", b);
+
+  // every day word / time / countdown fits beside "NET" (v2.py phase4_fit_tests)
+  for (int64_t at = mon1634; at < mon1634 + 8 * 86400; at += 1777) {
+    for (int c24 = 0; c24 < 2; c24++) {
+      netTimeText(at, mon1634, tz, c24, b, sizeof b);
+      expectFits(b);
     }
+    netDayWord(at, mon1634, tz, b, sizeof b);
+    TEST_ASSERT_LESS_OR_EQUAL(62, textWidth("NET") + 4 + textWidth(b));
+  }
+  for (int64_t s = -60; s <= 30 * 60; s += 7) {
+    netSoonText(s, b, sizeof b);
+    expectFits(b);
+  }
 }
 
 int main() {
@@ -458,8 +498,7 @@ int main() {
   RUN_TEST(test_next_net_same_time_stable_order);
   RUN_TEST(test_next_net_dst);
   RUN_TEST(test_next_net_other_zone_and_invalid);
-  RUN_TEST(test_countdown_text);
-  RUN_TEST(test_countdown_width_sweep);
-  RUN_TEST(test_net_when_text);
+  RUN_TEST(test_contest_when_text);
+  RUN_TEST(test_net_day_and_time_text);
   return UNITY_END();
 }

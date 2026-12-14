@@ -53,9 +53,16 @@ const ScreenDef *const *allScreens(size_t &n);
 Pages (docs/LEGIBILITY.md): a screen's pages split its dwell evenly, at least 4 s each, so it stays
 `max(dwell, pages x 4 s)`; a one-page screen keeps its dwell. "Show now" and every new turn start at page 1.
 
-Phase 1 registers `clock` and `boot` (boot is shown once at power-up and is also selectable for
-"show now"; it is not in the default rotation). Later phases add files only. The setup page's Screens
-tab and demo mode are built from `GET /api/screens`.
+Registry order (`screens/registry.cpp`; at most 32, the rotation keeps one bit per screen): clock, boot, test,
+weather_now, forecast, sun_moon, night_sky, bands, severe, space, onair, decodes, decode_call, logged, net_soon,
+dx_watch, pota_watch, milestone, pota, dx_spot, net, contest, logbook. Alerts that come up together queue in this
+order. Boot is shown once at power-up and is selectable for "show now"; boot, test and contest are off in the default
+playlist. A settings file saved before a screen existed keeps its own order and switches; the new screens are appended
+after it with their defaults (`normalizeScreens`), never a reset. The setup page's Screens tab and demo mode are built
+from `GET /api/screens`.
+
+`ScreenPick::turn` changes whenever a screen starts a new turn (playlist step, alert, show now); a screen resumed after
+an interrupt keeps its turn. The tier-2 spot screens move to their next spot on a new turn (section 10).
 
 ## 3. Settings (`/settings.json` on LittleFS)
 
@@ -166,7 +173,7 @@ Contact for upstreams that ask for one (NWS User-Agent): `shack-board (https://g
 | `/v1/bands` | `sfi, a, k, updated` (epoch), `bands:{"80-40":{d,n}, "30-20":{d,n}, "17-15":{d,n}, "12-10":{d,n}}` with d/n = `"G"\|"F"\|"P"` (Good/Fair/Poor) |
 | `/v1/space` | `kp` (latest planetary K, 1 decimal), `kpMax24`, `xray:"M1.2"` (current GOES long-band class), `xrayMax6h:"X1.0"`, `g` (NOAA G scale 0-5), `r` (R scale 0-5) |
 | `/v1/pota?bands&modes&rbn&calls` | `spots:[{call, ref:"US-1234", park, loc:"US-MS", st:"MS" (US/CA only, else ""), freqKhz, mode:"CW", time (epoch s), src:"RBN"\|"Web"\|..., comment (<=40)}]` newest first, <= 20, last 30 min. Optional `bands=20,40` (meters), `modes=CW,SSB,DATA\|FT8..`, `rbn=0` (default 1), `calls=` (comma list of activator calls, base call compared ignoring /P /M /QRP, or park refs incl. the other parks of a multi-park activation, case-insensitive, max 30): matches get `watch:true` and are listed first (newest first), then the rest, then the cap of 20, so watched spots are never cut; not a filter. Spots whose comment has the word QRT (activation ended) are dropped. Filters run on the shared cached list: no extra upstream fetch. TTL 60 s. About 3 KB for 20 spots (this feed and `/v1/dx` are exempt from the ~1 KB size rule) |
-| `/v1/dx?bands&modes&dxcc&calls` | `spots:[{call, freqKhz, band:"20M", mode:"CW"\|"SSB"\|"DIGI"\|"", spotter, time, comment (<=40), dxcc (ADIF number), country, cont:"EU"[, watch:true]}]` HF + 6 m only, newest first, <= 20, last 30 min. `bands`/`modes` filter as for POTA; `dxcc=` and `calls=` (comma lists) only set `watch:true`, never filter; watched spots are listed first (newest first) before the cap of 20, so they are never cut. TTL 60 s. Upstream HamQTH v2 (credit "Data provided by HamQTH.com"); no other fallback, so on failure the last good copy is served with `stale:true` |
+| `/v1/dx?bands&modes&dxcc&calls&pfx` | `spots:[{call, freqKhz, band:"20M", mode:"CW"\|"SSB"\|"DIGI"\|"", spotter, time, comment (<=40), dxcc (ADIF number), country, cont:"EU"[, watch:true]}]` HF + 6 m only, newest first, <= 20, last 30 min. `bands`/`modes` filter as for POTA; `dxcc=` (ADIF numbers), `calls=` and `pfx=` (call prefixes, 1-5 letters/digits, matched against the DX part of the call: `VP8/G4ABC` -> VP8, `G4ABC/VP8` -> G4ABC; the WSJT-X watch rule) are comma lists that only set `watch:true`, never filter; watched spots are listed first (newest first) before the cap of 20, so they are never cut. The board sends `calls=` and `pfx=`, not `dxcc=` (section 10). TTL 60 s. Upstream HamQTH v2 (credit "Data provided by HamQTH.com"); no other fallback, so on failure the last good copy is served with `stale:true` |
 | `/v1/firmware/:channel.json` | proxy of the GitHub channels manifest (OTA prefers this; falls back to GitHub direct) |
 
 Board-side (no relay): grid <-> lat/lon, sunrise/sunset, civil/nautical/astronomical twilight, grayline
@@ -176,9 +183,20 @@ unit-tested against published values.
 ## 8. Feeds on the board
 `core/feeds`: one `Feed` per endpoint {id, path builder from settings, parse fn into DataStore, minPoll},
 `FeedState` {lastOk, lastTry, backoffS, stale, err}. A screen's `available()` uses data age: weather
-older than 2 h, bands older than 6 h, alerts older than 15 min, space older than 1 h -> unavailable.
-`/api/status.feeds` = `{id:{ok, ageS, stale, err}}`. ESP32: one fetch task on core 0, one feed at a
-time, each HTTPS call under the 75 s block guard. Simulator: same feed code over libcurl or cpp-httplib
+older than 2 h, bands older than 6 h, alerts older than 15 min, space older than 1 h, POTA / DX older than 15 min
+-> unavailable. `/api/status.feeds` = `{id:{ok, ageS, stale, err}}`; pota and dx add `spots` (listed by the relay)
+and `fresh` (young enough to show), and `err` "turned off" / "no band or mode picked" when the settings stop the
+feed. ESP32: one fetch task on core 0, one feed at a time, each HTTPS call under the 75 s block guard; a reply body
+over `FEED_MAX_BODY` (12 KB) is a failed poll.
+
+POTA and DX (Phase 4): polled at the relay's `poll` (60 s, never faster). The path is built from the `spots`
+settings: `bands`, `modes`, `rbn=0` when `hideRbn`; POTA `calls=` = `potaWatch` (calls and park refs); DX
+`calls=` = `dxWatchCalls` + `wsjtx.watchCalls` (no duplicates, at most 30) and `pfx=` = `dxWatchDxcc`
+(`FEED_PATH_MAX` 640 bytes holds the longest settings allow). A feed with `potaEnabled` / `dxEnabled` off, or no
+band or no mode picked, is not polled and its list is cleared. The schedule notices a settings change by a hash of
+the path and polls at once. Replies go through an ArduinoJson filter straight into `SpotList` (20 fixed `Spot`
+structs, ~1.6 KB per list; the DX country is fitted to one row by `countryShort` at parse time), so a poll's heap
+use is the body plus a small filtered document. Simulator: same feed code over libcurl or cpp-httplib
 with SSL against the real relay, or `--fixtures relay/test/fixtures/board/` for offline.
 
 ## 9. WSJT-X (Phase 3)
@@ -223,8 +241,10 @@ time it had already had (same page).
 - `decode_call` (CALLING YOU): available for 10 s (its dwell) after a calling event. `logged`: 6 s after QSO Logged.
   Both have `preemptsHold = true`: when one becomes available while ON AIR holds, it runs over ON AIR for its dwell,
   then ON AIR comes back if still on the air (rotation step 1). `severe` also has `preemptsHold` (a warning never
-  waits behind a long CQ run); space weather waits in the queue until the hold ends. Alerts that come up together queue in registry order; one whose window ran out while
-  another was up is dropped.
+  waits behind a long CQ run); space weather and the Phase 4 alerts (`pota_watch`, `dx_watch`, `net_soon`,
+  `milestone`) wait in the queue until the hold ends, then show if still current (a watched spot still fresh, the
+  net not yet 10 min under way, the milestone raised within the hour). Alerts that come up together queue in
+  registry order; one whose window ran out while another was up is dropped.
   The power-on greeting and "show now" are never interrupted (a holding alert comes up right after them).
 - `decodes` (Tier 2, Live): in the playlist only while a client is active and there is something to show: the
   callsign view (up to three stations heard in the last 90 s on the current band, calling-me first, then watched,
@@ -236,4 +256,49 @@ dialHz, transmitting, txEnabled, onAir, lastDecodeAgeS|null, clients, decodes, p
 Settings (`wsjtx`): enabled, mode (multicast / unicast), addr, port, highlightCall, watchCalls[], watchDxcc[],
 watchGrids[], compactDecodes. Decode colors are fixed in firmware (SPEC's `colors{}` is not on the setup page; the
 four classes use the legibility palette).
+
+## 10. Spots, nets, contests, logbook (Phase 4)
+
+Screens are line-by-line ports of `tools/mockups/v2.py` (`docs/LEGIBILITY.md` "Phase 4 screens"), each split into
+build (data -> strings, every fallback for text that does not fit) and draw; goldens for every page, pulse half and
+fallback in `test/test_phase4`, and the text helpers are checked against v2.py's own answers
+(`test/gen/phase4_cases.h`, written by `tools/gen_expected.py`).
+
+| Screen | Tier | Shown when |
+|---|---|---|
+| `pota`, `dx_spot` | 2 Live | the feed has fresh spots (`spots.maxSpotAgeMin`, feed data under 15 min old). One spot per turn |
+| `pota_watch`, `dx_watch` | 1, 10 s | a watched spot, once per spot. Watch chime |
+| `net_soon` | 1, 10 s | `nets.alertMin` minutes before a net (0 = off), once per occurrence. Net chime |
+| `milestone` | 1, 10 s | `Logbook::milestoneSeq` changed (a WSJT-X contact crossed a multiple of `logbook.milestone`). Milestone chime |
+| `net` | 3 | at least one net set up; countdown in the last hour, ON NOW for its first 10 min |
+| `contest` | 3, off by default | the next or running contest (built-in list + `contests.own`) within 30 days |
+| `logbook` | 3 | the total is above 0; page 2 the confirmed count when one is known |
+
+**Spot order and cycling.** `orderedSpots`: fresh spots only, watched first, newest first in each group. Each new
+`ScreenPick::turn` of `pota` / `dx_spot` takes the first spot in that order not yet shown this round
+(`SpotCycle`, keyed by `spotKey` = call + whole kHz + park); when every fresh spot has had a turn a new round
+starts. A screen resumed after an interrupt keeps its turn and so its spot.
+
+**Watch matching.** POTA: a `potaWatch` entry is a park when it has a `-` (US-1234), else a call compared as
+`sameStation` (base call, ignoring /P /M /QRP and prefixes); the relay's `watch:true` (another park of a multi-park
+activation) counts too while the list is not empty. DX: the relay's flag, a `dxWatchCalls` or `wsjtx.watchCalls`
+call, or a `dxWatchDxcc` entry that is a prefix of the DX part of the call. `dxWatchDxcc` holds prefixes as the
+setup page asks for them (VP8, 3Y, JA), the same rule as WSJT-X's `watchDxcc`; the board sends them as `pfx=` so the
+relay ranks those spots first and the 20-spot cap never hides one. It does not send `dxcc=` numbers: a prefix list
+cannot be turned into entity numbers without a cty.dat table on the board, and the prefix rule is what Bob already
+knows from WSJT-X. A relay without `pfx=` ignores it; the board's own match still alerts.
+
+**Events** (`core/events`, run by `App::tick` under the data lock; not in demo mode). `eventsUpdate` before the
+rotation picks: raises a watch alert for the first watched fresh spot whose key is not in the 32-entry ring of spots
+already alerted; raises `net_soon` keyed by occurrence start + net index; raises `milestone` on a new sequence; and
+ends each when it has been on the panel for its time, its spot went stale, its feed was turned off, its net started
+10 min ago or `alertMin` became 0, or (milestone) it waited an hour unseen. An ended alert leaves one frame with no
+alert, so the next one is a new rising edge for the rotation. `eventsShown` after the pick, only when the screen is
+really on the panel (not under the no-WiFi notice): advances the spot cycle on a new turn, marks an alert shown
+(its time runs from here, so one queued behind ON AIR gets its full 10 s), and requests its chime once. CALLING YOU
+chimes once per calling event, severe weather once per alert (event + onset). A screen switched off in the playlist
+never shows, so it never chimes. `chimeRequest` applies the master switch, the per-kind switch and the rate limits.
+
+**Heap.** `DataStore` grows by two `SpotList`s (1.6 KB each) and `BoardEvents` (1.2 KB): 4.4 KB, static in `App`. No allocation per
+spot; the only per-poll heap is the reply body (at most 12 KB) and the filtered JSON document.
 

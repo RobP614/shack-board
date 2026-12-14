@@ -190,7 +190,7 @@ function renderStatusLine() {
   bits.forEach(function (b, i) { if (i) el.appendChild(document.createTextNode('  ·  ')); el.appendChild(b); });
 }
 // One bit per feed that is switched on, e.g. "Weather: 4 min old". Feeds the settings turned off are left out.
-var FEED_NAMES = { wx: 'Weather', alerts: 'Alerts', bands: 'Bands', space: 'Space weather' };
+var FEED_NAMES = { wx: 'Weather', alerts: 'Alerts', bands: 'Bands', space: 'Space weather', pota: 'POTA', dx: 'DX' };
 function ageWords(s) { return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min old' : s < 172800 ? Math.round(s / 3600) + ' h old' : Math.round(s / 86400) + ' days old'; }
 function feedBits(feeds) {
   var out = [];
@@ -199,6 +199,7 @@ function feedBits(feeds) {
     if (!f || f.err === 'turned off') return;
     var have = typeof f.ageS === 'number', txt = have ? ageWords(f.ageS) : (f.err || 'no data yet');
     if (f.stale) txt += ' (source is late)';
+    if (f.ok && typeof f.fresh === 'number') txt = f.fresh + (f.fresh === 1 ? ' spot, ' : ' spots, ') + txt;   // POTA / DX
     if (!f.ok && f.err && have) txt += ' (' + f.err + ')';
     out.push(h('span', { class: f.ok ? null : 'warn' }, FEED_NAMES[k] + ': ', h('b', null, txt)));
   });

@@ -175,6 +175,79 @@ struct CallView {
 void drawDecodeCall(Frame &f, const CallView &v);   // CALLING YOU: yellow
 void drawLogged(Frame &f, const char *call);        // LOGGED: green, steady
 
+// ---- Phase 4 shared (v2.py STAR, picto, watch_bar, freq_mode, name_rows, freq_line) ----
+// How long an alert stays up once it is on the panel: its dwell stretched over its pages (rotation.h).
+uint32_t alertShowMs(const ScreenDef &def, const ScreenCtx &c);
+void drawStar(Frame &f, int x, int y, uint32_t color);   // v2.py STAR: 14x10, every stroke >= 2 px
+// v2.py watch_bar(): magenta 35 % bar (dimmed again for the off half of the pulse), `left` at x 1, `right` ending at
+// x 62, the star centred in the gap; under 16 px of gap the right word drops, never the star.
+void drawWatchBar(Frame &f, const char *left, const char *right, bool on);
+// v2.py freq_mode(): frequency (amber) + mode (white) spread over x 4..59; too wide: x 1..62 with a 3 px gap; then the
+// mode without its trailing digits (MSK144 -> MSK); then the frequency alone, centred. Empty mode: centred.
+void drawFreqMode(Frame &f, const char *freq, const char *mode, int y);
+// v2.py name_rows(): upper case, at most two rows of maxW px by words; a word wider than a row is cut at a glyph.
+// Returns 1 or 2 (an empty name is one empty row).
+int nameRows(const char *name, char rows[2][24], int maxW = TEXT_W);
+// v2.py freq_line(): "146.940 -": frequency amber, repeater offset white, centred together.
+void drawFreqLine(Frame &f, const char *freq, const char *offset, int y);
+void fmtThousands(uint32_t n, char *out, size_t sz);   // 9842 -> "9,842"
+
+// ---- pota (tier 2) and pota_watch (tier 1) ----
+enum class WatchHit : uint8_t { None, Call, Park };   // which item of a watched POTA spot matched (magenta)
+struct PotaView {
+  char ref[12] = "", call[16] = "", st[6] = "", freq[12] = "", mode[8] = "";
+  WatchHit watch = WatchHit::None;   // None: the tier-2 screen; Call / Park: the watch alert
+  bool bright = true;                // the watch bar's pulse
+};
+void potaViewFrom(const Spot &s, PotaView &v);
+bool buildPota(const ScreenCtx &c, PotaView &v, bool alert);
+void drawPota(Frame &f, const PotaView &v, int page);   // page 1: activator, page 2: park
+
+// ---- dx_spot (tier 2) and dx_watch (tier 1) ----
+struct DxView {
+  char call[16] = "", country[16] = "", freq[12] = "", mode[8] = "", age[16] = "", band[6] = "";
+  bool watch = false, bright = true;
+};
+void dxViewFrom(const Spot &s, int64_t now, DxView &v);
+bool buildDx(const ScreenCtx &c, DxView &v, bool alert);
+void drawDx(Frame &f, const DxView &v, int page);   // page 1: call + freq / mode, page 2: country + age
+
+// ---- net (tier 3) and net_soon (tier 1) ----
+struct NetView {
+  int nRows = 1;
+  char rows[2][24] = {};   // the name (name_rows)
+  char day[8] = "";        // TODAY / TMRW / MON..SUN ("" for net_soon: the bar says NET SOON)
+  char when[16] = "";      // "8:00 PM", "20:00", "IN 45 MIN", "ON NOW"; net_soon "IN 5 MIN" / "STARTING"
+  char freq[12] = "", offset[2] = "", tone[12] = "";   // "146.940", "-", "PL 100.0"
+  bool alert = false, bright = true;
+};
+int netPages(const NetView &v);   // 2, or 1 when page 2 would be empty (one-row name, no frequency, no tone)
+bool buildNet(const ScreenCtx &c, NetView &v);
+bool buildNetSoon(const ScreenCtx &c, NetView &v);
+void drawNet(Frame &f, const NetView &v, int page);
+
+// ---- contest (tier 3, off by default) ----
+struct ContestView {
+  int nRows = 1;
+  char rows[2][24] = {};
+  char when[16] = "";   // schedule.h contestWhen()
+  bool live = false;
+};
+constexpr int64_t CONTEST_SHOW_AHEAD_S = 30LL * 86400;   // the screen appears from 30 days before a contest
+bool buildContest(const ScreenCtx &c, ContestView &v);
+void drawContest(Frame &f, const ContestView &v, int page);   // a two-row name moves the countdown to page 2
+
+// ---- milestone (tier 1) and logbook (tier 3) ----
+void drawMilestone(Frame &f, const char *n, bool bright);   // the stars pulse, not the text
+struct LogbookView {
+  char total[16] = "", togo[24] = "", cfm[24] = "";   // cfm "" = no confirmed count: one page
+  double frac = 0;                                    // total / next milestone
+};
+void logbookTogo(uint32_t n, const char *target, char *out, size_t sz);   // "158 TO 10K", "7,655 TO GO", "NEXT 100K"
+void logbookCfm(uint32_t n, char *out, size_t sz);                        // "5,544 CFM", "1.2M CFM"
+bool buildLogbook(const ScreenCtx &c, LogbookView &v);
+void drawLogbook(Frame &f, const LogbookView &v, int page);
+
 // ---- the hardware test card (v2.py testcard) ----
 void drawTestCard(Frame &f, int page);   // page 1..3 of v2.py testcard (0 = the first-light pattern)
 

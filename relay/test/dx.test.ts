@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { _expireMemoryFresh, _resetMemory, STALE_HOLD_S } from "../src/cache";
 import { USER_AGENT } from "../src/http";
 import { DX_URL, mapDx } from "../src/feeds/dx";
-import { callWatched } from "../src/feeds/spots";
+import { callWatched, dxPart, prefixWatched } from "../src/feeds/spots";
 import { SPOTS_NOW_MS, clearCaches, expectEnvelope, fx, get, stubFetch, type Reply, type Upstream } from "./helpers";
 
 const NOW_S = SPOTS_NOW_MS / 1000;
@@ -159,6 +159,36 @@ describe("GET /v1/dx", () => {
     }
   });
 
+  it("pfx= flags spots whose DX part starts with a watched prefix (the board's DXCC watch); never filters", async () => {
+    const plain = await expectEnvelope(await get("/v1/dx"), 200, MAX);
+    const w = await expectEnvelope(await get("/v1/dx?pfx=cx,SV9"), 200, MAX);
+    expect(w.spots.length).toBe(plain.spots.length);
+    for (const s of w.spots) expect("watch" in s).toBe(/^(CX|SV9)/.test(s.call));
+    expect(w.spots.filter((s: any) => s.watch).map((s: any) => s.call)).toEqual(expect.arrayContaining(["CX1RK", "SV9MBH"]));
+  });
+
+  it("pfx= ranks a watched prefix first and survives the cap; compound calls use their DX part", async () => {
+    const t = (i: number) => new Date(SPOTS_NOW_MS - (i + 1) * 60_000).toISOString().replace(".000", "");
+    const raw = { spots: Array.from({ length: 30 }, (_, i) => spot({ dxcall: i === 26 ? "VP8/G4ABC" : i === 27 ? "VP8PJ/P" : `K${i}AB`, time: t(i) })) };
+    override = { body: raw };
+    const b = await expectEnvelope(await get("/v1/dx?pfx=VP8"), 200, MAX);
+    expect(b.spots).toHaveLength(20);
+    expect(calls(b).slice(0, 3)).toEqual(["VP8/G4ABC", "VP8PJ/P", "K0AB"]);
+    const g = await expectEnvelope(await get("/v1/dx?pfx=G"), 200, MAX);
+    expect(g.spots.some((s: any) => s.watch)).toBe(false);   // VP8/G4ABC is in the Falklands, not England
+  });
+
+  it("dxPart and prefixWatched", () => {
+    expect(dxPart("PJ4/K1ABC")).toBe("PJ4");
+    expect(dxPart("K1ABC/P")).toBe("K1ABC");
+    expect(dxPart("VP2V/W2MXL")).toBe("VP2V");
+    expect(dxPart("ja1xyz")).toBe("JA1XYZ");
+    expect(prefixWatched("JA1XYZ", new Set(["JA"]))).toBe(true);
+    expect(prefixWatched("JH1XYZ", new Set(["JA"]))).toBe(false);
+    expect(prefixWatched("W2MXL/VP9", new Set(["VP9"]))).toBe(false);
+    expect(prefixWatched("JA1XYZ", new Set())).toBe(false);
+  });
+
   it("watch flags combine with filters and are applied per request", async () => {
     const b = await expectEnvelope(await get("/v1/dx?bands=10&modes=CW&dxcc=170"), 200, MAX);
     expect(b.spots.every((s: any) => s.band === "10M" && s.mode === "CW")).toBe(true);
@@ -252,7 +282,7 @@ describe("GET /v1/dx", () => {
     expect(b.error).toBeTruthy();
   });
 
-  it.each(["bands=2", "bands=x", "modes=a,b!", "dxcc=abc", "dxcc=12345", "calls=%20%20,a!b"])("bad query %s -> 400, no upstream call", async (q) => {
+  it.each(["bands=2", "bands=x", "modes=a,b!", "dxcc=abc", "dxcc=12345", "calls=%20%20,a!b", "pfx=TOOLONG", "pfx=J-A"])("bad query %s -> 400, no upstream call", async (q) => {
     const b = await expectEnvelope(await get(`/v1/dx?${q}`), 400);
     expect(b.error).toBeTruthy();
     expect(dxCalls()).toBe(0);
