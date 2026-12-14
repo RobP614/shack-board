@@ -135,7 +135,7 @@ Checked 2026-12-08 (UTC; POTA and HamQTH 2026-12-13) by reading the pages linked
 ## HamQTH DX cluster spots (www.hamqth.com API v2)
 
 - Endpoint: `GET https://www.hamqth.com/api/v2/spots?bands=160M,80M,60M,40M,30M,20M,17M,15M,12M,10M,6M&limit=200`
-  (no login, no key). The relay always sends this one URL; board query params (`bands`, `modes`, `dxcc`, `calls`) are
+  (no login, no key). The relay always sends this one URL; board query params (`bands`, `modes`, `dxcc`, `calls`, `pfx`) are
   applied by the relay afterwards, so the upstream sees one request per minute in total.
 - Terms (<https://www.hamqth.com/developers>, "For application developers"): "HamQTH and its API are free: no fees,
   no keys to buy. All we ask in return: if your application, website or device uses data from HamQTH ... say so

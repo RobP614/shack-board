@@ -83,9 +83,9 @@ Special: in 2029 show a one-time "60 YEARS LICENSED" screen on his license anniv
 ## 6. Rotation and priority
 | Tier | Screens | Rule |
 |---|---|---|
-| 1 Alerts | ON AIR, severe weather, space weather, decode calling him, watched DX/POTA, net in 5 min, 10K milestone | Interrupt now. ON AIR holds for the whole QSO (CALLING YOU, LOGGED and severe weather interrupt it); others 10 s, flash, optional chime |
-| 2 Live | FT8 decodes, POTA, DX | In rotation only while WSJT-X active / fresh spots exist; 2× frequency |
-| 3 Ambient | Clock, weather, forecast, sun & moon, night sky, bands, logbook, net/contest countdowns, custom text | Dad's playlist order and dwell times (default 8 s, clock 20 s) |
+| 1 Alerts | ON AIR, severe weather, space weather, decode calling him, watched DX/POTA, net soon (`nets.alertMin` before, default 5 min), logbook milestone | Interrupt now. ON AIR holds for the whole QSO (CALLING YOU, LOGGED and severe weather interrupt it; the others wait until it ends and show then if still current); others 10 s, flash, optional chime, each once per occurrence |
+| 2 Live | FT8 decodes, POTA, DX | In rotation only while WSJT-X active / fresh spots exist (one spot per turn); 2× frequency |
+| 3 Ambient | Clock, weather, forecast, sun & moon, night sky, bands, logbook, net/contest countdowns (contest off by default), custom text | Dad's playlist order and dwell times (default 8 s, clock 20 s) |
 - Quiet hours: dim clock only; alerts allowed or muted (setting).
 - BOOT button: double-press = pin current screen; hold 5 s = WiFi setup portal; 3 quick power-cycles = WiFi setup too.
 - Stale/missing data → screen drops out of rotation.
