@@ -10,6 +10,7 @@
 // Secrets (schema type "secret", plus logbook.qrzKey): GET shows "set"/""; a posted "set" keeps the old value,
 // "" clears it, anything else replaces it. Backups omit them.
 #include <ArduinoJson.h>
+#include "json_alloc.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -138,7 +139,7 @@ class SettingsStore {
  private:
   ApplyResult apply(const char *json, size_t len, bool atomic);
   void rebuild();
-  JsonDocument doc_;
+  JsonDocument doc_{jsonAllocator()};
   Settings s_;
 };
 

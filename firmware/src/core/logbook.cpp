@@ -1,6 +1,7 @@
 #include "logbook.h"
 
 #include <ArduinoJson.h>
+#include "json_alloc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -90,7 +91,7 @@ void Logbook::onSettingsApplied(const Settings &before, const Settings &after) {
 }
 
 std::string Logbook::toJson() const {
-  JsonDocument d;
+  JsonDocument d(jsonAllocator());
   d["v"] = 1;
   d["wsjtxAdded"] = added_;
   d["lastMilestone"] = lastMilestone_;
@@ -109,7 +110,7 @@ void Logbook::reset() {
 
 bool Logbook::fromJson(const char *json, size_t n) {
   reset();
-  JsonDocument d;
+  JsonDocument d(jsonAllocator());
   if (deserializeJson(d, json, n) || !d.is<JsonObject>()) return false;
   JsonVariantConst a = d["wsjtxAdded"], l = d["lastMilestone"];
   if (!a.is<uint32_t>() || (!l.isNull() && !l.is<uint32_t>())) return false;

@@ -114,7 +114,7 @@ static bool validateRow(const SchemaKey &t, JsonVariant row, int n, std::string 
   for (int c = 0; c < t.colCount; c++) {
     const SchemaKey &col = COLUMN_KEYS[t.colFirst + c];
     if (!hasKey(o, col.key)) {
-      JsonDocument d;
+      JsonDocument d(jsonAllocator());
       deserializeJson(d, col.defaultJson);
       o[col.key] = d.as<JsonVariantConst>();
     }
@@ -278,7 +278,7 @@ void settingsDefaults(JsonDocument &out) {
   }
   for (size_t i = 0; i < SCHEMA_KEY_COUNT; i++) {
     const SchemaKey &k = SCHEMA_KEYS[i];
-    JsonDocument d;
+    JsonDocument d(jsonAllocator());
     deserializeJson(d, k.defaultJson);
     if (!root[k.section].is<JsonObject>()) root[k.section].to<JsonObject>();
     root[k.section][k.key] = d.as<JsonVariantConst>();
@@ -288,7 +288,7 @@ void settingsDefaults(JsonDocument &out) {
 }
 
 static const JsonDocument &defaultsDoc() {
-  static JsonDocument d;
+  static JsonDocument d(jsonAllocator());
   static bool built = false;
   if (!built) {
     settingsDefaults(d);
@@ -342,7 +342,7 @@ static void normalizeScreens(JsonObject root, const JsonDocument &fallback, Sett
   }
   const SchemaKey *kEnabled = screenKey("enabled");
   const SchemaKey *kDwell = screenKey("dwell");
-  JsonDocument outDoc;
+  JsonDocument outDoc(jsonAllocator());
   JsonArray out = outDoc.to<JsonArray>();
   std::vector<std::string> seen;
   int i = -1;
@@ -488,7 +488,7 @@ void SettingsStore::resetDefaults() {
 
 SettingsStore::LoadResult SettingsStore::load(const char *json, size_t len) {
   LoadResult r;
-  JsonDocument in;
+  JsonDocument in(jsonAllocator());
   if (!json || deserializeJson(in, json, len) || !in.is<JsonObject>()) {
     r.parseError = true;
     r.needsSave = true;
@@ -526,9 +526,9 @@ static void mergeScreens(JsonObject root, JsonVariantConst src) {
     root["screens"] = src;   // normalisation reports it
     return;
   }
-  JsonDocument cur;
+  JsonDocument cur(jsonAllocator());
   cur.set(root["screens"]);
-  JsonDocument outDoc;
+  JsonDocument outDoc(jsonAllocator());
   JsonArray out = outDoc.to<JsonArray>();
   std::vector<std::string> mentioned;
   for (JsonVariantConst item : src.as<JsonArrayConst>()) {
@@ -555,7 +555,7 @@ static void mergeScreens(JsonObject root, JsonVariantConst src) {
 
 SettingsStore::ApplyResult SettingsStore::apply(const char *json, size_t len, bool atomic) {
   ApplyResult r;
-  JsonDocument in;
+  JsonDocument in(jsonAllocator());
   if (!json || deserializeJson(in, json, len)) {
     r.errors.push_back({"", "That is not valid settings data (JSON)."});
     return r;
@@ -564,7 +564,7 @@ SettingsStore::ApplyResult SettingsStore::apply(const char *json, size_t len, bo
     r.errors.push_back({"", "Settings must be a JSON object."});
     return r;
   }
-  JsonDocument cand;
+  JsonDocument cand(jsonAllocator());
   cand.set(doc_);
   JsonObject root = cand.as<JsonObject>();
   for (JsonPairConst kv : in.as<JsonObjectConst>()) {
@@ -591,7 +591,7 @@ SettingsStore::ApplyResult SettingsStore::post(const char *json, size_t len) { r
 SettingsStore::ApplyResult SettingsStore::restore(const char *json, size_t len) { return apply(json, len, false); }
 
 std::string SettingsStore::toJson(SettingsJson mode) const {
-  JsonDocument out;
+  JsonDocument out(jsonAllocator());
   out.set(doc_);
   if (mode != SettingsJson::File) {
     for (JsonPair sec : out.as<JsonObject>()) {

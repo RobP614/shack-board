@@ -1,6 +1,7 @@
 #include "feeds.h"
 
 #include <ArduinoJson.h>
+#include "json_alloc.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -355,11 +356,11 @@ static void parseSpace(JsonObjectConst o, SpaceData &s) {
 
 bool parseFeed(FeedId id, const char *body, size_t len, DataStore &d, bool siUnits, int &pollS, bool &stale,
                std::string &err) {
-  JsonDocument doc;
+  JsonDocument doc(jsonAllocator());
   // Spot replies (about 3-4 KB) are read through a filter: park names, comments, spotters and the like are skipped,
   // so the document stays small on the fetch task's heap next to the TLS buffers.
   const bool spots = id == FEED_POTA || id == FEED_DX;
-  JsonDocument filter;
+  JsonDocument filter(jsonAllocator());
   if (spots) {
     for (const char *k : {"v", "ts", "poll", "stale"}) filter[k] = true;
     JsonObject f = filter["spots"].add<JsonObject>();
@@ -429,7 +430,7 @@ bool parseFeed(FeedId id, const char *body, size_t len, DataStore &d, bool siUni
 
 // ---------------------------------------------------------------- status
 std::string feedsStatusJson(const Settings &s, const DataStore &d, int64_t now) {
-  JsonDocument doc;
+  JsonDocument doc(jsonAllocator());
   JsonObject root = doc.to<JsonObject>();
   for (int i = 0; i < FEED_COUNT; i++) {
     const FeedId id = (FeedId)i;

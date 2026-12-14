@@ -2,6 +2,7 @@
 #include "wsjtx.h"
 
 #include <ArduinoJson.h>
+#include "json_alloc.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -697,7 +698,7 @@ bool WsjtxState::onAir(uint32_t nowMs) const {
 int64_t WsjtxState::lastDecodeAgeMs(uint32_t nowMs) const { return anyDecode_ ? (int64_t)(nowMs - lastDecodeMs_) : -1; }
 
 std::string wsjtxStatusJson(const Settings &s, const WsjtxState &w, uint32_t nowMs, const std::string &listen) {
-  JsonDocument d;
+  JsonDocument d(jsonAllocator());
   d["enabled"] = s.wsjtxEnabled;
   d["listen"] = listen;
   const bool act = w.active(nowMs);

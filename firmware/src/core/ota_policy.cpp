@@ -2,6 +2,7 @@
 #include "ota_policy.h"
 
 #include <ArduinoJson.h>
+#include "json_alloc.h"
 #include <string.h>
 
 #include <stdio.h>
@@ -12,7 +13,7 @@
 static bool isHex(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
 
 ManifestError parseOtaManifest(const char *json, size_t len, OtaManifest &out) {
-  JsonDocument doc;
+  JsonDocument doc(jsonAllocator());
   if (!json || deserializeJson(doc, json, len) || !doc.is<JsonObject>()) return ManifestError::BadJson;
 
   const char *version = doc["version"].is<const char *>() ? doc["version"].as<const char *>() : nullptr;
