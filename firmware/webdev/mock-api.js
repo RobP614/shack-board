@@ -56,7 +56,7 @@ var settings = {
   contests: { builtin: true, own: [] },
   events: {},
   display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', clockStyle: 'callsign', theme: 'amber', scrollSpeed: 5, customText: [] },
-  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 50, chimeCalling: true, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true }, messages: {},
+  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 50, chimeCalling: true, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true, chimeNightMute: true }, messages: {},
   system: { updateChannel: 'stable', pagePassword: '' }
 };
 var testPattern = false, demo = false, showNow = null;

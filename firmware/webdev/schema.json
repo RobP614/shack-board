@@ -134,7 +134,8 @@
     "chimeWatch": {"label": "Chime for stations I watch", "type": "bool", "default": true, "help": "A watched call, country, park or grid shows up."},
     "chimeNet": {"label": "Chime before a net", "type": "bool", "default": true, "help": "Sounds when the net warning appears."},
     "chimeSevere": {"label": "Chime for severe weather", "type": "bool", "default": true, "help": "Sounds for a National Weather Service warning."},
-    "chimeMilestone": {"label": "Chime for a logbook goal", "type": "bool", "default": true, "help": "Sounds when you reach your goal."}
+    "chimeMilestone": {"label": "Chime for a logbook goal", "type": "bool", "default": true, "help": "Sounds when you reach your goal."},
+    "chimeNightMute": {"label": "Mute chimes during night hours", "type": "bool", "default": true, "help": "On keeps every chime silent from Quiet hours start to Quiet hours end (Display tab), the hours when the board dims. Test chime still plays."}
   },
   "system": {
     "updateChannel": {"label": "Software updates", "type": "enum", "default": "stable",

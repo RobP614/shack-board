@@ -184,6 +184,37 @@ static void test_request() {
   TEST_ASSERT_EQUAL(3, (int)played.size());
 }
 
+// Night mute (alerts.chimeNightMute, default on): silent inside the quiet hours (22:00-07:00 America/New_York by
+// default); an unknown time is never night; Test still plays.
+static void test_night_mute() {
+  SettingsStore st;
+  const Settings &s = st.get();
+  TEST_ASSERT_TRUE(s.chimeNightMute);
+  const int64_t at2159 = 1797217140, at2200 = 1797217200;   // 2026-12-14 02:59 / 03:00 UTC = 21:59 / 22:00 EST
+  const int64_t at0659 = 1797249540, at0700 = 1797249600;   // 11:59 / 12:00 UTC = 06:59 / 07:00 EST
+  TEST_ASSERT_FALSE(chimeNightOf(s, true, at2159));
+  TEST_ASSERT_TRUE(chimeNightOf(s, true, at2200));
+  TEST_ASSERT_TRUE(chimeNightOf(s, true, at0659));
+  TEST_ASSERT_FALSE(chimeNightOf(s, true, at0700));
+  TEST_ASSERT_FALSE(chimeNightOf(s, false, at2200));   // time not known yet
+  for (ChimeKind k : kAll) TEST_ASSERT_EQUAL(k == ChimeKind::Test, chimeAllowed(k, s, true));
+  // the quiet hours follow the Display tab
+  const Settings late = settingsFrom("{\"display\":{\"quietStart\":\"23:30\",\"quietEnd\":\"06:00\"}}");
+  TEST_ASSERT_FALSE(chimeNightOf(late, true, at2200));
+  TEST_ASSERT_TRUE(chimeNightOf(late, true, at2200 + 90 * 60));
+  // switched off: chimes at night too
+  const Settings off = settingsFrom("{\"alerts\":{\"chimeNightMute\":false}}");
+  TEST_ASSERT_FALSE(chimeNightOf(off, true, at2200));
+  // through chimeRequest
+  played.clear();
+  playerBusy = false;
+  chimeBind(&st, fakePlayer);
+  TEST_ASSERT_FALSE(chimeRequest(ChimeKind::Severe, 1000, chimeNightOf(s, true, at2200)));
+  TEST_ASSERT_TRUE(played.empty());
+  TEST_ASSERT_TRUE(chimeRequest(ChimeKind::Severe, 1000, chimeNightOf(s, true, at0700)));
+  TEST_ASSERT_EQUAL(1, (int)played.size());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_patterns_short_and_distinct);
@@ -192,5 +223,6 @@ int main() {
   RUN_TEST(test_allowed_flags);
   RUN_TEST(test_limiter);
   RUN_TEST(test_request);
+  RUN_TEST(test_night_mute);
   return UNITY_END();
 }

@@ -61,8 +61,12 @@ class ChimeSynth {
   void enterNote();
 };
 
-// Master switch + the per-kind flag. Test is always allowed (the setup page's button ignores the master switch).
-bool chimeAllowed(ChimeKind k, const Settings &s);
+// Master switch + the per-kind flag + the night mute (`night`: chimeNightOf). Test is always allowed (the setup
+// page's button ignores the master switch and the night mute).
+bool chimeAllowed(ChimeKind k, const Settings &s, bool night = false);
+// True while alerts.chimeNightMute is on and the local time (station.tz) is inside the quiet hours
+// (display.quietStart..quietEnd, the night-dim window). An unknown time (`haveTime` false) is never night.
+bool chimeNightOf(const Settings &s, bool haveTime, int64_t epoch);
 
 // Rate limits: the same kind once per CHIME_SAME_KIND_GAP_MS, any kind once per CHIME_ANY_GAP_MS. Test is never
 // limited and never counts. check() is const; note() records a chime that was actually handed to the player.
@@ -83,6 +87,6 @@ typedef bool (*ChimePlayer)(ChimeKind k, int volume);
 void chimeBind(const SettingsStore *settings, ChimePlayer player);
 // Applies chimeAllowed + the rate limits (and volume 0 = silent), then hands the chime to the player. A request
 // the player refuses (busy) is dropped and does not count against the limits. Safe to call before chimeBind (no-op).
-// Returns true if the chime was handed to the player (for logging and tests).
-bool chimeRequest(ChimeKind k, uint32_t nowMs);
+// `night`: chimeNightOf() for this moment. Returns true if the chime was handed to the player (for logging and tests).
+bool chimeRequest(ChimeKind k, uint32_t nowMs, bool night = false);
 void chimeResetForTest();   // clears the binding and the limiter (native tests)

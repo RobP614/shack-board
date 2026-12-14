@@ -132,12 +132,15 @@ void eventsUpdate(DataStore &d, const Settings &s, const Clock &now, uint32_t no
 }
 
 // An alert slot on the panel for the first time: remember when (its time runs from now) and chime.
+// Chimes are silent during the quiet hours when alerts.chimeNightMute is on (core/chime.h chimeNightOf).
+static bool chimeNight(const ScreenCtx &c) { return chimeNightOf(c.s, c.now.valid(), c.now.epoch); }
+
 template <typename A>
-static void firstShown(A &a, ChimeKind k, uint32_t nowMs) {
+static void firstShown(A &a, ChimeKind k, const ScreenCtx &c) {
   if (!a.active || a.shown) return;
   a.shown = true;
-  a.shownMs = nowMs;
-  chimeRequest(k, nowMs);
+  a.shownMs = c.nowMs;
+  chimeRequest(k, c.nowMs, chimeNight(c));
 }
 
 static uint32_t alertKey(const WxAlert &a) {
@@ -159,18 +162,18 @@ void eventsShown(DataStore &d, const ScreenPick &p, const ScreenCtx &c) {
       cy.advance(o, freshSpots(d, c.s, k, c.now.valid() ? c.now.epoch : 0, o));
     }
   } else if (def == &SCREEN_POTA_WATCH) {
-    firstShown(ev.potaWatch, ChimeKind::Watch, c.nowMs);
+    firstShown(ev.potaWatch, ChimeKind::Watch, c);
   } else if (def == &SCREEN_DX_WATCH) {
-    firstShown(ev.dxWatch, ChimeKind::Watch, c.nowMs);
+    firstShown(ev.dxWatch, ChimeKind::Watch, c);
   } else if (def == &SCREEN_NET_SOON) {
-    firstShown(ev.netSoon, ChimeKind::Net, c.nowMs);
+    firstShown(ev.netSoon, ChimeKind::Net, c);
   } else if (def == &SCREEN_MILESTONE) {
-    firstShown(ev.milestone, ChimeKind::Milestone, c.nowMs);
+    firstShown(ev.milestone, ChimeKind::Milestone, c);
   } else if (def == &SCREEN_DECODE_CALL) {
     const uint32_t seq = d.wsjtx.callingSeq;
     if (seq && seq != ev.chimedCallingSeq) {
       ev.chimedCallingSeq = seq;
-      chimeRequest(ChimeKind::Calling, c.nowMs);
+      chimeRequest(ChimeKind::Calling, c.nowMs, chimeNight(c));
     }
   } else if (def == &SCREEN_SEVERE) {
     const WxAlert *a[3];
@@ -182,6 +185,6 @@ void eventsShown(DataStore &d, const ScreenPick &p, const ScreenCtx &c) {
       ev.severeChimed.add(key);
       fresh = true;
     }
-    if (fresh) chimeRequest(ChimeKind::Severe, c.nowMs);
+    if (fresh) chimeRequest(ChimeKind::Severe, c.nowMs, chimeNight(c));
   }
 }

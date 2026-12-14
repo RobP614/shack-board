@@ -718,6 +718,7 @@ void SettingsStore::rebuild() {
   s.chimeNet = al["chimeNet"] | true;
   s.chimeSevere = al["chimeSevere"] | true;
   s.chimeMilestone = al["chimeMilestone"] | true;
+  s.chimeNightMute = al["chimeNightMute"] | true;
   JsonObjectConst dp = doc_["display"];
   s.brightDay = (uint8_t)std::min<int>(dp["brightDay"] | (int)BRIGHTNESS_DAY_DEFAULT, BRIGHTNESS_CAP);
   s.brightNight = (uint8_t)std::min<int>(dp["brightNight"] | (int)BRIGHTNESS_NIGHT_DEFAULT, s.brightDay);

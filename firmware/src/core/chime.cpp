@@ -2,6 +2,9 @@
 
 #include <math.h>
 
+#include "brightness.h"
+#include "timeutil.h"
+
 // ---------------------------------------------------------------- patterns
 // Kept between 500 Hz and 2.1 kHz: the small 8 ohm speaker on the controller reproduces little below ~400 Hz.
 // Notes: E5 659, A5 880, B5 988, G5 784, C6 1047, E6 1319, G6 1568, C7 2093.
@@ -133,9 +136,15 @@ size_t ChimeSynth::render(int16_t *out, size_t maxFrames) {
 }
 
 // ---------------------------------------------------------------- policy
-bool chimeAllowed(ChimeKind k, const Settings &s) {
+bool chimeNightOf(const Settings &s, bool haveTime, int64_t epoch) {
+  if (!s.chimeNightMute || !haveTime) return false;
+  const LocalTime t = tzLocal(s.tzRule, epoch);
+  return inQuietHours(t.hour * 60 + t.minute, s.quietStartMin, s.quietEndMin);
+}
+
+bool chimeAllowed(ChimeKind k, const Settings &s, bool night) {
   if (k == ChimeKind::Test) return true;
-  if (!s.chime) return false;
+  if (!s.chime || night) return false;
   switch (k) {
     case ChimeKind::Calling: return s.chimeCalling;
     case ChimeKind::Watch: return s.chimeWatch;
@@ -172,10 +181,10 @@ void chimeBind(const SettingsStore *settings, ChimePlayer player) {
   boundPlayer = player;
 }
 
-bool chimeRequest(ChimeKind k, uint32_t nowMs) {
+bool chimeRequest(ChimeKind k, uint32_t nowMs, bool night) {
   if (!boundSettings || !boundPlayer) return false;
   const Settings &s = boundSettings->get();
-  if (!chimeAllowed(k, s) || chimeAmplitude(s.volume) == 0) return false;
+  if (!chimeAllowed(k, s, night) || chimeAmplitude(s.volume) == 0) return false;
   if (!limiter.check(k, nowMs)) return false;
   if (!boundPlayer(k, s.volume)) return false;
   limiter.note(k, nowMs);

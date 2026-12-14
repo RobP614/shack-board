@@ -75,6 +75,7 @@ struct Settings {
   bool chime = true;
   int volume = 50;   // 0-100
   bool chimeCalling = true, chimeWatch = true, chimeNet = true, chimeSevere = true, chimeMilestone = true;
+  bool chimeNightMute = true;   // no chimes during the quiet hours (display.quietStart..quietEnd)
   // logbook: the board counts on its own (source "manual"); WSJT-X-logged QSOs are added on top of startTotal
   std::string logbookSource = "manual";
   int startTotal = 0, startConfirmed = 0, milestone = 10000;
