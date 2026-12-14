@@ -400,7 +400,7 @@
       <figcaption><span class="fignum"></span> Typing the new password on the <span class="ui">System</span> tab.</figcaption>
     </figure>
   </div>
-  <p>The next time you save anything, the browser asks you to sign in. The user name is <kbd>admin</kbd>. The password is the one you just set. Most browsers then remember both until you close them.</p>
+  <p>The next time you save anything, the browser asks you to sign in. The user name is <kbd>admin</kbd>. The password is the one you just set. Most browsers then remember both until you close them. The browser asks only when a change is saved. Opening and reading the page does not need the password.</p>
   <div class="note">
     <p><span class="kicker">What the password does and does not protect</span></p>
     <p>The setup page and the password travel over the home network without encryption. The password prevents accidental and casual changes. It does not protect against a person who can monitor the network. Do not use a password that you use for anything else. If you forget the password, remove it by following <a class="xref" href="#sec-boot-hold"></a>.</p>
@@ -649,19 +649,19 @@
     <div>
       <ol class="steps cont">
         <li>Under <span class="ui wrap">Warn me before a net (minutes)</span> <span class="c">1</span>, set how long before the start the Net starting soon alert appears. The supplied value is 5. Setting 0 turns the warning off.</li>
-        <li>Tap the <span class="ui">Save</span> button directly below that box <span class="c">2</span>.
+        <li>Scroll down to <span class="ui">Contests</span> <span class="c">2</span> and tap the <span class="ui">Save</span> button below it <span class="c">3</span>. This one button saves both the nets and the contests.
           <p class="result">The Next net screen joins the rotation.</p>
         </li>
       </ol>
     </div>
     <figure id="fig-nets-save" class="shot">
       <img src="img/shots/nets-save.png" alt="Nets tab: warning time and Save">
-      <figcaption><span class="fignum"></span> Below the list of nets.</figcaption>
+      <figcaption><span class="fignum"></span> Below the list of nets: the warning time, the <span class="ui">Contests</span> settings and the one <span class="ui">Save</span> button.</figcaption>
     </figure>
   </div>
   <div class="note">
-    <p><span class="kicker">Two Save buttons on this tab</span></p>
-    <p>The <span class="ui">Nets</span> tab also holds the <span class="ui">Contests</span> settings (<a class="xref" href="#fig-nets-save"></a>, item <span class="c">3</span>), which have a <span class="ui">Save</span> button of their own further down. Each button saves only its own part. Contest settings are described in <a class="xref" href="#sec-ref-nets"></a>.</p>
+    <p><span class="kicker">Nets and contests share one Save button</span></p>
+    <p>The <span class="ui">Nets</span> tab also holds the <span class="ui">Contests</span> settings (<a class="xref" href="#fig-nets-save"></a>, item <span class="c">2</span>). The <span class="ui">Save</span> button below them saves the nets and the contests together. The Next contest screen is off when the board is new. To show contests on the panel, switch that screen on at the <span class="ui">Screens</span> tab, as described in <a class="xref" href="#sec-task-screens"></a>. The screen shows a contest from 30 days before it starts until it ends. The contest settings are described in <a class="xref" href="#sec-ref-nets"></a>.</p>
   </div>
 
   <!-- ............................................................ 3.12 -->
@@ -864,12 +864,12 @@
   </div>
 
   <div class="scr">
-    <div class="panel-row"><figure><img src="img/board/sys_updating.png" alt=""><div class="cap">Software update in progress</div></figure><figure><img src="img/board/test.png" alt=""><div class="cap">Test card, first of four views</div></figure></div>
+    <div class="panel-row"><figure><img src="img/board/sys_updating.png" alt=""><div class="cap">Software update in progress</div></figure><figure><img src="img/board/test.png" alt=""><div class="cap">The test pattern, which is the first view of the Test card</div></figure></div>
     <div>
       <h3>UPDATING</h3>
       <p>The board is installing new software. <b>Do not unplug it.</b> The bar shows progress. When the bar is full the board restarts and plays its greeting.</p>
       <h3>Wi-Fi setup, power-on greeting and test card</h3>
-      <p>The Wi-Fi setup screen (<a class="xref" href="#fig-wifi-setup"></a>) shows until the board has a home network. The power-on greeting (<a class="xref" href="#fig-greeting"></a>) plays at every start. The test card, four views of shapes, sample lettering and color bars, shows while <span class="ui wrap">Test pattern</span> is on. See <a class="xref" href="#sec-ref-system"></a>.</p>
+      <p>The Wi-Fi setup screen (<a class="xref" href="#fig-wifi-setup"></a>) shows until the board has a home network. The power-on greeting (<a class="xref" href="#fig-greeting"></a>) plays at every start. The test pattern, described in <a class="xref" href="#sec-ref-system"></a>, shows while <span class="ui wrap">Test pattern</span> is on. It is one picture: shapes, sample lettering and color bars. The Test card screen on the <span class="ui">Screens</span> tab holds that picture and three more, and <span class="ui wrap">Show on board now</span> plays all four views.</p>
     </div>
   </div>
 </section>
@@ -1043,6 +1043,7 @@
       <tr><td><span class="ui wrap">no band or mode picked</span></td><td>Every band or every mode is turned off on the <span class="ui">Spots</span> tab, so no spots are requested.</td></tr>
       <tr><td><span class="ui wrap">no connection to the relay</span></td><td>The board could not reach the relay on its last attempt. It tries again within a minute.</td></tr>
       <tr><td><span class="ui wrap">relay answered</span> and a number</td><td>The relay replied with an error. The number identifies the error for the builder.</td></tr>
+      <tr><td>A line beginning <span class="ui wrap">The relay is a small internet service</span></td><td>Shown under the status line while a feed reports a relay problem. It says what the relay is and refers to <span class="ui wrap">Where the data comes from</span> on the <span class="ui">System</span> tab.</td></tr>
       <tr><td><span class="ui">WSJT-X</span></td><td>Shown while the board hears WSJT-X: the mode and band.</td></tr>
       <tr><td><span class="ui wrap">Demo mode is on</span></td><td>The panel is cycling through sample screens, not live data.</td></tr>
       <tr><td><span class="ui wrap">Safe mode (the board had trouble starting)</span></td><td>The board is in safe mode. See <a class="xref" href="#sec-t-safe"></a>.</td></tr>
@@ -1141,7 +1142,7 @@
   </table>
 
   <h2 id="sec-ref-nets">Nets tab</h2>
-  <p>The <span class="ui">Nets</span> tab has two parts, <span class="ui">Nets</span> and <span class="ui">Contests</span>. Each part has its own <span class="ui">Save</span> button, which saves that part only.</p>
+  <p>The <span class="ui">Nets</span> tab has two parts, <span class="ui">Nets</span> and <span class="ui">Contests</span>. One <span class="ui">Save</span> button, below <span class="ui">Contests</span>, saves both parts.</p>
   <table class="ref" id="tab-ref-nets">
     <caption><span class="tabnum"></span> Nets settings</caption>
     <thead><tr><th>Setting</th><th>What it does</th><th>As supplied</th><th>Allowed</th></tr></thead>
@@ -1160,15 +1161,15 @@
     <caption><span class="tabnum"></span> Contests settings</caption>
     <thead><tr><th>Setting</th><th>What it does</th><th>As supplied</th><th>Allowed</th></tr></thead>
     <tbody>
-      <tr><td>Show major HF contests</td><td>On includes the contests built into the board, listed below. The board calculates their dates each year.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>My own contests</td><td>Events you add, up to 8. Each has the three fields below.</td><td>Empty</td><td>Up to 8 events</td></tr>
+      <tr><td>Show major HF contests</td><td>On includes the contests built into the board, listed below. The board calculates their dates each year. They appear on the Next contest screen, which is off when the board is new.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>My own contests</td><td>Events you add, up to 8. Each has the three fields below. They appear on the Next contest screen, which is off when the board is new.</td><td>Empty</td><td>Up to 8 events</td></tr>
       <tr><td>Name</td><td>Shown on the Next contest screen.</td><td>Empty</td><td>1 to 16 characters</td></tr>
       <tr><td>Starts (UTC)</td><td>The start of the event, in UTC.</td><td>Empty</td><td>Written as <kbd>2026-12-19T14:00Z</kbd></td></tr>
       <tr><td>Ends (UTC)</td><td>The end of the event, in UTC. It must be later than the start.</td><td>Empty</td><td>Written as <kbd>2026-12-20T14:00Z</kbd></td></tr>
     </tbody>
   </table>
   <p><b>Contests built into the board:</b> CQ 160 CW, ARRL RTTY Roundup, NAQP CW and SSB (January and August), ARRL DX CW and SSB, CQ WPX SSB and CW, ARRL Field Day, IARU HF, CQ WW RTTY, SSB and CW, ARRL Sweepstakes CW and SSB, ARRL 160 Meter and ARRL 10 Meter.</p>
-  <p>The Next contest screen is set to <span class="ui">Skipped</span> when the board is new. Contest settings have no visible effect until that screen is turned on at the <span class="ui">Screens</span> tab.</p>
+  <p>The Next contest screen is set to <span class="ui">Skipped</span> when the board is new. Contest settings have no visible effect until that screen is turned on at the <span class="ui">Screens</span> tab. The screen shows a contest from 30 days before it starts until it ends.</p>
 
   <h2 id="sec-ref-screens">Screens tab</h2>
   <p>The <span class="ui">Screens</span> tab lists every screen as a card, in rotation order. Under each name the card states the kind of screen, or <span class="ui wrap">No fresh data right now, so it is skipped</span> when the screen has nothing current to show.</p>
@@ -1271,15 +1272,18 @@
     <caption><span class="tabnum"></span> System settings and tools</caption>
     <thead><tr><th>Item</th><th>What it does</th><th>As supplied</th><th>Allowed</th></tr></thead>
     <tbody>
+      <tr><td>This board's address: Name</td><td>The address of the setup page built from <span class="ui wrap">Board name on my network</span> on the <span class="ui">Station</span> tab, written <kbd>http://</kbd><i>name</i><kbd>.local</kbd>. Information only.</td><td>—</td><td>—</td></tr>
+      <tr><td>This board's address: IP address</td><td>The board's numeric address on the home network, written <kbd>http://</kbd> and four numbers. It reads <span class="ui wrap">not connected</span> when the board has no Wi-Fi. Either address opens the setup page from a phone or computer on the same Wi-Fi network. The panel shows both for 10 seconds after the board connects to Wi-Fi at power-on, and again after a short press of the BOOT button. Information only.</td><td>—</td><td>—</td></tr>
+      <tr><td>Where the data comes from</td><td>A paragraph that explains the relay and lists what the board sends to it. Information only. The same facts are in <a class="xref" href="#sec-privacy"></a>.</td><td>—</td><td>—</td></tr>
       <tr><td>Version</td><td>The version of the board's software. Information only.</td><td>—</td><td>—</td></tr>
       <tr><td>Update type</td><td>The update channel in use. Information only.</td><td>—</td><td>—</td></tr>
-      <tr><td>Check for update now</td><td>A button. The board asks whether a newer version of its software has been published and installs it if so. See <a class="xref" href="#later"></a>.</td><td>—</td><td>—</td></tr>
-      <tr><td>Software updates</td><td>Which versions the board accepts. Leave this at <span class="ui wrap">Stable (recommended)</span>.</td><td>Stable (recommended)</td><td>Stable (recommended); Beta (test versions first)</td></tr>
-      <tr><td>Password for this page</td><td>When set, the board asks for it before it saves a change or carries out an action. The user name is <kbd>admin</kbd>. Viewing the page does not need the password.</td><td>No password</td><td>Up to 32 characters</td></tr>
-      <tr><td>Download backup</td><td>Saves the settings to a file named <kbd>shack-board-settings.json</kbd> on the phone or computer. The page password is not included.</td><td>—</td><td>—</td></tr>
-      <tr><td>Restore from a backup file</td><td>Replaces the board's settings with those in a backup file, after you confirm.</td><td>—</td><td>—</td></tr>
-      <tr><td>Demo mode</td><td>A button that turns demo mode on or off. In demo mode the panel shows every screen in turn with sample data, 6 seconds each.</td><td>Off</td><td>On, Off</td></tr>
-      <tr><td>Test pattern</td><td>A button that turns the test card on or off. The test card has four views: shapes, sample lettering and color bars.</td><td>Off</td><td>On, Off</td></tr>
+      <tr><td>Check for update now</td><td>A button. The board looks at once for a newer version of the type chosen under <span class="ui wrap">Software updates</span>. If there is one, the board downloads it, shows <span class="led">UPDATING</span> on the panel, and restarts with the new version. If the new version does not show a screen and reach the relay within 20 minutes, the board goes back to the version before it.</td><td>—</td><td>—</td></tr>
+      <tr><td>Software updates</td><td>Which versions the board installs. Stable installs release versions only. Beta also installs test versions. The board checks every night between 3:00 and 4:30 AM in the time zone set on the <span class="ui">Station</span> tab, and installs a newer version of the chosen type by itself. It also checks every 5 to 6 minutes for an update marked as urgent, and installs that at any time of day. Leave this at <span class="ui wrap">Stable (recommended)</span>.</td><td>Stable (recommended)</td><td>Stable (recommended); Beta (test versions first)</td></tr>
+      <tr><td>Password for this page</td><td>When set, the board asks for it before it saves a change or carries out an action. The user name is <kbd>admin</kbd>. Viewing the page does not need the password. If you forget it, see <a class="xref" href="#sec-boot-hold"></a>.</td><td>No password</td><td>Up to 32 characters</td></tr>
+      <tr><td>Download backup</td><td>Saves the settings to a file named <kbd>shack-board-settings.json</kbd> on the phone or computer. The file also holds your QSO total, including the contacts WSJT-X added. The page password is not included.</td><td>—</td><td>—</td></tr>
+      <tr><td>Restore from a backup file</td><td>Replaces the board's settings with those in a backup file, after you confirm. <span class="ui wrap">Your QSO total today</span> (<span class="ui">Logbook</span> tab) is set to the QSO total in the file.</td><td>—</td><td>—</td></tr>
+      <tr><td>Demo mode</td><td>A button that turns demo mode on or off. In demo mode the panel shows every screen in turn, 6 seconds each, with sample data in place of your own. It stays on until you tap the button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board.</td><td>Off</td><td>On, Off</td></tr>
+      <tr><td>Test pattern</td><td>A button that turns the test pattern on or off. The test pattern is a fixed picture for checking the panel: a green dot in the top-left corner and a blue one in the top-right, thin and thick line samples, small text, and color bars along the bottom. From the left the bars are red, green, blue, white, amber, yellow, teal and navy. It stays on until you tap the button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board.</td><td>Off</td><td>On, Off</td></tr>
       <tr><td>Restart the board</td><td>Restarts the board after you confirm. Settings are kept. The board returns to the rotation in about 30 seconds.</td><td>—</td><td>—</td></tr>
       <tr><td>Factory reset</td><td>Erases every setting, the logbook count, the page password and the saved Wi-Fi network, then restarts. See <a class="xref" href="#sec-task-reset"></a>.</td><td>—</td><td>—</td></tr>
     </tbody>
@@ -1331,7 +1335,7 @@
   <ol class="steps">
     <li>Open the <span class="ui">Nets</span> tab.</li>
     <li>To add a net, tap <span class="ui wrap">+ Add a net</span> and fill in the new card as described in <a class="xref" href="#sec-nets"></a>. To change a net, edit its card. To remove a net, tap <span class="ui">Remove</span> on its card.</li>
-    <li>Tap the <span class="ui">Save</span> button below <span class="ui wrap">Warn me before a net (minutes)</span>.</li>
+    <li>Scroll down to <span class="ui">Contests</span> and tap the <span class="ui">Save</span> button below it. The one button saves the nets and the contests.</li>
   </ol>
 
   <h2 id="sec-task-watch">Add to a watch list</h2>
@@ -1361,7 +1365,7 @@
       <ol class="steps">
         <li>Open the <span class="ui">System</span> tab and scroll to <span class="ui">Tools</span>.</li>
         <li>Tap <span class="ui wrap">Download backup</span> <span class="c">1</span>.
-          <p class="result">The message <span class="ui wrap">Backup saved to your downloads. Secrets are not included.</span> The file <kbd>shack-board-settings.json</kbd> is in the downloads folder of the phone or computer.</p>
+          <p class="result">The message <span class="ui wrap">Backup saved to your downloads. The page password is not included.</span> The file <kbd>shack-board-settings.json</kbd> is in the downloads folder of the phone or computer. The file also holds your QSO total, including the contacts that WSJT-X added.</p>
         </li>
       </ol>
     </div>
@@ -1377,7 +1381,7 @@
     <li>When the browser asks whether to replace the board's settings, choose OK.
       <p class="result">The message <span class="ui wrap">Settings restored — on the board now</span>.</p>
     </li>
-    <li>Open the <span class="ui">Logbook</span> tab and check <span class="ui wrap">Your QSO total today</span>. The backup holds the total you last typed, not the contacts WSJT-X added after it.</li>
+    <li>Open the <span class="ui">Logbook</span> tab and check <span class="ui wrap">Your QSO total today</span>. A restore sets it to the QSO total in the backup file, which includes the contacts that WSJT-X had added when the backup was saved.</li>
   </ol>
   <p>The backup file does not contain the page password or the Wi-Fi network. Save a new backup after you change settings.</p>
 
@@ -1398,11 +1402,12 @@
   <ol class="steps">
     <li>Open the <span class="ui">System</span> tab and scroll to <span class="ui">Checks</span> (<a class="xref near" href="#fig-checks"></a>).</li>
     <li>To see every screen with sample data, tap <span class="ui wrap">Demo mode: off — tap to turn on</span> <span class="c">1</span>. To see the test card, tap <span class="ui wrap">Test pattern: off — tap to turn on</span> <span class="c">2</span>.
-      <p class="result">The button turns amber and reads <span class="ui wrap">ON — tap to turn off</span>. The panel shows the sample screens or the test card.</p>
+      <p class="result">The button turns amber and reads <span class="ui wrap">ON — tap to turn off</span>. The panel shows the sample screens or the test pattern.</p>
     </li>
     <li>Tap the same button again to return to the normal rotation.</li>
   </ol>
-  <p>Demo mode and the test pattern stay on until you turn them off or the board restarts. While demo mode is on, the screens show sample data, not your own.</p>
+  <p>The test pattern is a fixed picture for checking the panel: a green dot in the top-left corner and a blue one in the top-right, thin and thick line samples, small text, and color bars along the bottom. From the left the bars are red, green, blue, white, amber, yellow, teal and navy.</p>
+  <p>Demo mode and the test pattern each stay on until you tap their button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board. While demo mode is on, the screens show sample data, not your own.</p>
 
   <h2 id="sec-task-wifi">Move the board to a different Wi-Fi network</h2>
   <p>Follow this section after you replace the router, change the Wi-Fi name or change the Wi-Fi password. If a new router uses the same network name and the same password as the old one, the board joins it without any action.</p>
@@ -1533,7 +1538,7 @@
   <h2 id="sec-t-password">The setup page asks for a password you do not have</h2>
   <ol class="steps">
     <li>Enter the user name <kbd>admin</kbd> in small letters. The password is the page password set on the <span class="ui">System</span> tab. Capital and small letters are different.</li>
-    <li>If the browser stops asking and shows <span class="ui wrap">The board wants its page password.</span>, tap <span class="ui">Save</span> again. The browser then asks for the user name and password again.</li>
+    <li>If the page shows <span class="ui wrap">This board has a page password, and the board did not accept this change.</span>, close the browser tab, open the board's address again, and sign in when the browser asks (user name <kbd>admin</kbd>). The browser asks only when a change is saved, so make the change again and tap <span class="ui">Save</span>. Changes typed before the tab was closed are not kept.</li>
     <li>If the password is lost, follow <a class="xref" href="#sec-boot-hold"></a>. That procedure removes the page password and the saved Wi-Fi network, and keeps the other settings.</li>
   </ol>
 
@@ -1544,7 +1549,6 @@
     <tbody>
       <tr><td>A red dot on the tab, and <span class="ui wrap">You have changes that are not saved yet.</span></td><td><span class="ui">Save</span> has not been tapped on this tab.</td><td>Tap <span class="ui">Save</span>.</td></tr>
       <tr><td><span class="ui wrap">Not saved. Please fix the items marked in red.</span></td><td>A value is outside what the page accepts. The message under the marked item states the rule.</td><td>Correct each item marked in red, then tap <span class="ui">Save</span>. The allowed values are listed in <a class="xref" href="#ch-ref"></a>.</td></tr>
-      <tr><td>A net was saved but a contest was not, or the reverse</td><td>The <span class="ui">Nets</span> tab has two <span class="ui">Save</span> buttons. Each saves its own part.</td><td>Tap the <span class="ui">Save</span> button directly below the part you changed.</td></tr>
       <tr><td><span class="ui wrap">Could not reach the board.</span></td><td>The page has lost contact with the board.</td><td>Follow <a class="xref" href="#sec-t-offline"></a>.</td></tr>
       <tr><td>The change was saved but the board does not show it</td><td>Demo mode is on, so the panel shows sample data.</td><td>Turn demo mode off. See <a class="xref" href="#sec-task-check"></a>.</td></tr>
     </tbody>
@@ -1561,7 +1565,7 @@
       <tr><td>Severe weather alert</td><td>No alert is in force for the location, the location is outside the United States, or <span class="ui wrap">Severe weather alerts</span> is off.</td><td>None, unless the switch on the <span class="ui">Location</span> tab is off and you want alerts.</td></tr>
       <tr><td>Parks on the Air spots, DX cluster spots</td><td>The feed is off, no band or no mode is chosen, or there is no current spot on the chosen bands and modes.</td><td>Check the <span class="ui">Spots</span> tab: both switches, <span class="ui wrap">Bands to show</span> and <span class="ui wrap">Modes to show</span>.</td></tr>
       <tr><td>FT8 decodes, ON AIR, Calling you, QSO logged</td><td>The board does not hear WSJT-X, or <span class="ui wrap">Show WSJT-X on the board</span> is off. The FT8 decodes screen also stays out when no station has called CQ or called you in the last 90 seconds.</td><td>Follow <a class="xref" href="#sec-t-wsjtx"></a>.</td></tr>
-      <tr><td>Next net, Net starting soon</td><td>No net is saved.</td><td>Follow <a class="xref" href="#sec-nets"></a>, and tap the <span class="ui">Save</span> button below the list of nets.</td></tr>
+      <tr><td>Next net, Net starting soon</td><td>No net is saved.</td><td>Follow <a class="xref" href="#sec-nets"></a>, and tap the <span class="ui">Save</span> button at the foot of the <span class="ui">Nets</span> tab, below <span class="ui">Contests</span>.</td></tr>
       <tr><td>Next contest</td><td>The screen is <span class="ui">Skipped</span> as supplied. When it is in the rotation, it shows only within 30 days of a contest.</td><td>Turn the screen on at the <span class="ui">Screens</span> tab.</td></tr>
       <tr><td>Logbook total</td><td>The total is 0.</td><td>Follow <a class="xref" href="#sec-logbook"></a>.</td></tr>
       <tr><td>Any screen that uses internet data</td><td>The status line shows <span class="ui wrap">no connection to the relay</span>, <span class="ui wrap">relay answered</span> with a number, or an age beyond the limit in <a class="xref" href="#tab-fresh"></a>.</td><td>Check that the home internet connection works. The board retries within a minute. If one feed stays old for more than a day while the others are current, contact the builder.</td></tr>
@@ -1652,7 +1656,7 @@
   </table>
 
   <h2 id="sec-sources">Data sources and credits</h2>
-  <p>The board does not contact the data sources itself. An internet service run by the builder, called the relay, collects the data from the sources below and passes it to the board in compact form. The setup page names the relay in some status messages.</p>
+  <p>The board does not contact the data sources itself. An internet service run by the builder, called the relay, collects the data from the sources below and passes it to the board in compact form. The setup page names the relay in some status messages, and explains it under <span class="ui wrap">Where the data comes from</span> on the <span class="ui">System</span> tab.</p>
   <table id="tab-sources">
     <caption><span class="tabnum"></span> Where the data comes from</caption>
     <thead><tr><th style="width:1.9in">Data</th><th>Source and credit</th></tr></thead>
@@ -1677,14 +1681,14 @@
     <caption><span class="tabnum"></span> What the board sends, and to whom</caption>
     <thead><tr><th style="width:2.3in">Information</th><th>Where it goes</th></tr></thead>
     <tbody>
-      <tr><td>Location, rounded to two decimal places of latitude and longitude (about 1 km), and the units chosen</td><td>To the relay, which passes the rounded location to Open-Meteo and to the National Weather Service to obtain the weather and alerts.</td></tr>
-      <tr><td>The bands and modes chosen for spots</td><td>To the relay.</td></tr>
-      <tr><td>The POTA and DX watch lists, including <span class="ui wrap">Stations to watch for</span> from the <span class="ui">WSJT-X</span> tab</td><td>To the relay, which uses them to pick out matching spots.</td></tr>
+      <tr><td>Your location, rounded to two decimal places of latitude and longitude (about 1 km), and the units chosen</td><td>To the relay, which passes the rounded location to Open-Meteo and to the National Weather Service to obtain the weather and alerts.</td></tr>
+      <tr><td>The bands and modes chosen for spots, and whether automatic (skimmer) POTA spots are hidden</td><td>To the relay.</td></tr>
+      <tr><td>The watch lists: the parks, call signs and country prefixes on the <span class="ui">Spots</span> tab, and <span class="ui wrap">Stations to watch for</span> on the <span class="ui">WSJT-X</span> tab</td><td>To the relay, which uses them to pick out matching spots. The relay therefore receives these lists.</td></tr>
+      <tr><td>For a software update check: the update type (Stable or Beta) and the board's software version</td><td>To the relay. The update file itself comes from GitHub.</td></tr>
       <tr><td>A request for the time</td><td>To the time servers pool.ntp.org and time.nist.gov.</td></tr>
-      <tr><td>A request for the current software version</td><td>To the builder's update service.</td></tr>
     </tbody>
   </table>
-  <p>The board does not send the following anywhere: your call sign, your name, the logbook counts, anything received from WSJT-X, the page password, or the Wi-Fi password.</p>
+  <p>The board does not send the following to the relay or to any other service: your call sign, your QSO total and confirmed count, anything received from WSJT-X (decodes and logged contacts), the page password, or the Wi-Fi password.</p>
   <p>On the home network, the setup page and the page password travel without encryption. Anyone on the home network can view the setup page. A page password is needed to change settings, when one is set.</p>
 </section>
 
