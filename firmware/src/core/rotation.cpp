@@ -27,6 +27,10 @@ ScreenPick Rotation::pick(const ScreenDef *d, uint32_t el, const ScreenCtx &prob
 }
 
 bool Rotation::inPlaylist(const ScreenDef *d, const ScreenCtx &probe) const {
+  if (quiet_) {
+    if (d == &SCREEN_CLOCK) return true;   // the quiet-hours clock, even when switched off in the Screens tab
+    if (d->tier != Tier::Alert || probe.s.quietAlerts == QuietAlerts::Mute) return false;
+  }
   const ScreenCfg *c = probe.s.screen(d->id);
   return c && c->enabled && d->available(probe);
 }
@@ -50,7 +54,7 @@ const ScreenDef *Rotation::holding(const ScreenCtx &probe) const {
 
 // Playlist = settings.screens entries that are enabled, registered and available: alert screens first (holding ones
 // excluded: they only ever show as an interrupt), then live and ambient screens, each group by `order`.
-// Empty playlist -> the clock (the board never goes blank).
+// Empty playlist -> the clock (the board never goes blank). Quiet hours: the clock alone (alerts only interrupt).
 const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) const {
   std::vector<const ScreenCfg *> cfgs;
   for (const ScreenCfg &c : probe.s.screens) cfgs.push_back(&c);
@@ -59,7 +63,8 @@ const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) 
   for (int pass = 0; pass < 2; pass++)
     for (const ScreenCfg *c : cfgs) {
       const ScreenDef *d = findScreen(c->id.c_str());
-      if (d && !d->holds && (d->tier == Tier::Alert) == (pass == 0) && inPlaylist(d, probe)) list.push_back(d);
+      if (d && !d->holds && (d->tier == Tier::Alert) == (pass == 0) && !(quiet_ && pass == 0) && inPlaylist(d, probe))
+        list.push_back(d);
     }
   if (list.empty()) return &SCREEN_CLOCK;
   for (size_t i = 0; i < list.size(); i++)
@@ -101,6 +106,7 @@ void Rotation::resume(uint32_t nowMs, const ScreenCtx &probe) {
 
 ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   const Settings &s = probe.s;
+  quiet_ = quietHoursAt(s, probe.now.valid(), probe.now.epoch);
   // Alerts that just became available queue up; ones that went away leave the queue.
   const uint32_t mask = alertMask(probe);
   pending_ = (pending_ | (mask & ~alertMask_)) & mask;

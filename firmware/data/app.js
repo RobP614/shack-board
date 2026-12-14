@@ -788,7 +788,6 @@ function alertsLayout(L) {
     h('h2', null, 'Chimes'),
     L.field('chime'), L.field('volume'),
     h('div', { class: 'field stack' }, h('div', { class: 'lbl' }, 'Hear it'), h('p', { class: 'help' }, 'Plays the chime at the volume above so you can set it.'), testBtn),
-    L.field('chimeNightMute'),
     L.field('chimeCalling'), L.field('chimeWatch'), L.field('chimeNet'), L.field('chimeSevere'), L.field('chimeMilestone'),
     L.general, L.bar
   ];

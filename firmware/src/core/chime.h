@@ -64,8 +64,8 @@ class ChimeSynth {
 // Master switch + the per-kind flag + the night mute (`night`: chimeNightOf). Test is always allowed (the setup
 // page's button ignores the master switch and the night mute).
 bool chimeAllowed(ChimeKind k, const Settings &s, bool night = false);
-// True while alerts.chimeNightMute is on and the local time (station.tz) is inside the quiet hours
-// (display.quietStart..quietEnd, the night-dim window). An unknown time (`haveTime` false) is never night.
+// True inside the quiet hours (display.quietStart..quietEnd in station.tz, the night-dim window) unless
+// display.quietAlerts is "chime". An unknown time (`haveTime` false) is never night.
 bool chimeNightOf(const Settings &s, bool haveTime, int64_t epoch);
 
 // Rate limits: the same kind once per CHIME_SAME_KIND_GAP_MS, any kind once per CHIME_ANY_GAP_MS. Test is never

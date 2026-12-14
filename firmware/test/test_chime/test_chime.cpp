@@ -184,12 +184,12 @@ static void test_request() {
   TEST_ASSERT_EQUAL(3, (int)played.size());
 }
 
-// Night mute (alerts.chimeNightMute, default on): silent inside the quiet hours (22:00-07:00 America/New_York by
-// default); an unknown time is never night; Test still plays.
+// Night mute (display.quietAlerts "show", the default, and "mute"): silent inside the quiet hours (22:00-07:00
+// America/New_York by default); "chime" chimes as in the day; an unknown time is never night; Test still plays.
 static void test_night_mute() {
   SettingsStore st;
   const Settings &s = st.get();
-  TEST_ASSERT_TRUE(s.chimeNightMute);
+  TEST_ASSERT_TRUE(s.quietAlerts == QuietAlerts::Show);
   const int64_t at2159 = 1797217140, at2200 = 1797217200;   // 2026-12-14 02:59 / 03:00 UTC = 21:59 / 22:00 EST
   const int64_t at0659 = 1797249540, at0700 = 1797249600;   // 11:59 / 12:00 UTC = 06:59 / 07:00 EST
   TEST_ASSERT_FALSE(chimeNightOf(s, true, at2159));
@@ -202,9 +202,15 @@ static void test_night_mute() {
   const Settings late = settingsFrom("{\"display\":{\"quietStart\":\"23:30\",\"quietEnd\":\"06:00\"}}");
   TEST_ASSERT_FALSE(chimeNightOf(late, true, at2200));
   TEST_ASSERT_TRUE(chimeNightOf(late, true, at2200 + 90 * 60));
-  // switched off: chimes at night too
-  const Settings off = settingsFrom("{\"alerts\":{\"chimeNightMute\":false}}");
+  // "Show them with a chime": chimes at night too; "Do not show them": silent
+  const Settings off = settingsFrom("{\"display\":{\"quietAlerts\":\"chime\"}}");
   TEST_ASSERT_FALSE(chimeNightOf(off, true, at2200));
+  const Settings mute = settingsFrom("{\"display\":{\"quietAlerts\":\"mute\"}}");
+  TEST_ASSERT_TRUE(chimeNightOf(mute, true, at2200));
+  TEST_ASSERT_FALSE(chimeNightOf(mute, true, at0700));
+  // the v1 switch alerts.chimeNightMute (a v1 page or backup) still means the same
+  TEST_ASSERT_FALSE(chimeNightOf(settingsFrom("{\"alerts\":{\"chimeNightMute\":false}}"), true, at2200));
+  TEST_ASSERT_TRUE(chimeNightOf(settingsFrom("{\"alerts\":{\"chimeNightMute\":true}}"), true, at2200));
   // through chimeRequest
   played.clear();
   playerBusy = false;

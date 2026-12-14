@@ -480,7 +480,7 @@ static void test_watch_alert_waits_for_onair() {
 }
 
 // The severe weather chime: warnings only (watches, advisories, statements show but never chime), once per alert,
-// and silent during the night hours (alerts.chimeNightMute).
+// and silent during the night hours (display.quietAlerts "show", the default).
 static std::string alertsJson(int64_t ts, std::initializer_list<const char *> events) {
   std::string j = "{\"v\":1,\"ts\":" + std::to_string(ts) + ",\"poll\":180,\"stale\":false,\"alerts\":[";
   bool first = true;
@@ -557,8 +557,8 @@ static void test_severe_chime_warnings_only() {
     const At a(s, night, d, 1000);
     eventsShown(d, p, a.x());
     TEST_ASSERT_EQUAL(0, countChimes(ChimeKind::Severe));
-    // with the night mute off it chimes (a new alert: the first one is already marked)
-    const Settings loud = settingsWith("{\"station\":{\"grid\":\"FN20\"},\"alerts\":{\"chimeNightMute\":false}}");
+    // "Show them with a chime" chimes (a new alert: the first one is already marked)
+    const Settings loud = settingsWith("{\"station\":{\"grid\":\"FN20\"},\"display\":{\"quietAlerts\":\"chime\"}}");
     const std::string j2 = alertsJson(night, {"Tornado Warning", "Flash Flood Warning"});
     feed(d, FEED_ALERTS, j2.c_str(), night);
     const At b(loud, night, d, 100000);

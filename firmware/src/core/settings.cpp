@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "astro.h"
+#include "brightness.h"
 #include "colors.h"
 #include "config.h"
 #include "minire.h"
@@ -25,6 +26,12 @@ uint32_t themeColor(Theme t) {
     case Theme::Amber: break;
   }
   return COLOR_AMBER;
+}
+
+bool quietHoursAt(const Settings &s, bool haveTime, int64_t epoch) {
+  if (!haveTime) return false;
+  const LocalTime t = tzLocal(s.tzRule, epoch);
+  return inQuietHours(t.hour * 60 + t.minute, s.quietStartMin, s.quietEndMin);
 }
 
 const ScreenCfg *Settings::screen(const char *id) const {
@@ -300,7 +307,21 @@ static const JsonDocument &defaultsDoc() {
 // ---------------------------------------------------------------- migrations
 // v0 = files written before the version field existed (none shipped): nothing to change, only stamp v.
 static void migrateV0(JsonObject) {}
-static const SettingsMigration MIGRATIONS[] = {{0, migrateV0}};
+
+// alerts.chimeNightMute (v1, a switch: on = no chimes in the quiet hours) became display.quietAlerts (v2): off ->
+// "chime", on -> "show". A display.quietAlerts already present wins. Also run on every POST / restore, so a backup
+// file from a v1 board restores the same choice.
+static void foldChimeNightMute(JsonObject root) {
+  JsonObject al = root["alerts"];
+  if (al.isNull() || !hasKey(al, "chimeNightMute")) return;
+  const bool mute = !al["chimeNightMute"].is<bool>() || al["chimeNightMute"].as<bool>();
+  al.remove("chimeNightMute");
+  if (!root["display"].is<JsonObject>()) root["display"].to<JsonObject>();
+  JsonObject dp = root["display"];
+  if (!hasKey(dp, "quietAlerts")) dp["quietAlerts"] = mute ? "show" : "chime";
+}
+static void migrateV1(JsonObject root) { foldChimeNightMute(root); }
+static const SettingsMigration MIGRATIONS[] = {{0, migrateV0}, {1, migrateV1}};
 
 bool migrateSettings(JsonDocument &doc, const SettingsMigration *steps, size_t n, int current) {
   JsonObject root = doc.as<JsonObject>();
@@ -564,6 +585,7 @@ SettingsStore::ApplyResult SettingsStore::apply(const char *json, size_t len, bo
     r.errors.push_back({"", "Settings must be a JSON object."});
     return r;
   }
+  foldChimeNightMute(in.as<JsonObject>());   // a v1 backup or page
   JsonDocument cand(jsonAllocator());
   cand.set(doc_);
   JsonObject root = cand.as<JsonObject>();
@@ -718,12 +740,13 @@ void SettingsStore::rebuild() {
   s.chimeNet = al["chimeNet"] | true;
   s.chimeSevere = al["chimeSevere"] | true;
   s.chimeMilestone = al["chimeMilestone"] | true;
-  s.chimeNightMute = al["chimeNightMute"] | true;
   JsonObjectConst dp = doc_["display"];
   s.brightDay = (uint8_t)std::min<int>(dp["brightDay"] | (int)BRIGHTNESS_DAY_DEFAULT, BRIGHTNESS_CAP);
   s.brightNight = (uint8_t)std::min<int>(dp["brightNight"] | (int)BRIGHTNESS_NIGHT_DEFAULT, s.brightDay);
   s.quietStartMin = parseHHMM(dp["quietStart"] | "22:00");
   s.quietEndMin = parseHHMM(dp["quietEnd"] | "07:00");
+  const char *qa = dp["quietAlerts"] | "show";
+  s.quietAlerts = !strcmp(qa, "mute") ? QuietAlerts::Mute : !strcmp(qa, "chime") ? QuietAlerts::Chime : QuietAlerts::Show;
   const char *th = dp["theme"] | "amber";
   s.theme = !strcmp(th, "green") ? Theme::Green : !strcmp(th, "white") ? Theme::White : Theme::Amber;
   s.clockStyle = strcmp(dp["clockStyle"] | "callsign", "big") == 0 ? ClockStyle::Big : ClockStyle::Callsign;

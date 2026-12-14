@@ -137,9 +137,7 @@ size_t ChimeSynth::render(int16_t *out, size_t maxFrames) {
 
 // ---------------------------------------------------------------- policy
 bool chimeNightOf(const Settings &s, bool haveTime, int64_t epoch) {
-  if (!s.chimeNightMute || !haveTime) return false;
-  const LocalTime t = tzLocal(s.tzRule, epoch);
-  return inQuietHours(t.hour * 60 + t.minute, s.quietStartMin, s.quietEndMin);
+  return s.quietAlerts != QuietAlerts::Chime && quietHoursAt(s, haveTime, epoch);
 }
 
 bool chimeAllowed(ChimeKind k, const Settings &s, bool night) {

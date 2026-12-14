@@ -132,7 +132,7 @@ void eventsUpdate(DataStore &d, const Settings &s, const Clock &now, uint32_t no
 }
 
 // An alert slot on the panel for the first time: remember when (its time runs from now) and chime.
-// Chimes are silent during the quiet hours when alerts.chimeNightMute is on (core/chime.h chimeNightOf).
+// Chimes are silent during the quiet hours unless display.quietAlerts is "chime" (core/chime.h chimeNightOf).
 static bool chimeNight(const ScreenCtx &c) { return chimeNightOf(c.s, c.now.valid(), c.now.epoch); }
 
 template <typename A>

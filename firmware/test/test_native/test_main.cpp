@@ -809,6 +809,34 @@ static void test_settings_migrate() {
   TEST_ASSERT_EQUAL(1, f["station"]["newKey"].as<int>());
 }
 
+// v1 -> v2: alerts.chimeNightMute (on = silent at night) became display.quietAlerts ("show" / "chime"); a v1 backup
+// restored later means the same; an explicit quietAlerts wins.
+static void test_settings_migrate_chime_night_mute() {
+  struct {
+    const char *file;
+    QuietAlerts want;
+  } cases[] = {{"{\"v\":1,\"alerts\":{\"chimeNightMute\":false,\"volume\":30}}", QuietAlerts::Chime},
+               {"{\"v\":1,\"alerts\":{\"chimeNightMute\":true}}", QuietAlerts::Show},
+               {"{\"v\":1,\"alerts\":{\"volume\":30}}", QuietAlerts::Show},
+               {"{\"v\":1,\"alerts\":{\"chimeNightMute\":false},\"display\":{\"quietAlerts\":\"mute\"}}", QuietAlerts::Mute}};
+  for (const auto &c : cases) {
+    SettingsStore st;
+    const SettingsStore::LoadResult r = loadS(st, c.file);
+    TEST_ASSERT_TRUE_MESSAGE(r.migrated && r.needsSave && r.errors.empty(), c.file);
+    TEST_ASSERT_TRUE_MESSAGE(st.get().quietAlerts == c.want, c.file);
+    JsonDocument f = parse(st.toJson(SettingsJson::File));
+    TEST_ASSERT_EQUAL(SETTINGS_VERSION, f["v"].as<int>());
+    TEST_ASSERT_FALSE_MESSAGE(f["alerts"]["chimeNightMute"].is<bool>(), c.file);   // the old key is gone
+  }
+  SettingsStore st;
+  TEST_ASSERT_TRUE(st.restore("{\"alerts\":{\"chimeNightMute\":false}}", 35).ok);
+  TEST_ASSERT_TRUE(st.get().quietAlerts == QuietAlerts::Chime);
+  TEST_ASSERT_FALSE(parse(st.toJson(SettingsJson::File))["alerts"]["chimeNightMute"].is<bool>());
+  TEST_ASSERT_FALSE(postS(st, "{\"display\":{\"quietAlerts\":\"loud\"}}").ok);
+  TEST_ASSERT_TRUE(postS(st, "{\"display\":{\"quietAlerts\":\"mute\"}}").ok);
+  TEST_ASSERT_TRUE(st.get().quietAlerts == QuietAlerts::Mute);
+}
+
 // ---- Phase 4 settings: logbook, spots, nets, contests, chimes
 static void test_p4_defaults() {
   const Settings s = SettingsStore().get();
@@ -2708,6 +2736,7 @@ int main() {
   RUN_TEST(test_settings_ranges_cap_and_case);
   RUN_TEST(test_settings_screens);
   RUN_TEST(test_settings_migrate);
+  RUN_TEST(test_settings_migrate_chime_night_mute);
   RUN_TEST(test_p4_defaults);
   RUN_TEST(test_p4_old_file_loads_with_defaults);
   RUN_TEST(test_p4_logbook);
