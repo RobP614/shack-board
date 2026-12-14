@@ -23,16 +23,7 @@ mkdirSync(workDir, { recursive: true });
 // The demo keeps its settings in memory and starts at once. To start it with sample settings, the app script is
 // held until a seed POST (to the demo's own mock API) has been applied. A second wrapper pins /api/frame to one
 // named frame and lets a shot adjust /api/status, so every run gives the same picture.
-// KNOWN SETUP-PAGE BUG (firmware/data/style.css, found while making this manual): the rule
-//   .field>label,.field>.lbl{display:block;...}
-// outranks .switch{display:flex}, so every On/Off switch on the form tabs draws as a bare knob on top of the word
-// "On"/"Off". The pictures in the manual show the switch as it is meant to look (the same switch the Screens tab
-// draws correctly). Once style.css is fixed this correction does nothing and can be deleted. Set MANUAL_FAITHFUL=1
-// to shoot the page exactly as shipped.
-const SWITCH_FIX = process.env.MANUAL_FAITHFUL ? '' :
-  '<style>.field>label.switch{display:flex;margin-bottom:0;font-size:inherit;font-weight:inherit}</style>';
-
-const HOOK = SWITCH_FIX + `
+const HOOK = `
 <script>
 (function () {
   var inner = window.fetch, frames = {};
