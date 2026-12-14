@@ -57,17 +57,11 @@ int contestDefsFrom(const Settings &s, ContestDef *out, int max) {
 }
 
 // ---------------------------------------------------------------- alerts
-// How long an alert screen stays up once shown: its dwell stretched over its pages (rotation.h).
-static uint32_t showMs(const ScreenDef &def, const ScreenCtx &c) {
-  const ScreenCfg *k = c.s.screen(def.id);
-  return screenMsFor((uint32_t)(k ? k->dwell : def.defaultDwellS) * 1000, screenPages(&def, c));
-}
-
 static void spotAlertUpdate(SpotAlert &a, KeyRing &done, SpotKind k, const ScreenDef &def, const DataStore &d,
                             const ScreenCtx &c, int64_t t) {
   const Settings &s = c.s;
   if (a.active) {
-    const bool over = (a.shown && c.nowMs - a.shownMs >= showMs(def, c)) || !feedEnabled(spotFeed(k), s) ||
+    const bool over = (a.shown && c.nowMs - a.shownMs >= alertShowMs(def, c)) || !feedEnabled(spotFeed(k), s) ||
                       !spotFresh(a.spot, t, s.maxSpotAgeMin);
     if (over) {
       a.active = false;
@@ -103,7 +97,7 @@ void eventsUpdate(DataStore &d, const Settings &s, const Clock &now, uint32_t no
 
   NetAlert &na = ev.netSoon;
   if (na.active) {
-    const bool over = (na.shown && nowMs - na.shownMs >= showMs(SCREEN_NET_SOON, c)) || !t ||
+    const bool over = (na.shown && nowMs - na.shownMs >= alertShowMs(SCREEN_NET_SOON, c)) || !t ||
                       t >= na.start + NET_LIVE_WINDOW_S || s.netAlertMin <= 0 || na.index >= (int)s.nets.size();
     if (over) na.active = false;
   }
@@ -132,7 +126,7 @@ void eventsUpdate(DataStore &d, const Settings &s, const Clock &now, uint32_t no
     m.firedMs = nowMs;
   }
   if (m.active) {
-    const bool over = m.shown ? nowMs - m.shownMs >= showMs(SCREEN_MILESTONE, c) : nowMs - m.firedMs >= MILESTONE_MAX_WAIT_MS;
+    const bool over = m.shown ? nowMs - m.shownMs >= alertShowMs(SCREEN_MILESTONE, c) : nowMs - m.firedMs >= MILESTONE_MAX_WAIT_MS;
     if (over) m.active = false;
   }
 }
