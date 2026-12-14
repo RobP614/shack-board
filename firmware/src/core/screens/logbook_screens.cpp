@@ -35,13 +35,13 @@ void logbookCfm(uint32_t n, char *out, size_t sz) {
 
 bool buildLogbook(const ScreenCtx &c, LogbookView &v) {
   LogbookInfo li = c.data.ev.logbook;
-  if (c.demo && !li.total) {   // the mockup: 9,842 QSOS, 158 TO 10K, 5,544 CFM
+  if (c.demo && !li.total) {   // obviously sample figures: 1,234 QSOS, 8,766 TO 10K, 567 CFM
     li = LogbookInfo();
-    li.total = 9842;
+    li.total = DEMO_LOGBOOK_TOTAL;
     li.hasConfirmed = true;
-    li.confirmed = 5544;
+    li.confirmed = DEMO_LOGBOOK_CONFIRMED;
     li.next = 10000;
-    li.toGo = 158;
+    li.toGo = 10000 - DEMO_LOGBOOK_TOTAL;
   }
   if (!li.total) return false;
   fmtThousands(li.total, v.total, sizeof v.total);

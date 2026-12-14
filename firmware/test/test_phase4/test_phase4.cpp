@@ -492,6 +492,25 @@ static std::string alertsJson(int64_t ts, std::initializer_list<const char *> ev
   return j + "]}";
 }
 
+// Demo mode's logbook uses obviously sample figures (1,234 / 567), not anyone's real log.
+static void test_demo_logbook_sample_figures() {
+  const Settings s = settingsWith(nullptr);
+  DataStore d;
+  const Clock c = clockAt(T_WX);
+  const ScreenCtx x{s, c, d, 0, true};
+  LogbookView v;
+  TEST_ASSERT_TRUE(buildLogbook(x, v));
+  TEST_ASSERT_EQUAL_STRING("1,234", v.total);
+  TEST_ASSERT_EQUAL_STRING("8,766 TO 10K", v.togo);
+  TEST_ASSERT_EQUAL_STRING("567 CFM", v.cfm);
+  Frame f;
+  for (int pg = 0; pg < 2; pg++) {
+    drawLogbook(f, v, pg);
+    assertBold(f, "demo logbook");
+    assertEdges(f, "demo logbook", false);
+  }
+}
+
 static void test_severe_chime_warnings_only() {
   WxAlert w;
   for (const char *e : {"Tornado Warning", "WINTER STORM WARNING", "Red Flag Warning", "warning"}) {
@@ -851,6 +870,7 @@ int main() {
   RUN_TEST(test_watch_alert_waits_for_onair);
   RUN_TEST(test_pota_watch_call_and_park);
   RUN_TEST(test_severe_chime_warnings_only);
+  RUN_TEST(test_demo_logbook_sample_figures);
   RUN_TEST(test_net_soon_and_net);
   RUN_TEST(test_milestone_and_logbook);
   RUN_TEST(test_contest_screen);

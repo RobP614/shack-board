@@ -57,6 +57,7 @@
 #include "core/frame.h"
 #include "core/screens/registry.h"
 #include "core/screens/system.h"
+#include "core/screens/views.h"
 
 static App app;
 static std::mutex appMu;   // the render thread and the HTTP worker threads share `app`
@@ -672,7 +673,7 @@ static int dumpFrames(const std::string &out) {
       {"logged", "logged", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
       {"logged_long", "logged", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) { snprintf(d.wsjtx.logged.call, sizeof d.wsjtx.logged.call, "KH6/W9XYZ/P"); }, 0},
-      // Phase 4 (demo: N1ABC at US-1234, JA1XYZ, watched N1ABC and VP8PJ, ARES NET, CQ WW CW, 9,842 QSOs)
+      // Phase 4 (demo: N1ABC at US-1234, JA1XYZ, watched N1ABC and VP8PJ, ARES NET, CQ WW CW, 1,234 QSOs)
       {"pota", "pota", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
       {"pota_p2", "pota", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
       {"pota_rtty", "pota", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { spotTweak(d.pota.s[0], 280740, "RTTY"); }, 0},
@@ -715,7 +716,7 @@ static int dumpFrames(const std::string &out) {
        [](DataStore &d) { d.ev.milestone.value = 1000000; }, 0},
       {"logbook", "logbook", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
       {"logbook_p2", "logbook", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
-      {"logbook_total", "logbook", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { logbookTweak(d, 9842, 0, 10000); },
+      {"logbook_total", "logbook", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { logbookTweak(d, DEMO_LOGBOOK_TOTAL, 0, 10000); },
        0},
       {"logbook_big", "logbook", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { logbookTweak(d, 12345, 0, 20000); },
        0},

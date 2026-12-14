@@ -245,6 +245,8 @@ struct LogbookView {
 };
 void logbookTogo(uint32_t n, const char *target, char *out, size_t sz);   // "158 TO 10K", "7,655 TO GO", "NEXT 100K"
 void logbookCfm(uint32_t n, char *out, size_t sz);                        // "5,544 CFM", "1.2M CFM"
+// Demo mode (no logbook yet): sample figures that cannot be mistaken for anyone's real log.
+constexpr uint32_t DEMO_LOGBOOK_TOTAL = 1234, DEMO_LOGBOOK_CONFIRMED = 567;
 bool buildLogbook(const ScreenCtx &c, LogbookView &v);
 void drawLogbook(Frame &f, const LogbookView &v, int page);
 
