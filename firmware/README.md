@@ -157,7 +157,17 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   reopens the portal after 3 min (wrong password). Outages: reconnect every 30 s, restart after 15 min down; when
   WiFi returns, `netConnectCount()` changes so pollers reset backoff and poll at once. **BOOT held 5 s** forgets WiFi and clears the page password (every other setting stays):
   from 1 s the panel counts down (HOLD TO / RESET WIFI / N SECONDS), then shows RESETTING for 1.5 s; letting go early
-  cancels. **BOOT pressed briefly** (under 1 s) shows the setup page address again.
+  cancels. **BOOT pressed briefly** (under 1 s) shows the setup page address again, 400 ms after the release (the
+  double-press window). **BOOT pressed twice** (the second press starting less than 400 ms after the first is let go)
+  pins the screen on the panel (`Rotation::pin`): PINNED / SCREEN / FOR 1 HOUR for 2 s, then that screen alone, a new
+  turn each dwell; alerts still interrupt and it comes back. It ends on the next double press (UNPINNED / BACK TO THE /
+  ROTATION), after 60 min, when the screen has nothing to show, or when quiet hours start. With an alert up, the
+  playlist screen behind it is pinned. Ignored during the greeting, demo mode, the test card and the system overlays.
+- **Three quick power-cycles** (`core/quick_power.*`): a power-on boot that stays on 2-10 s counts (NVS `sb`/`qpc`,
+  written at 2 s and cleared at 10 s); any other reset (OTA or self-heal restart, crash, brownout, reset button)
+  clears the count. The third power-on in a row shows WIFI RESET / POWERED ON / 3 TIMES for 3 s, forgets the saved
+  WiFi (`netEraseAndReboot`, as BOOT held) and restarts into the portal. The page password is **kept** (unlike BOOT
+  held): power cuts can happen by accident and must not remove it; BOOT held still clears it.
 - **Address screen**: once WiFi first connects after power-on (after the greeting; not after a self-heal restart) the
   panel shows SETUP PAGE / <NAME> / .LOCAL, then IP ADDRESS / <ip>, 5 s each. Alerts come first.
 - **Setup page**: `http://<hostname>.local/` (default `w2mxl.local`) once on the home network. Not served while the
@@ -175,6 +185,24 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   share `app.data` / `app.settings` under one recursive mutex (`DataLock`).
 - **Alert screens** (severe, space, CALLING YOU, LOGGED) interrupt the rotation when they newly come on; ON AIR
   stays up while WSJT-X transmits. The interrupted screen then resumes with the time it had left.
+- **Quiet hours** (`display.quietStart`..`quietEnd` in `station.tz`, may cross midnight): the clock alone (even when
+  switched off on the Screens tab) at `display.brightNight`; live screens are skipped. `display.quietAlerts`: `show`
+  (default) = alerts interrupt as in the day without a chime and do not come round again in the playlist; `chime` =
+  the same with their chimes; `mute` = no alerts (and no ON AIR). Replaces `alerts.chimeNightMute` (settings v2:
+  `false` -> `chime`, `true` -> `show`).
+- **Text color** (`display.theme` amber / green / white): every text that is amber by default and is not an alert
+  level: the call sign (clock, greeting, safe mode), the frequency (ON AIR, POTA, DX, nets and their alert versions),
+  SET on sun and moon, QSOS on the logbook, the compact decodes header, custom text and LICENSED. Alert and meaning
+  colors stay.
+- **Custom text** (`custom_text`, ambient, on by default, skipped without text): `display.customText` (up to 5 lines,
+  64 characters) one at a time on one B8 row, upper case, `&` -> AND, other characters B8 lacks left out. A line that
+  fits is still for 4 s; a longer one holds 1.5 s, scrolls at `display.scrollSpeed` x 4 px/s (1-5, settings v3
+  halved the old 1-10 scale) and holds 1.5 s. The screen stays for one pass of every line (`ScreenDef::minMs`).
+- **License anniversary** (`anniversary`): on the month and day of `station.licensedDate` (local date; 29 Feb -> 28 Feb
+  in other years) when the years licensed are a multiple of 5 and at least 50. Ambient tier with
+  `ScreenDef::alertNow`: once that day it interrupts like an alert for its dwell (pulsing bar, milestone chime), the
+  year kept in `/logbook.json` (`anniversaryShown`) so a restart does not repeat it; then it is in the rotation until
+  midnight. Quiet hours hold it until they end.
 - **WSJT-X**: listens on 224.0.0.1:2237 (or unicast) per the WSJT-X tab; see `docs/ARCHITECTURE.md` section 9.
 - **OTA**: manifest from the relay (`/v1/firmware/<channel>.json`) first; on any non-2xx or a bad body it falls back
   to `https://github.com/RobP614/shack-board/releases/download/channels/<channel>.json`. Nightly from

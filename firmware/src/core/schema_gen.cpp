@@ -324,4 +324,5 @@ const char SCHEMA_JSON[] =
   "oller board for 5 seconds. The panel counts down while you hold it and shows RESETTING at the end. T"
   "he board then clears this password and its saved Wi-Fi network and restarts in Wi-Fi setup (set up W"
   "i-Fi again from your phone). All other settings are kept. Letting go before the countdown ends cance"
-  "ls it.\"}}}";
+  "ls it. Turning the board off and on 3 times (see Factory reset below) clears the saved Wi-Fi but kee"
+  "ps this password.\"}}}";

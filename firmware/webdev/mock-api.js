@@ -39,7 +39,7 @@ var SCREENS = [
 
 /* ----- settings, with defaults for every SPEC section 7 key ----- */
 var settings = {
-  v: 1,
+  v: 3,
   station: { call: 'W2MXL', prevCalls: ['WN2MXL', 'WA2MXL'], licensedDate: '1969-01-01', name: '', grid: '', tz: 'America/New_York', clock24: false, bigTime: 'utc', hostname: 'w2mxl' },
   location: { lat: '', lon: '', units: 'us', nwsAlerts: true, imagingCloudMax: 30 },
   screens: [
