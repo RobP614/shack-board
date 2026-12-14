@@ -38,9 +38,21 @@ void App::showAddress(uint32_t nowMs, const char *host, const char *ip) {
   addressSince_ = nowMs;
 }
 
+PinChange App::togglePin(uint32_t nowMs) {
+  if (demo_ || test_ || overlay_ != Overlay::None) return PinChange::None;
+  PinChange r = PinChange::Unpinned;
+  if (rotation_.pinned()) rotation_.unpin();
+  else r = rotation_.pin(nowMs) ? PinChange::Pinned : PinChange::None;
+  if (r != PinChange::None) {
+    pinNotice_ = r;
+    pinNoticeSince_ = nowMs;
+  }
+  return r;
+}
+
 // Priority: BOOT held (reset countdown, RESETTING) > OTA progress > test pattern (asked for over USB, e.g. first light
-// before WiFi) > WiFi setup > safe mode > demo > setup page address (alerts first) > no-WiFi notice (4 s a minute) >
-// rotation.
+// before WiFi) > WiFi setup > safe mode > demo > PINNED / UNPINNED (2 s) > setup page address (alerts first) >
+// no-WiFi notice (4 s a minute) > rotation.
 void App::tick(uint32_t nowMs, const Clock &clock) {
   const Settings &s = settings.get();
   if (overlayChanged_) {
@@ -98,6 +110,14 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
   ScreenCtx ctx{s, clock, data, p.msInScreen, false};
   ctx.page = p.page;
   ctx.nowMs = nowMs;
+  if (pinNotice_ != PinChange::None) {
+    if (nowMs - pinNoticeSince_ < PIN_NOTICE_MS) {
+      renderPinNotice(frame, pinNotice_ == PinChange::Pinned);
+      screenId_ = pinNotice_ == PinChange::Pinned ? "pinned" : "unpinned";
+      return;
+    }
+    pinNotice_ = PinChange::None;
+  }
   if (addressPending_ && !rotation_.booting()) {   // after the power-on greeting
     addressPending_ = false;
     addressOn_ = true;

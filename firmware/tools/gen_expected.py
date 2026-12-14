@@ -48,7 +48,8 @@ MOCKUPS = {"clock": v2.clock, "clock_big": v2.clock_big, "boot": v2.boot, "weath
            "pota": v2.pota, "pota_watch": v2.pota_watch, "dx_spot": v2.dx_spot, "dx_watch": v2.dx_watch, "net": v2.net,
            "net_soon": v2.net_soon, "contest": v2.contest, "milestone": v2.milestone, "logbook": v2.logbook,
            # Phase 5
-           "custom_text": v2.custom_text, "custom_scroll": v2.custom_scroll, "anniversary": v2.anniversary}
+           "custom_text": v2.custom_text, "custom_scroll": v2.custom_scroll, "anniversary": v2.anniversary,
+           "pinned": lambda: v2.pin_notice(True), "unpinned": lambda: v2.pin_notice(False)}
 for name, fn in MOCKUPS.items():
     pages = fn()
     for suf, cv, _ in pages:

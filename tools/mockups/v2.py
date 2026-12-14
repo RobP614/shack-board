@@ -495,6 +495,16 @@ def boot_hold(secs=3):
     ctext(cv, "RESET WIFI", ROW[1], WHT); ctext(cv, f"{secs} SECOND{'' if secs == 1 else 'S'}", ROW[2], YEL)
     return [('', cv, 0)]
 
+def pin_notice(pinned=True):
+    """BOOT pressed twice (two short presses within 0.4 s): the screen that was up stays (PINNED) for an hour, or the
+    rotation carries on again (UNPINNED). Shown for 2 s over whatever is up; the rotation runs on underneath."""
+    cv = Canvas(); bar(cv)
+    if pinned:
+        ctext(cv, "PINNED", ROW[0], WHT); ctext(cv, "SCREEN", ROW[1], WHT); ctext(cv, "FOR 1 HOUR", ROW[2], YEL)
+    else:
+        ctext(cv, "UNPINNED", ROW[0], WHT); ctext(cv, "BACK TO THE", ROW[1], WHT); ctext(cv, "ROTATION", ROW[2], WHT)
+    return [('', cv, 0)]
+
 def resetting():
     """BOOT held 5 s: shown for 1.5 s while the board forgets its Wi-Fi and page password, then it restarts into
     WIFI SETUP. Red bar: it is happening now."""
@@ -1055,6 +1065,8 @@ def all_screens():
         ('custom_text', custom_text(), None, 'phase 5 [3]: own message that fits: still'),
         ('custom_scroll', custom_scroll(), None, 'phase 5 [3]: own message that scrolls: start, middle, end'),
         ('anniversary', anniversary(), None, 'phase 5 [1 then 3]: license anniversary (60 years in 2029)'),
+        ('pinned', pin_notice(True), None, 'phase 5 system: BOOT pressed twice, the screen stays'),
+        ('unpinned', pin_notice(False), None, 'phase 5 system: BOOT pressed twice again, the rotation carries on'),
     ]
 GIF_ORDER = {'boot': ['_f0', '_f1', '', '_end']}
 NO_BOLD_CHECK = {'decodes_compact', 'testcard'}

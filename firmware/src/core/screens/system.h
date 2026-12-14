@@ -31,6 +31,9 @@ int addressPage(uint32_t msIn, const char *host);
 // BOOT held `heldMs` (counting down to holdMs): "HOLD TO / RESET WIFI / 3 SECONDS".
 void renderBootHold(Frame &f, uint32_t heldMs, uint32_t holdMs);
 void renderResetting(Frame &f);                               // "RESETTING / WIFI AND / PASSWORD"
+// BOOT pressed twice (v2.py pin_notice): "PINNED / SCREEN / FOR 1 HOUR" or "UNPINNED / BACK TO THE / ROTATION".
+constexpr uint32_t PIN_NOTICE_MS = 2000;
+void renderPinNotice(Frame &f, bool pinned);
 // Splits a network name wider than a row after its last '-' that leaves a fitting first part (v2.py split_word).
 // Returns 1 (fits, or no dash) or 2.
 int splitName(const char *s, char a[24], char b[24]);

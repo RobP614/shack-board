@@ -488,12 +488,22 @@ static void showAddress(uint32_t now) {
 }
 
 // BOOT button and the address screen. The address shows once WiFi first connects after power-on (not after a
-// self-heal restart, which should go unnoticed) and again on each short press while connected.
+// self-heal restart, which should go unnoticed) and again on each short press while connected (0.4 s after the
+// release, once it is clear no second press follows). Two short presses pin the screen on the panel for an hour, or
+// unpin it (App::togglePin).
 static void bootButtonLoop(uint32_t now) {
   switch (bootButton.update(now, digitalRead(PIN_BOOT_BUTTON) == LOW)) {
     case BootAction::ShortPress:
       if (netConnected()) showAddress(now);
       break;
+    case BootAction::DoublePress: {   // pin / unpin the screen on the panel
+      DataLock lock;
+      const PinChange c = app.togglePin(now);
+      const ScreenDef *d = app.pinnedScreen();
+      if (c == PinChange::Pinned) Serial.printf("BOOT pressed twice: pinned %s for 1 hour\n", d ? d->id : "?");
+      else if (c == PinChange::Unpinned) Serial.println("BOOT pressed twice: unpinned");
+      break;
+    }
     case BootAction::Reset:
       Serial.println("BOOT held: resetting WiFi and the page password");
       bootResetAtMs = now + RESETTING_SHOW_MS;

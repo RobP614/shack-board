@@ -1301,6 +1301,140 @@ static void test_rotation_quiet_hours() {
   }
 }
 
+
+// BOOT pressed twice: the screen on the panel stays for an hour; alerts still interrupt and it comes back.
+static void test_rotation_pin() {
+  Rig g;
+  uint32_t t = 0;
+  while (!strcmp(g.at(t).def->id, "clock")) t += 500;
+  const std::string id = g.at(t).def->id;
+  const uint32_t turn0 = g.at(t).turn;
+  const ScreenDef *p = g.r.pin(t);
+  TEST_ASSERT_NOT_NULL(p);
+  TEST_ASSERT_EQUAL_STRING(id.c_str(), p->id);
+  TEST_ASSERT_EQUAL_PTR(p, g.r.pinned());
+  // it stays past its dwell, with a new turn each dwell (pages and spots keep moving)
+  bool turned = false;
+  for (uint32_t u = t; u < t + 20 * 60000; u += 1000) {
+    const ScreenPick q = g.at(u);
+    TEST_ASSERT_EQUAL_STRING(id.c_str(), q.def->id);
+    turned |= q.turn != turn0;
+  }
+  TEST_ASSERT_TRUE(turned);
+  // an alert interrupts, then the pinned screen comes back
+  uint32_t u = t + 20 * 60000;
+  feed(g.d, FEED_ALERTS, SIM_ALERTS_MOCKUP, T_WX);
+  TEST_ASSERT_EQUAL_STRING("severe", g.at(u).def->id);
+  while (!strcmp(g.at(u).def->id, "severe")) u += 500;
+  TEST_ASSERT_EQUAL_STRING(id.c_str(), g.at(u).def->id);
+  // ON AIR holds over it; then it comes back
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), u);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(u).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(u + 14000).def->id);
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "", false), u + 15000);
+  TEST_ASSERT_EQUAL_STRING(id.c_str(), g.at(u + 15000).def->id);
+  // pinning with an alert up pins the screen behind it (it stays pinned)
+  TEST_ASSERT_EQUAL_PTR(p, g.r.pinned());
+  // an hour after the pin: over, the rotation carries on
+  TEST_ASSERT_EQUAL_STRING(id.c_str(), g.at(t + PIN_MS - 1000).def->id);
+  g.at(t + PIN_MS);
+  TEST_ASSERT_NULL(g.r.pinned());
+  bool other = false;
+  for (uint32_t v = t + PIN_MS; v < t + PIN_MS + 120000; v += 1000) other |= id != g.at(v).def->id;
+  TEST_ASSERT_TRUE(other);
+  // unpin: the rotation carries on at the end of the dwell
+  Rig h;
+  uint32_t w = 0;
+  while (!strcmp(h.at(w).def->id, "clock")) w += 500;
+  const std::string id2 = h.at(w).def->id;
+  h.r.pin(w);
+  TEST_ASSERT_EQUAL_STRING(id2.c_str(), h.at(w + 60000).def->id);
+  h.r.unpin();
+  other = false;
+  for (uint32_t v = w + 60000; v < w + 120000; v += 1000) other |= id2 != h.at(v).def->id;
+  TEST_ASSERT_TRUE(other);
+  // an alert on the panel: the playlist screen behind it is pinned
+  Rig k;
+  uint32_t x = 0;
+  while (!strcmp(k.at(x).def->id, "clock")) x += 500;
+  const std::string id3 = k.at(x).def->id;
+  feed(k.d, FEED_ALERTS, SIM_ALERTS_MOCKUP, T_WX);
+  TEST_ASSERT_EQUAL_STRING("severe", k.at(x + 1000).def->id);
+  TEST_ASSERT_EQUAL_STRING(id3.c_str(), k.r.pin(x + 1000)->id);
+  x += 1000;
+  while (!strcmp(k.at(x).def->id, "severe")) x += 500;
+  for (uint32_t v = x; v < x + 60000; v += 1000) TEST_ASSERT_EQUAL_STRING(id3.c_str(), k.at(v).def->id);
+  // quiet hours start: the pin ends, the clock alone
+  const char *quiet = "{\"display\":{\"quietStart\":\"19:00\",\"quietEnd\":\"07:00\"}}";
+  TEST_ASSERT_TRUE(k.st.post(quiet, strlen(quiet)).ok);
+  TEST_ASSERT_EQUAL_STRING("clock", k.at(x + 61000).def->id);
+  TEST_ASSERT_NULL(k.r.pinned());
+  // nothing to show any more (WSJT-X decodes pinned, then WSJT-X goes quiet): the pin ends
+  Rig m;
+  for (uint32_t v = 0; v <= 15000; v += 15000) {
+    m.wsjtx(hdr(WSJTX_HEARTBEAT), v);
+    m.wsjtx(decodePkt("CQ JA1XYZ PM95", -12), v);
+  }
+  uint32_t y = 0;
+  while (strcmp(m.at(y).def->id, "decodes") && y < 120000) {
+    y += 500;
+    m.wsjtx(hdr(WSJTX_HEARTBEAT), y);
+  }
+  TEST_ASSERT_EQUAL_STRING("decodes", m.at(y).def->id);
+  m.r.pin(y);
+  bool dropped = false;
+  for (uint32_t v = y; v < y + 30 * 60000 && !dropped; v += 5000) dropped = !m.r.pinned() || (m.at(v), !m.r.pinned());
+  TEST_ASSERT_TRUE(dropped);
+  // the greeting cannot be pinned
+  Rotation boot;
+  boot.begin(0, true);
+  TEST_ASSERT_NULL(boot.pin(0));
+}
+
+// The App: PINNED / UNPINNED for 2 s; nothing during the greeting or demo mode.
+static void test_app_pin_notice() {
+  const Clock c = clockAt(T_WX);
+  App app;
+  const char *j = "{\"station\":{\"grid\":\"FN20\"}}";
+  TEST_ASSERT_TRUE(app.settings.post(j, strlen(j)).ok);
+  app.begin(0, false);
+  app.tick(0, c);
+  TEST_ASSERT_EQUAL_STRING("clock", app.screenId().c_str());
+  TEST_ASSERT_TRUE(app.togglePin(1000) == PinChange::Pinned);
+  TEST_ASSERT_EQUAL_STRING("clock", app.pinnedScreen()->id);
+  app.tick(1000, c);
+  TEST_ASSERT_EQUAL_STRING("pinned", app.screenId().c_str());
+  assertFrameEquals(EXPECTED_pinned, app.frame, "pinned");
+  app.tick(2999, c);
+  TEST_ASSERT_EQUAL_STRING("pinned", app.screenId().c_str());
+  for (uint32_t t = 3000; t < 600000; t += 1000) {
+    app.tick(t, c);
+    TEST_ASSERT_EQUAL_STRING("clock", app.screenId().c_str());   // the sun and moon screen never comes
+  }
+  TEST_ASSERT_TRUE(app.togglePin(600000) == PinChange::Unpinned);
+  TEST_ASSERT_NULL(app.pinnedScreen());
+  app.tick(600000, c);
+  TEST_ASSERT_EQUAL_STRING("unpinned", app.screenId().c_str());
+  assertFrameEquals(EXPECTED_unpinned, app.frame, "unpinned");
+  bool other = false;
+  for (uint32_t t = 602000; t < 660000; t += 1000) {
+    app.tick(t, c);
+    other |= app.screenId() != "clock";
+  }
+  TEST_ASSERT_TRUE(other);
+  // demo mode, the test card, the greeting: nothing changes
+  app.setDemo(true, 700000);
+  TEST_ASSERT_TRUE(app.togglePin(700000) == PinChange::None);
+  app.setDemo(false, 700000);
+  app.setTestPattern(true);
+  TEST_ASSERT_TRUE(app.togglePin(700000) == PinChange::None);
+  app.setTestPattern(false);
+  app.setOverlay(Overlay::WifiSetup);
+  TEST_ASSERT_TRUE(app.togglePin(700000) == PinChange::None);
+  App greeting;
+  greeting.begin(0, true);
+  TEST_ASSERT_TRUE(greeting.togglePin(0) == PinChange::None);
+}
 // ---------------------------------------------------------------- rotation and demo
 // BOOT button: short press, hold with countdown, release early, reset once.
 static void test_boot_button() {
@@ -1309,10 +1443,13 @@ static void test_boot_button() {
   // a bounce shorter than the debounce does nothing
   b.update(100, true);
   TEST_ASSERT_TRUE(b.update(110, false) == BootAction::None);
-  // short press
+  // short press: reported once the double-press gap (400 ms after the release) has passed
   b.update(200, true);
   TEST_ASSERT_FALSE(b.counting());
-  TEST_ASSERT_TRUE(b.update(500, false) == BootAction::ShortPress);
+  TEST_ASSERT_TRUE(b.update(500, false) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(899, false) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(900, false) == BootAction::ShortPress);
+  TEST_ASSERT_TRUE(b.update(950, false) == BootAction::None);   // once
   // held past 1 s: the countdown; let go at 3 s: nothing happens
   b.update(1000, true);
   b.update(1999, true);
@@ -1329,6 +1466,49 @@ static void test_boot_button() {
   TEST_ASSERT_FALSE(b.counting());
   TEST_ASSERT_TRUE(b.update(16000, true) == BootAction::None);
   TEST_ASSERT_TRUE(b.update(17000, false) == BootAction::None);
+}
+
+// BOOT pressed twice: two short presses, the second starting less than 400 ms after the first is let go.
+static void test_boot_button_double_press() {
+  BootButton b(5000, 1000);
+  auto press = [&](uint32_t down, uint32_t up) {
+    TEST_ASSERT_TRUE(b.update(down, true) == BootAction::None);
+    return b.update(up, false);
+  };
+  // a double press: no ShortPress, ever
+  TEST_ASSERT_TRUE(press(0, 150) == BootAction::None);
+  TEST_ASSERT_TRUE(press(400, 550) == BootAction::DoublePress);   // 250 ms gap
+  for (uint32_t t = 560; t < 3000; t += 10) TEST_ASSERT_TRUE(b.update(t, false) == BootAction::None);
+  // the gap is measured from the first release: 399 ms is a double press, 400 ms is two single presses
+  TEST_ASSERT_TRUE(press(5000, 5100) == BootAction::None);
+  TEST_ASSERT_TRUE(press(5499, 5600) == BootAction::DoublePress);
+  TEST_ASSERT_TRUE(press(10000, 10100) == BootAction::None);
+  // ... a press starting exactly at the end of the gap, with no idle frame seen in between: the first was a single
+  // press (reported as the second goes down), and the second is a new first press
+  TEST_ASSERT_TRUE(b.update(10500, true) == BootAction::ShortPress);
+  TEST_ASSERT_TRUE(b.update(10600, false) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(10999, false) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(11000, false) == BootAction::ShortPress);
+  // a third quick press after a double press starts over (it is a first press again)
+  TEST_ASSERT_TRUE(press(20000, 20100) == BootAction::None);
+  TEST_ASSERT_TRUE(press(20300, 20400) == BootAction::DoublePress);
+  TEST_ASSERT_TRUE(press(20600, 20700) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(21100, false) == BootAction::ShortPress);
+  // contact bounce inside the gap does not cancel the waiting single press
+  TEST_ASSERT_TRUE(press(30000, 30100) == BootAction::None);
+  TEST_ASSERT_TRUE(press(30200, 30210) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(30499, false) == BootAction::None);
+  TEST_ASSERT_TRUE(b.update(30500, false) == BootAction::ShortPress);
+  // a slow second press (held past the short limit) is a hold: neither a double nor a single press
+  TEST_ASSERT_TRUE(press(40000, 40100) == BootAction::None);
+  TEST_ASSERT_TRUE(press(40300, 41500) == BootAction::None);
+  for (uint32_t t = 41510; t < 43000; t += 10) TEST_ASSERT_TRUE(b.update(t, false) == BootAction::None);
+  // ... and a second press held 5 s is the reset, as always
+  TEST_ASSERT_TRUE(press(50000, 50100) == BootAction::None);
+  b.update(50300, true);
+  TEST_ASSERT_TRUE(b.update(55300, true) == BootAction::Reset);
+  TEST_ASSERT_TRUE(b.update(56000, false) == BootAction::None);
+  for (uint32_t t = 56010; t < 57000; t += 10) TEST_ASSERT_TRUE(b.update(t, false) == BootAction::None);
 }
 
 // The App's address screen: waits for the power-on greeting, 10 s, two pages, gives way to alerts. BOOT overlays.
@@ -1529,6 +1709,9 @@ int main() {
   RUN_TEST(test_every_frame_passes_the_bold_check);
   RUN_TEST(test_alert_screens_first_and_interrupt);
   RUN_TEST(test_boot_button);
+  RUN_TEST(test_boot_button_double_press);
+  RUN_TEST(test_rotation_pin);
+  RUN_TEST(test_app_pin_notice);
   RUN_TEST(test_app_address_and_boot_hold);
   RUN_TEST(test_screen_registry_and_demo);
   RUN_TEST(test_wsjtx_mockups);

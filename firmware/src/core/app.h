@@ -15,6 +15,7 @@
 // for 4 s a minute (screens/system.h), the rotation runs in between. SafeMode: crash guard. Updating: value = percent.
 // BootHold: BOOT is being held (value = ms held; the reset countdown). Resetting: BOOT was held long enough.
 enum class Overlay : uint8_t { None, WifiSetup, NoWifi, SafeMode, Updating, BootHold, Resetting };
+enum class PinChange : uint8_t { None, Pinned, Unpinned };
 
 class App {
  public:
@@ -60,6 +61,10 @@ class App {
   // way to alert screens (the address keeps counting down under them).
   void showAddress(uint32_t nowMs, const char *host, const char *ip);
   bool addressShowing() const { return addressOn_; }
+  // BOOT pressed twice: pins the screen on the panel for PIN_MS (core/rotation.h), or unpins it, and shows PINNED /
+  // UNPINNED for PIN_NOTICE_MS. None (nothing changes) during the greeting, demo mode, the test card or an overlay.
+  PinChange togglePin(uint32_t nowMs);
+  const ScreenDef *pinnedScreen() const { return rotation_.pinned(); }
 
   // Id of what is on the panel ("clock", "boot", "test", "wifi-setup", "no-wifi", "safe-mode", "updating", "address",
   // "boot-hold", "resetting").
@@ -80,5 +85,7 @@ class App {
   bool addressPending_ = false, addressOn_ = false;
   uint32_t addressSince_ = 0;
   std::string addressHost_, addressIp_;
+  PinChange pinNotice_ = PinChange::None;
+  uint32_t pinNoticeSince_ = 0;
   std::string screenId_ = "boot";
 };

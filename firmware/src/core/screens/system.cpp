@@ -163,6 +163,14 @@ void renderBootHold(Frame &f, uint32_t heldMs, uint32_t holdMs) {
   drawTextCentered(f, t, ROW2, COLOR_YELLOW);
 }
 
+void renderPinNotice(Frame &f, bool pinned) {
+  f.clear();
+  drawBar(f, COLOR_NAVY);
+  drawTextCentered(f, pinned ? "PINNED" : "UNPINNED", ROW0, COLOR_WHITE);
+  drawTextCentered(f, pinned ? "SCREEN" : "BACK TO THE", ROW1, COLOR_WHITE);
+  drawTextCentered(f, pinned ? "FOR 1 HOUR" : "ROTATION", ROW2, pinned ? COLOR_YELLOW : COLOR_WHITE);
+}
+
 void renderResetting(Frame &f) {
   f.clear();
   drawBar(f, COLOR_RED35);

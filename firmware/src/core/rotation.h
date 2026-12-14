@@ -15,12 +15,17 @@
 // After an interrupt the playlist resumes where it left off: the interrupted screen comes back with the time it had
 // left (and on the page it was on). The greeting and "show now" are never interrupted; alerts that arrive meanwhile
 // wait and show afterwards if still available. A screen with several pages shows them in turn within its dwell
-// (registry.h). Portable; the caller passes millis().
+// (registry.h). Pinned (BOOT pressed twice, pin()): the playlist is the pinned screen alone, a new turn every time
+// its dwell is over (pages and spots keep moving); alerts still interrupt and then it comes back. The pin ends after
+// PIN_MS, on unpin(), or as soon as the screen has nothing to show or the quiet hours start (then the clock alone, as
+// usual). Portable; the caller passes millis().
 #include <stdint.h>
 
 #include <string>
 
 #include "screens/registry.h"
+
+constexpr uint32_t PIN_MS = 60UL * 60 * 1000;   // a pin lasts an hour at most
 
 struct ScreenPick {
   const ScreenDef *def = nullptr;
@@ -40,6 +45,11 @@ class Rotation {
   bool showNow(const char *id, uint32_t nowMs, const Settings &s);
   bool booting() const { return booting_; }
   bool interrupted() const { return interrupt_; }   // an alert is up over the playlist
+  // Pins the screen on the panel (with an alert up: the playlist screen it interrupted; "show now": the shown
+  // screen). nullptr = nothing to pin (the greeting is playing).
+  const ScreenDef *pin(uint32_t nowMs);
+  void unpin() { pinned_ = nullptr; }
+  const ScreenDef *pinned() const { return pinned_; }
 
  private:
   const ScreenDef *next(const ScreenCtx &probe, const ScreenDef *after) const;
@@ -66,4 +76,7 @@ class Rotation {
   bool booting_ = false;
   bool showing_ = false;
   bool interrupt_ = false;
+  const ScreenDef *pinned_ = nullptr;
+  uint32_t pinnedAt_ = 0;
+  bool pinHolds(const ScreenCtx &probe) const;   // the pinned screen still has something to show
 };

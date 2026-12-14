@@ -738,7 +738,8 @@ static int dumpFrames(const std::string &out) {
                                 {"sys_no_wifi", 1, 0, 5 * 60000}, {"sys_safe_mode", 2, 0, 0},
                                 {"sys_updating", 3, 0, 42},           {"sys_address", 4, 0, 0},
                                 {"sys_address_p2", 4, 1, 0},          {"sys_boot_hold", 5, 0, 2000},
-                                {"sys_resetting", 6, 0, 0}};
+                                {"sys_resetting", 6, 0, 0},           {"sys_pinned", 7, 0, 1},
+                                {"sys_unpinned", 7, 0, 0}};
   JsonDocument doc;
   JsonArray frames = doc["frames"].to<JsonArray>();
   for (const SysCase &c : sys) {
@@ -750,6 +751,7 @@ static int dumpFrames(const std::string &out) {
     else if (c.kind == 3) renderUpdating(f, (int)c.value);
     else if (c.kind == 4) renderAddress(f, c.page, st.get().hostname.c_str(), "192.168.1.50");
     else if (c.kind == 5) renderBootHold(f, c.value, BOOT_HOLD_MS);
+    else if (c.kind == 7) renderPinNotice(f, c.value != 0);
     else renderResetting(f);
     uint8_t rgb565[FRAME_RGB565_BYTES];
     frameToRgb565(f, rgb565);

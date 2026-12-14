@@ -8,6 +8,7 @@ void Rotation::begin(uint32_t nowMs, bool playBoot) {
   showing_ = interrupt_ = false;
   cur_ = playBoot ? &SCREEN_BOOT : nullptr;
   resumeAfter_ = paused_ = nullptr;
+  pinned_ = nullptr;
   pausedEl_ = 0;
   pending_ = 0;
   newTurn(nowMs);
@@ -103,6 +104,16 @@ void Rotation::resume(uint32_t nowMs, const ScreenCtx &probe) {
     turn_ = pausedTurn_;
     return;
   }
+  if (pinned_) {   // back to the pinned screen
+    cur_ = pinned_;
+    if (p == pinned_) {
+      since_ = nowMs - pausedEl_;
+      turn_ = pausedTurn_;
+    } else {
+      newTurn(nowMs);
+    }
+    return;
+  }
   const ScreenDef *was = cur_;   // the interrupt that just ended
   cur_ = next(probe, p);
   if (cur_ == was) cur_ = next(probe, cur_);   // an interrupting playlist screen (anniversary): not twice in a row
@@ -112,6 +123,7 @@ void Rotation::resume(uint32_t nowMs, const ScreenCtx &probe) {
 ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   const Settings &s = probe.s;
   quiet_ = quietHoursAt(s, probe.now.valid(), probe.now.epoch);
+  if (pinned_ && (nowMs - pinnedAt_ >= PIN_MS || !pinHolds(probe))) pinned_ = nullptr;
   // Alerts that just became available queue up; ones that went away leave the queue.
   const uint32_t mask = alertMask(probe);
   pending_ = (pending_ | (mask & ~alertMask_)) & mask;
@@ -131,7 +143,7 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
     showing_ = false;
     paused_ = nullptr;
     interrupt_ = false;
-    cur_ = next(probe, resumeAfter_);
+    cur_ = pinned_ ? pinned_ : next(probe, resumeAfter_);
     newTurn(nowMs);
   }
 
@@ -169,7 +181,15 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   }
   if (interrupt_) resume(nowMs, probe);
 
-  // 4. the playlist
+  // 4. the playlist (pinned: that screen alone, a new turn each time its dwell is over)
+  if (pinned_) {
+    if (cur_ != pinned_ || nowMs - since_ >= screenMs(cur_, probe)) {
+      cur_ = pinned_;
+      newTurn(nowMs);
+    }
+    resumeAfter_ = cur_;
+    return pick(cur_, nowMs - since_, probe);
+  }
   if (!cur_ || !inPlaylist(cur_, probe)) {
     if (!(cur_ == &SCREEN_CLOCK && next(probe, nullptr) == &SCREEN_CLOCK)) {   // fallback clock stays put
       cur_ = next(probe, cur_);
@@ -181,6 +201,27 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   }
   resumeAfter_ = cur_;
   return pick(cur_, nowMs - since_, probe);
+}
+
+// A pinned screen needs something to show (its own available()); the Screens tab switch does not matter (it may be a
+// "show now" of a switched-off screen). Quiet hours: only the clock.
+bool Rotation::pinHolds(const ScreenCtx &probe) const {
+  if (quiet_) return pinned_ == &SCREEN_CLOCK;
+  return pinned_ == &SCREEN_CLOCK || pinned_->available(probe);
+}
+
+const ScreenDef *Rotation::pin(uint32_t nowMs) {
+  if (booting_ || !cur_) return nullptr;
+  const ScreenDef *d = interrupt_ ? paused_ : cur_;
+  if (!d || d->tier == Tier::Alert) d = resumeAfter_;
+  if (!d || d->tier == Tier::Alert) d = &SCREEN_CLOCK;
+  pinned_ = d;
+  pinnedAt_ = nowMs;
+  if (showing_) {   // the shown screen stays, as the pinned one
+    showing_ = false;
+    resumeAfter_ = d;
+  }
+  return d;
 }
 
 bool Rotation::showNow(const char *id, uint32_t nowMs, const Settings &) {
