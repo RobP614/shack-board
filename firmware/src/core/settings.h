@@ -19,8 +19,9 @@
 
 #include "timeutil.h"
 
-// 2: alerts.chimeNightMute folded into display.quietAlerts.
-constexpr int SETTINGS_VERSION = 2;
+// 2: alerts.chimeNightMute folded into display.quietAlerts. 3: display.scrollSpeed 1-10 became 1-5 (halved, rounded
+// up); display.customText keeps its first 5 lines.
+constexpr int SETTINGS_VERSION = 3;
 
 enum class Theme : uint8_t { Amber, Green, White };
 enum class BigTime : uint8_t { Utc, Local };
@@ -101,7 +102,7 @@ struct Settings {
   QuietAlerts quietAlerts = QuietAlerts::Show;
   Theme theme = Theme::Amber;
   ClockStyle clockStyle = ClockStyle::Callsign;
-  int scrollSpeed = 5;
+  int scrollSpeed = 3;   // 1-5: custom text moves 4 px/s per step (screens/views.h SCROLL_PX_PER_STEP)
   std::vector<std::string> customText;
   std::string updateChannel = "stable";
   std::string pagePassword;

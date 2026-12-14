@@ -259,6 +259,28 @@ constexpr uint32_t DEMO_LOGBOOK_TOTAL = 1234, DEMO_LOGBOOK_CONFIRMED = 567;
 bool buildLogbook(const ScreenCtx &c, LogbookView &v);
 void drawLogbook(Frame &f, const LogbookView &v, int page);
 
+// ---- custom_text (Phase 5, ambient; v2.py custom_text): Dad's own lines, still or scrolling (custom_text.cpp) ----
+constexpr int CUSTOM_Y = 12;                       // one B8 row in the middle of the panel
+constexpr uint32_t CUSTOM_STATIC_MS = 4000;        // a line that fits (and the least any line is up)
+constexpr uint32_t CUSTOM_HOLD_MS = 1500;          // a scrolling line holds this long at its start and at its end
+constexpr int SCROLL_PX_PER_STEP = 4;              // display.scrollSpeed 1-5 -> 4-20 px/s (docs/LEGIBILITY.md 8)
+constexpr int SCROLL_SPEED_MAX = 5;
+constexpr int CUSTOM_LINES_MAX = 5;                // schema display.customText maxItems
+constexpr int CUSTOM_LINE_LEN = 160;               // 64 characters, each & becoming " AND "
+// v2.py custom_clean(): upper case, & -> AND, characters B8 lacks (and '*', the degree block) left out, single spaces.
+void customClean(const char *in, char *out, size_t n);
+uint32_t customLineMs(const char *clean, int pxPerSecond);   // v2.py custom_line_ms()
+// The cleaned, non-empty lines (demo mode with none: two sample lines). Returns the count.
+int customLines(const ScreenCtx &c, char out[CUSTOM_LINES_MAX][CUSTOM_LINE_LEN]);
+uint32_t customTextMs(const ScreenCtx &c);   // one pass of every line (ScreenDef::minMs)
+struct CustomView {
+  char line[CUSTOM_LINE_LEN] = "";
+  int offset = 0;   // px into the scroll (0 = the start)
+  uint32_t primary = COLOR_AMBER;
+};
+bool buildCustomText(const ScreenCtx &c, CustomView &v);   // the line and offset at c.msInScreen
+void drawCustomText(Frame &f, const CustomView &v);
+
 // ---- the hardware test card (v2.py testcard) ----
 void drawTestCard(Frame &f, int page);   // page 1..3 of v2.py testcard (0 = the first-light pattern)
 

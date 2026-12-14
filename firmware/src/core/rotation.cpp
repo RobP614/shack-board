@@ -19,7 +19,8 @@ uint32_t Rotation::dwellMs(const ScreenDef *d, const Settings &s) const {
 }
 
 uint32_t Rotation::screenMs(const ScreenDef *d, const ScreenCtx &probe) const {
-  return screenMsFor(dwellMs(d, probe.s), screenPages(d, probe));
+  const uint32_t t = screenMsFor(dwellMs(d, probe.s), screenPages(d, probe)), min = screenMinMs(d, probe);
+  return t > min ? t : min;
 }
 
 ScreenPick Rotation::pick(const ScreenDef *d, uint32_t el, const ScreenCtx &probe) const {

@@ -120,10 +120,10 @@
     "theme": {"label": "Text color", "type": "enum", "default": "amber",
       "enum": [{"v": "amber", "l": "Amber"}, {"v": "green", "l": "Green"}, {"v": "white", "l": "White"}],
       "help": "The color of the text that is amber when the board is new: your call sign on the clock screen (Call sign on top style), the power-on greeting and the safe mode screen; the frequency on the ON AIR, POTA, DX and net screens; the word SET on the sun and moon screen; the word QSOS on the logbook screen; and the top line of the small-print decodes. Colors that carry a meaning do not change: red, yellow and purple alerts, amber weather advisories and space weather, the GOOD, FAIR and POOR band ratings, and the white, grey and blue-green text."},
-    "scrollSpeed": {"label": "Scroll speed", "type": "int", "default": 5, "min": 1, "max": 10, "slider": true, "lowLabel": "Slow", "highLabel": "Fast", "hidden": true,
-      "help": "How fast long messages scroll. 1 is slowest, 10 is fastest."},
-    "customText": {"label": "My own messages", "type": "strings", "default": [], "maxItems": 8, "itemMaxLen": 64, "hidden": true,
-      "help": "Short messages that scroll across the board, such as a club net reminder or a favorite saying. Up to 8, each up to 64 characters. Use the Screens tab to turn the messages screen on."}
+    "customText": {"label": "My own messages", "type": "strings", "default": [], "maxItems": 5, "itemMaxLen": 64, "addLabel": "+ Add a message",
+      "help": "Your own lines of text, such as a club meeting reminder or a favorite saying. Up to 5, each up to 64 characters. The My own messages screen shows them one at a time, in capital letters, in the Text color. A message of up to about 10 characters stays still for 4 seconds. A longer one starts at the left edge, waits 1.5 seconds, moves left until its end is on the board, and waits 1.5 seconds again. The screen stays up until every message has been shown once, even when that is longer than its seconds on screen (Screens tab). Letters, numbers, spaces and . , ' ! ? % + - / : are shown; & is shown as AND; other characters are left out. With no messages the screen is skipped."},
+    "scrollSpeed": {"label": "Scroll speed", "type": "int", "default": 3, "min": 1, "max": 5, "slider": true, "lowLabel": "Slow", "highLabel": "Fast",
+      "help": "How fast long messages move across the board: 1 is 4 dots a second, each step adds 4, and 5 is 20 dots a second. 3 is the standard."}
   },
   "alerts": {
     "kThreshold": {"label": "Geomagnetic storm alert at Kp", "type": "int", "default": 5, "min": 1, "max": 9,

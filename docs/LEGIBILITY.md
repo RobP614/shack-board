@@ -443,3 +443,10 @@ default), logbook.
   (NWS advisories and watches, space weather G1-G2, the NO WIFI and BOOT-hold bars) and every other color stay. All
   three are full-value text colors from section 4, so the rules hold at the night level too; `v2.py themes()` writes
   `compare/themes.png` (each themed screen in the three colors, at day and at level 38) and the green and white goldens.
+- **Custom text (`custom_text`, ambient; v2.py `custom_text`, `custom_scroll`).** One B8 row at y 12 in the theme
+  color, one line at a time. A line that fits 62 px is centred and still for 4 s. A wider one starts at x 1, holds
+  1.5 s, moves left at `display.scrollSpeed` x 4 px/s (1-5, so 20 px/s at most, section 7) until its end is at x 62, and
+  holds 1.5 s (at least 4 s a line). Glyphs are drawn whole or not at all inside x 1..62, so a moving line never shows a
+  cut glyph and the edge columns stay dark: every scroll offset passes the bold and edge checks. Upper case; & becomes
+  AND; characters B8 lacks (and `*`, the degree block) are left out. The screen stays for one pass of every line, even
+  past its dwell (`ScreenDef::minMs`).

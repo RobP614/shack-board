@@ -1,7 +1,9 @@
 #include "demo.h"
 
 uint32_t DemoMode::stepMs(const ScreenDef *d, const ScreenCtx &c) {
-  return d == &SCREEN_BOOT ? bootDurationMs(c.s) + 1000 : screenMsFor(DEMO_DWELL_MS, screenPages(d, c));
+  if (d == &SCREEN_BOOT) return bootDurationMs(c.s) + 1000;
+  const uint32_t t = screenMsFor(DEMO_DWELL_MS, screenPages(d, c)), min = screenMinMs(d, c);
+  return t > min ? t : min;
 }
 
 ScreenPick DemoMode::update(uint32_t nowMs, const Settings &s, const DataStore &data, Clock &clockOut) {

@@ -46,7 +46,9 @@ MOCKUPS = {"clock": v2.clock, "clock_big": v2.clock_big, "boot": v2.boot, "weath
            "address": v2.address, "boot_hold": v2.boot_hold, "resetting": v2.resetting,
            # Phase 4
            "pota": v2.pota, "pota_watch": v2.pota_watch, "dx_spot": v2.dx_spot, "dx_watch": v2.dx_watch, "net": v2.net,
-           "net_soon": v2.net_soon, "contest": v2.contest, "milestone": v2.milestone, "logbook": v2.logbook}
+           "net_soon": v2.net_soon, "contest": v2.contest, "milestone": v2.milestone, "logbook": v2.logbook,
+           # Phase 5
+           "custom_text": v2.custom_text, "custom_scroll": v2.custom_scroll}
 for name, fn in MOCKUPS.items():
     pages = fn()
     for suf, cv, _ in pages:
@@ -97,6 +99,12 @@ add("contest_days_left", v2.contest("MY SPRINT 2027 X", v2.contest_when(12 * 24 
 add("milestone_million", v2.milestone("1,000,000"), only={''})
 add("logbook_small", v2.logbook("12", v2.logbook_togo(9988, "10K"), None, 12 / 10000))      # 2 px fill
 add("logbook_million", v2.logbook("1,234,567", v2.logbook_togo(765433, "2M"), v2.logbook_cfm(1234567), 1234567 / 2000000))
+
+# ---- custom text (Phase 5): & -> AND and characters B8 lacks left out; one px into a scroll; a line 1 px too wide ----
+one("custom_amp", v2.custom_text("Q&A at 7:30 pm*")[0][1])
+one("custom_scroll_1", v2.custom_text(v2.CUSTOM_LONG, 1)[0][1])
+one("custom_scroll_7", v2.custom_text(v2.CUSTOM_LONG, 7)[0][1])
+one("custom_63_end", v2.custom_text("73 DE W2MXL", 1)[0][1])
 
 # ---- clock: settings and clock variants (2026-12-07 21:34 UTC = 4:34 PM EST) ----
 one("clock_24h", v2.clock(local="16:34 EST")[0][1])

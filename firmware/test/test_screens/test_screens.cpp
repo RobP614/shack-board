@@ -1444,8 +1444,9 @@ static void test_screen_registry_and_demo() {
   const ScreenDef *const *all = allScreens(n);
   const char *ids[] = {"clock",  "boot",  "test",  "weather_now", "forecast",    "sun_moon", "night_sky",
                        "bands",  "severe", "space", "onair",       "decodes",     "decode_call", "logged",
-                       "net_soon", "dx_watch", "pota_watch", "milestone", "pota", "dx_spot", "net", "contest", "logbook"};
-  const int pages[] = {1, 1, TEST_PAGES, 2, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2};
+                       "net_soon", "dx_watch", "pota_watch", "milestone", "pota", "dx_spot", "net", "contest", "logbook",
+                       "custom_text"};
+  const int pages[] = {1, 1, TEST_PAGES, 2, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1};
   TEST_ASSERT_EQUAL(sizeof ids / sizeof ids[0], n);
   DataStore demo;
   demoFeedData(demo, DEMO_EPOCH);

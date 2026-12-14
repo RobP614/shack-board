@@ -44,6 +44,9 @@ struct ScreenDef {
   // Alert screens only. true = interrupts a holding alert for its dwell when it becomes available, then the hold
   // comes back if still available (CALLING YOU, LOGGED: the QSO's own news, shown during the QSO).
   bool preemptsHold = false;
+  // Optional: the least time the screen needs on the panel (custom_text: one pass of every line). The rotation keeps it
+  // up for max(its dwell over its pages, this). nullptr = no minimum.
+  uint32_t (*minMs)(const ScreenCtx &) = nullptr;
 };
 
 // Paging (docs/LEGIBILITY.md section 3): a screen's pages split its dwell evenly, at least PAGE_MIN_MS each, so a
@@ -52,6 +55,7 @@ constexpr uint32_t PAGE_MIN_MS = 4000;
 int screenPages(const ScreenDef *d, const ScreenCtx &c);     // >= 1
 uint32_t pageMsFor(uint32_t dwellMs, int pages);              // max(dwellMs / pages, PAGE_MIN_MS); 1 page: dwellMs
 inline uint32_t screenMsFor(uint32_t dwellMs, int pages) { return pageMsFor(dwellMs, pages) * (uint32_t)pages; }
+uint32_t screenMinMs(const ScreenDef *d, const ScreenCtx &c);   // ScreenDef::minMs, 0 when there is none
 inline int pageAt(uint32_t msInScreen, uint32_t dwellMs, int pages) {
   return (int)((msInScreen / pageMsFor(dwellMs, pages)) % (uint32_t)pages);
 }
@@ -89,6 +93,8 @@ extern const ScreenDef SCREEN_DX_SPOT;
 extern const ScreenDef SCREEN_NET;
 extern const ScreenDef SCREEN_CONTEST;
 extern const ScreenDef SCREEN_LOGBOOK;
+// Phase 5: Dad's own lines (ambient).
+extern const ScreenDef SCREEN_CUSTOM_TEXT;
 
 // Boot sequence timing (v2.py boot(): 900 ms per call, then boot_end for 2.5 s).
 int bootStageCount(const Settings &s);                    // prevCalls + call

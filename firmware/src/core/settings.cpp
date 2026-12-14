@@ -321,7 +321,18 @@ static void foldChimeNightMute(JsonObject root) {
   if (!hasKey(dp, "quietAlerts")) dp["quietAlerts"] = mute ? "show" : "chime";
 }
 static void migrateV1(JsonObject root) { foldChimeNightMute(root); }
-static const SettingsMigration MIGRATIONS[] = {{0, migrateV0}, {1, migrateV1}};
+// v2 -> v3: the scroll speed scale went from 1-10 to 1-5 (20 px/s at most); at most 5 own messages.
+static void migrateV2(JsonObject root) {
+  JsonObject dp = root["display"];
+  if (dp.isNull()) return;
+  if (isInt(dp["scrollSpeed"])) {
+    const int v = dp["scrollSpeed"].as<int>();
+    if (v >= 1 && v <= 10) dp["scrollSpeed"] = (v + 1) / 2;
+  }
+  JsonArray t = dp["customText"];
+  while (!t.isNull() && t.size() > 5) t.remove(t.size() - 1);
+}
+static const SettingsMigration MIGRATIONS[] = {{0, migrateV0}, {1, migrateV1}, {2, migrateV2}};
 
 bool migrateSettings(JsonDocument &doc, const SettingsMigration *steps, size_t n, int current) {
   JsonObject root = doc.as<JsonObject>();
@@ -750,7 +761,7 @@ void SettingsStore::rebuild() {
   const char *th = dp["theme"] | "amber";
   s.theme = !strcmp(th, "green") ? Theme::Green : !strcmp(th, "white") ? Theme::White : Theme::Amber;
   s.clockStyle = strcmp(dp["clockStyle"] | "callsign", "big") == 0 ? ClockStyle::Big : ClockStyle::Callsign;
-  s.scrollSpeed = dp["scrollSpeed"] | 5;
+  s.scrollSpeed = dp["scrollSpeed"] | 3;
   for (JsonVariantConst t : dp["customText"].as<JsonArrayConst>()) s.customText.push_back(t.as<const char *>());
   JsonObjectConst sy = doc_["system"];
   s.updateChannel = sy["updateChannel"] | SB_CHANNEL;

@@ -55,7 +55,7 @@ var settings = {
   ], alertMin: 5 },
   contests: { builtin: true, own: [] },
   events: {},
-  display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', quietAlerts: 'show', clockStyle: 'callsign', theme: 'amber', scrollSpeed: 5, customText: [] },
+  display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', quietAlerts: 'show', clockStyle: 'callsign', theme: 'amber', scrollSpeed: 3, customText: [] },
   alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 50, chimeCalling: true, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true }, messages: {},
   system: { updateChannel: 'stable', pagePassword: '' }
 };
@@ -140,9 +140,9 @@ function ctxVal(section, key, v, cur, schema) {
     case 'display.quietAlerts': return ['show', 'chime', 'mute'].indexOf(v) >= 0 ? { value: v } : bad('Choose one of the three choices.');
     case 'display.clockStyle': return v === 'callsign' || v === 'big' ? { value: v } : bad('Choose call sign on top or giant time.');
     case 'display.theme': return ['amber', 'green', 'white'].indexOf(v) >= 0 ? { value: v } : bad('Choose amber, green or white.');
-    case 'display.scrollSpeed': return isInt(v) && v >= 1 && v <= 10 ? { value: v } : bad('Speed must be 1 to 10.');
+    case 'display.scrollSpeed': return isInt(v) && v >= 1 && v <= 5 ? { value: v } : bad('Speed must be 1 to 5.');
     case 'display.customText':
-      if (!Array.isArray(v) || v.length > 8) return bad('You can have up to 8 messages.');
+      if (!Array.isArray(v) || v.length > 5) return bad('You can have up to 5 messages.');
       for (var j = 0; j < v.length; j++) if (typeof v[j] !== 'string' || v[j].length > 64) return bad('Message ' + (j + 1) + ' is too long (64 characters at most).');
       return { value: v };
     case 'system.updateChannel': return v === 'stable' || v === 'beta' ? { value: v } : bad('Choose stable or beta.');

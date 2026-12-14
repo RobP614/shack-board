@@ -550,7 +550,7 @@ static void test_settings_load_per_key_fallback() {
   TEST_ASSERT_EQUAL_STRING("w2mxl", s.hostname.c_str());
   TEST_ASSERT_EQUAL(90, s.brightDay);
   TEST_ASSERT_EQUAL(38, s.brightNight);
-  TEST_ASSERT_EQUAL(5, s.scrollSpeed);
+  TEST_ASSERT_EQUAL(3, s.scrollSpeed);
   TEST_ASSERT_TRUE(s.theme == Theme::Amber);
   TEST_ASSERT_EQUAL(22 * 60, s.quietStartMin);
   TEST_ASSERT_EQUAL(0, (int)s.customText.size());
@@ -1383,8 +1383,10 @@ static void test_demo_cycles_every_screen_with_fake_clock() {
     const ScreenCtx probe{s, c, data, 0, true};
     const int pages = screenPages(all[i % n], probe);
     const uint32_t step = DemoMode::stepMs(all[i % n], probe);
-    if (all[i % n] != &SCREEN_BOOT) {   // every page shown, at least 4 s each
-      TEST_ASSERT_EQUAL_UINT32(screenMsFor(DEMO_DWELL_MS, pages), step);
+    if (all[i % n] != &SCREEN_BOOT) {   // every page shown, at least 4 s each; custom text: one pass of each line
+      const uint32_t want = screenMsFor(DEMO_DWELL_MS, pages);
+      const uint32_t min = screenMinMs(all[i % n], probe);
+      TEST_ASSERT_EQUAL_UINT32(min > want ? min : want, step);
       p = d.update(t + step - 1, s, data, c);
       TEST_ASSERT_EQUAL(pages - 1, p.page);
     }

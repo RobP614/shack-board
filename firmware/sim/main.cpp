@@ -720,6 +720,11 @@ static int dumpFrames(const std::string &out) {
        0},
       {"logbook_big", "logbook", nullptr, T, N, 0, 0, VARIANT, [](DataStore &d) { logbookTweak(d, 12345, 0, 20000); },
        0},
+      // Phase 5 (demo: the two sample lines; the second scrolls)
+      {"custom_text", "custom_text", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"custom_text_scroll", "custom_text", nullptr, T, N, 4000, 0, VARIANT, nullptr, 0},
+      {"custom_text_scroll_mid", "custom_text", nullptr, T, N, 4000 + 1500 + 4000, 0, VARIANT, nullptr, 0},
+      {"custom_text_green", "custom_text", "{\"display\":{\"theme\":\"green\"}}", T, N, 0, 0, VARIANT, nullptr, 0},
   };
   // System screens (not in the rotation): for the frame gallery and review only, "screen": "system".
   struct SysCase {

@@ -848,6 +848,17 @@ def assert_fits(cv, what):
             c = cv.px[x, y]
             assert c == BLK or c in bars, f"{what}: lit pixel at the edge x={x} y={y}"
 
+def phase5_fit_tests():
+    """Custom text: whole glyphs only, never at the edge columns, every offset of the longest lines."""
+    assert custom_clean("Q&A at 7:30 pm*") == "Q AND A AT 7:30 PM"
+    for line in (CUSTOM_LONG, "W" * 64, "73 DE W2MXL", "1" * 64, "HAPPY 60TH ANNIVERSARY TO THE BEST OPERATOR ON THE BAND"):
+        end = max(0, tw(custom_clean(line)) - 62)
+        for off in range(0, end + 1):
+            cv = custom_text(line, off)[0][1]
+            assert_fits(cv, f"custom {line[:10]} +{off}")
+            assert check_bold.check_frame(cv.img) == [], f"custom text {line!r} at {off}"
+    assert custom_line_ms("73 TO ALL") == 4000 and custom_line_ms("73 DE W2MXL") == 4000 and custom_line_ms(CUSTOM_LONG, 5) <= 3000 + 20000
+
 def phase4_fit_tests():
     """Worst-case strings for the Phase 4 screens. Run by main(); also importable."""
     longest = DX_TEST_NAMES
@@ -898,6 +909,49 @@ def phase4_fit_tests():
     assert logbook_cfm(1234567) == "1.2M CFM"
 
 
+# ------------------------------------------------------------------------------------------ Phase 5
+# ---- custom_text (ambient): Bob's own lines (display.customText, up to 5, 64 characters each), one at a time in B8 on
+# one row (y 12, the middle of the panel) in the theme color. A line that fits 62 px is centred and still for 4 s. A
+# wider one starts at x 1 (its first words readable at once), holds 1.5 s, moves left at display.scrollSpeed x 4 px/s
+# (20 px/s at 5, the most section 7 allows) until its end is at x 62, and holds 1.5 s. Glyphs are drawn whole or not
+# at all inside x 1..62: nothing is cut mid-glyph (rule 2) and the edge columns stay dark, so the moving text never
+# leaves a 1-px sliver. The screen stays until every line has had one pass (longer than its dwell if need be).
+CUSTOM_Y = 12
+CUSTOM_STATIC_MS, CUSTOM_HOLD_MS, SCROLL_PX_PER_STEP = 4000, 1500, 4
+CUSTOM_CHARS = set(B8.keys()) - {'*'}     # '*' is the degree block
+
+def custom_clean(line):
+    """Upper case; & -> AND; characters B8 does not have are left out; runs of spaces become one."""
+    t = line.upper().replace("&", " AND ")
+    t = "".join(c for c in t if c in CUSTOM_CHARS)
+    return " ".join(t.split())
+
+def custom_line_ms(line, speed=3):
+    """How long one line is up: 4 s still, or hold + scroll + hold and at least 4 s (the firmware's customLineMs)."""
+    w = tw(custom_clean(line))
+    if w <= 62: return CUSTOM_STATIC_MS
+    px = SCROLL_PX_PER_STEP * speed
+    return max(CUSTOM_STATIC_MS, CUSTOM_HOLD_MS + -(-(w - 62) * 1000 // px) + CUSTOM_HOLD_MS)
+
+def custom_text(line="73 TO ALL", offset=0, primary=AMB):
+    """One frame of a line `offset` px into its scroll (0 = the start)."""
+    cv = Canvas(); line = custom_clean(line)
+    if tw(line) <= 62:
+        ctext(cv, line, CUSTOM_Y, primary)
+        return [('', cv, 0)]
+    x = 1 - offset
+    for ch in line:
+        gw = tw(ch)
+        if x >= 1 and x + gw - 1 <= 62: cv.text(ch, x, CUSTOM_Y, primary)
+        x += gw + 1
+    return [('', cv, 0)]
+
+CUSTOM_LONG = "CLUB MEETING THURSDAY 7:30 PM AT THE FIREHOUSE - BRING A FRIEND!"
+def custom_scroll(line=CUSTOM_LONG, primary=AMB):
+    """A long line at the start, halfway and the end of its scroll."""
+    end = tw(custom_clean(line)) - 62
+    return [(suf, custom_text(line, off, primary)[0][1], 0) for suf, off in (('', 0), ('_mid', end // 2), ('_end', end))]
+
 # ---- display.theme: the primary text color. Amber by default; every amber text item that is not an alert level takes
 # the theme color: the call sign (clock, boot, safe mode), frequencies (ON AIR, POTA, DX, nets and their alert
 # versions), the SET label (sun and moon), QSOS (logbook), the compact decodes header. Alert colors (red, yellow,
@@ -913,7 +967,8 @@ def themed_screens(primary):
             ('onair', onair(primary=primary)), ('decodes_compact', decodes_compact(primary=primary)),
             ('pota', pota(primary=primary)), ('pota_watch', pota_watch(primary=primary)),
             ('dx_spot', dx_spot(primary=primary)), ('dx_watch', dx_watch(primary=primary)),
-            ('net', net(primary=primary)), ('net_soon', net_soon(primary=primary)), ('logbook', logbook(primary=primary))]
+            ('net', net(primary=primary)), ('net_soon', net_soon(primary=primary)), ('logbook', logbook(primary=primary)),
+            ('custom_text', custom_text(primary=primary)), ('custom_scroll', custom_scroll(primary=primary))]
 
 def night(img, level=38, day=90):
     """Rough picture of the panel at the night brightness: every channel scaled by level / day (PWM is linear in
@@ -970,6 +1025,9 @@ def all_screens():
         ('logbook_total', logbook(cfm=None), 'logbook', 'phase 4: confirmed count unknown / off'),
         ('logbook_big', logbook("12,345", logbook_togo(7655, "20K"), None, 12345 / 20000), 'logbook',
          'phase 4: 5+ digit total, QSOS drops'),
+        # Phase 5
+        ('custom_text', custom_text(), None, 'phase 5 [3]: own message that fits: still'),
+        ('custom_scroll', custom_scroll(), None, 'phase 5 [3]: own message that scrolls: start, middle, end'),
     ]
 GIF_ORDER = {'boot': ['_f0', '_f1', '', '_end']}
 NO_BOLD_CHECK = {'decodes_compact', 'testcard'}
@@ -1074,6 +1132,7 @@ def icon_sheet():
 
 def main():
     phase4_fit_tests()                  # before anything is deleted: a failing fit leaves the old mockups in place
+    phase5_fit_tests()
     for sub in ("raw", "led", "compare"):
         os.makedirs(os.path.join(V2, sub), exist_ok=True)
         for f in os.listdir(os.path.join(V2, sub)): os.remove(os.path.join(V2, sub, f))

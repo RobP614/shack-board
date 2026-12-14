@@ -962,6 +962,137 @@ static void test_theme_on_every_screen() {
   }
 }
 
+// ---------------------------------------------------------------- Phase 5: custom text
+static const char CUSTOM_LONG[] = "CLUB MEETING THURSDAY 7:30 PM AT THE FIREHOUSE - BRING A FRIEND!";   // v2.py CUSTOM_LONG
+
+static void assertCustom(const char *raw, int offset, const uint8_t *want, const char *name) {
+  CustomView v;
+  customClean(raw, v.line, sizeof v.line);
+  v.offset = offset;
+  Frame f;
+  drawCustomText(f, v);
+  assertFrameEquals(want, f, name);
+  assertBold(f, name);
+  assertEdges(f, name, false);
+}
+
+static void test_custom_text_mockups() {
+  assertCustom("73 to all", 0, EXPECTED_custom_text, "custom_text still");
+  const int end = textWidth("CLUB MEETING THURSDAY 7:30 PM AT THE FIREHOUSE - BRING A FRIEND!") - TEXT_W;
+  assertCustom(CUSTOM_LONG, 0, EXPECTED_custom_scroll, "custom scroll start");
+  assertCustom(CUSTOM_LONG, end / 2, EXPECTED_custom_scroll_mid, "custom scroll middle");
+  assertCustom(CUSTOM_LONG, end, EXPECTED_custom_scroll_end, "custom scroll end");
+  assertCustom(CUSTOM_LONG, 1, EXPECTED_custom_scroll_1, "custom scroll +1");
+  assertCustom(CUSTOM_LONG, 7, EXPECTED_custom_scroll_7, "custom scroll +7");
+  assertCustom("73 DE W2MXL", 1, EXPECTED_custom_63_end, "a line 1 px too wide");
+  assertCustom("Q&A at 7:30 pm*", 0, EXPECTED_custom_amp, "& -> AND, degree left out");
+  char out[CUSTOM_LINE_LEN];
+  customClean("  hello\tthere  ~#$ ok  ", out, sizeof out);
+  TEST_ASSERT_EQUAL_STRING("HELLO THERE OK", out);
+  customClean("&&&&", out, sizeof out);
+  TEST_ASSERT_EQUAL_STRING("AND AND AND AND", out);
+  // every scroll offset of the widest possible lines: whole glyphs only, edge columns dark
+  for (const char *line : {CUSTOM_LONG, "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+                           "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&"}) {
+    CustomView v;
+    customClean(line, v.line, sizeof v.line);
+    for (v.offset = 0; v.offset <= textWidth(v.line) - TEXT_W; v.offset++) {
+      Frame f;
+      drawCustomText(f, v);
+      assertBold(f, "custom scroll sweep");
+      assertEdges(f, "custom scroll sweep", false);
+    }
+  }
+}
+
+static void test_custom_text_timing_and_rotation() {
+  // timing: a still line 4 s; a long one holds 1.5 s, scrolls at speed x 4 px/s, holds 1.5 s
+  char lng[CUSTOM_LINE_LEN];
+  customClean(CUSTOM_LONG, lng, sizeof lng);
+  const int end = textWidth(lng) - TEXT_W;
+  TEST_ASSERT_EQUAL_UINT32(4000, customLineMs("73 TO ALL", 12));
+  TEST_ASSERT_EQUAL_UINT32(4000, customLineMs("73 DE W2MXL", 4));   // 1 px of scroll: still at least 4 s
+  TEST_ASSERT_EQUAL_UINT32(3000 + (uint32_t)(end * 1000 + 19) / 20, customLineMs(lng, 20));
+  const Settings s = settingsWith("{\"display\":{\"scrollSpeed\":5,\"customText\":[\"73 to all\",\""
+                                  "CLUB MEETING THURSDAY 7:30 PM AT THE FIREHOUSE - BRING A FRIEND!\",\"   \"]}}");
+  DataStore d;
+  At a(s, T_WX, d);
+  TEST_ASSERT_TRUE(SCREEN_CUSTOM_TEXT.available(a.x()));
+  const uint32_t total = 4000 + customLineMs(lng, 20);   // the blank third line is skipped
+  TEST_ASSERT_EQUAL_UINT32(total, customTextMs(a.x()));
+  CustomView v;
+  const struct {
+    uint32_t ms;
+    const char *line;
+    int offset;
+  } at[] = {{0, "73 TO ALL", 0},        {3999, "73 TO ALL", 0},       {4000, lng, 0},  {5500, lng, 0},
+            {6500, lng, 20},             {5500 + (uint32_t)end * 50, lng, end}, {total - 1, lng, end},
+            {total, "73 TO ALL", 0}};   // a dwell longer than one pass starts again
+  for (const auto &k : at) {
+    a.msInScreen = k.ms;
+    TEST_ASSERT_TRUE(buildCustomText(a.x(), v));
+    TEST_ASSERT_EQUAL_STRING(k.line, v.line);
+    TEST_ASSERT_EQUAL(k.offset, v.offset);
+    TEST_ASSERT_EQUAL_HEX32(COLOR_AMBER, v.primary);
+  }
+  // the full path, in the theme color
+  const Settings green = settingsWith("{\"display\":{\"theme\":\"green\",\"customText\":[\"73 to all\"]}}");
+  Frame f;
+  render(f, SCREEN_CUSTOM_TEXT, green, d, T_WX);
+  assertFrameEquals(EXPECTED_theme_green_custom_text, f, "custom text green");
+  // no text: skipped (demo mode has samples); speed out of range falls back to the default
+  const Settings none = settingsWith(nullptr);
+  At b(none, T_WX, d);
+  TEST_ASSERT_FALSE(SCREEN_CUSTOM_TEXT.available(b.x()));
+  TEST_ASSERT_TRUE(screenEnabledByDefault("custom_text"));
+  ScreenCtx demo = b.x();
+  demo.demo = true;
+  TEST_ASSERT_TRUE(SCREEN_CUSTOM_TEXT.available(demo));
+  TEST_ASSERT_EQUAL(3, none.scrollSpeed);
+  for (const char *bad : {"{\"display\":{\"scrollSpeed\":6}}", "{\"display\":{\"scrollSpeed\":0}}",
+                          "{\"display\":{\"customText\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\"]}}"}) {
+    SettingsStore st;
+    TEST_ASSERT_FALSE_MESSAGE(st.post(bad, strlen(bad)).ok, bad);
+  }
+  // the rotation keeps it up for one pass of every line, past its 8 s dwell, then moves on
+  SettingsStore st;
+  std::string j = "{\"display\":{\"scrollSpeed\":5,\"customText\":[\"73 to all\",\"";
+  j += CUSTOM_LONG;
+  j += "\"]},\"screens\":[";
+  size_t n;
+  const ScreenDef *const *all = allScreens(n);
+  for (size_t i = 0; i < n; i++) {
+    const bool on = all[i] == &SCREEN_CLOCK || all[i] == &SCREEN_CUSTOM_TEXT;
+    j += std::string(i ? "," : "") + "{\"id\":\"" + all[i]->id + "\",\"enabled\":" + (on ? "true" : "false") + "}";
+  }
+  j += "]}";
+  TEST_ASSERT_TRUE(st.post(j.c_str(), j.size()).ok);
+  Rotation r;
+  r.begin(0, false);
+  At c(st.get(), T_WX, d);
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(0, c.x()).def->id);
+  TEST_ASSERT_EQUAL_STRING("custom_text", r.update(20000, c.x()).def->id);
+  TEST_ASSERT_EQUAL_STRING("custom_text", r.update(20000 + 8000, c.x()).def->id);
+  TEST_ASSERT_EQUAL_STRING("custom_text", r.update(20000 + total - 1, c.x()).def->id);
+  TEST_ASSERT_EQUAL_STRING("clock", r.update(20000 + total, c.x()).def->id);
+}
+
+static void test_custom_text_settings_migrate() {
+  struct {
+    int in, want;
+  } speeds[] = {{1, 1}, {2, 1}, {5, 3}, {6, 3}, {9, 5}, {10, 5}};
+  for (const auto &k : speeds) {
+    SettingsStore st;
+    const std::string j = "{\"v\":2,\"display\":{\"scrollSpeed\":" + std::to_string(k.in) +
+                          ",\"customText\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\"]}}";
+    const SettingsStore::LoadResult r = st.load(j.c_str(), j.size());
+    TEST_ASSERT_TRUE(r.migrated && r.errors.empty());
+    TEST_ASSERT_EQUAL(k.want, st.get().scrollSpeed);
+    TEST_ASSERT_EQUAL(5, (int)st.get().customText.size());
+    TEST_ASSERT_EQUAL_STRING("5", st.get().customText[4].c_str());
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_spot_mockups);
@@ -979,5 +1110,8 @@ int main() {
   RUN_TEST(test_playlist_defaults_and_append);
   RUN_TEST(test_rotation_turns);
   RUN_TEST(test_theme_on_every_screen);
+  RUN_TEST(test_custom_text_mockups);
+  RUN_TEST(test_custom_text_timing_and_rotation);
+  RUN_TEST(test_custom_text_settings_migrate);
   return UNITY_END();
 }
