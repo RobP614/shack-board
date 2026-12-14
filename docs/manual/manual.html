@@ -56,7 +56,7 @@
 
   <h3>About the pictures</h3>
   <p>Pictures of the panel are drawn by the board's own software, so they match the panel dot for dot. Pictures of the setup page come from a demonstration copy of the page. Both use sample data. The call sign is yours. The stations, parks, weather and nets, the Wi-Fi name <span class="ui">HomeNetwork</span>, the address <span class="ui">192.168.1.57</span> and the grid square FN20 are examples.</p>
-  <p>The setup page uses the spellings <span class="ui">Wi-Fi</span> and <span class="ui">WiFi</span> in different places, and the panel shows <span class="led">WIFI</span>. This manual writes Wi-Fi, and quotes labels as they appear.</p>
+  <p>This manual writes Wi-Fi. The Wi-Fi setup pages that the board serves on its own network spell it <span class="ui">WiFi</span>, as in <span class="ui">Configure WiFi</span>, and the panel shows <span class="led">WIFI</span>. Labels are quoted as they appear.</p>
 </section>
 
 <!-- ====================================================================== 1 -->
@@ -415,7 +415,7 @@
         <li>Tap the <span class="ui">Station</span> tab.</li>
         <li>Check <span class="ui wrap">My call sign</span> <span class="c">1</span>. The supplied value is W2MXL.</li>
         <li>Check <span class="ui wrap">Earlier call signs</span> <span class="c">2</span>. The greeting lights them in the order listed, then your current call. To change the list, edit a box, tap <span class="ui">Remove</span>, or tap <span class="ui wrap">+ Add a call sign</span>.</li>
-        <li>Under <span class="ui wrap">Licensed since</span>, choose the date you were first licensed. The greeting shows its year, as in <span class="led">SINCE 1969</span>.</li>
+        <li>Under <span class="ui wrap">Licensed since</span>, choose the date you were first licensed. The greeting shows its year, as in <span class="led">SINCE 1969</span>. Only the year is shown.</li>
       </ol>
     </div>
     <figure id="fig-station-calls" class="shot">
@@ -434,7 +434,7 @@
           <p class="result"><span class="ui wrap">Saved — on the board now</span>. Within a minute, <span class="ui">Weather</span> in the status line changes from <span class="ui wrap">no location set</span> to <span class="ui wrap">just now</span>, and the weather screens join the rotation.</p>
         </li>
       </ol>
-      <p>Leave <span class="ui wrap">My name</span> empty and <span class="ui wrap">Board name on my network</span> at <kbd>w2mxl</kbd>. Both settings are explained in <a class="xref" href="#sec-ref-station"></a>.</p>
+      <p>Leave <span class="ui wrap">Board name on my network</span> at <kbd>w2mxl</kbd>. If you change it, the address of the setup page changes with it. The setting is explained in <a class="xref" href="#sec-ref-station"></a>.</p>
     </div>
     <figure id="fig-station-grid" class="shot">
       <img src="img/shots/station-grid.png" alt="Station tab: grid square, time zone and clock choices">
@@ -572,9 +572,9 @@
     <div>
       <ol class="steps">
         <li>Open the <span class="ui">Logbook</span> tab.</li>
-        <li>In <span class="ui wrap">Your QSO total today</span> <span class="c">1</span>, type your total from your logbook, digits only, for example <kbd>9842</kbd>.</li>
-        <li>In <span class="ui wrap">Confirmed so far (optional)</span> <span class="c">2</span>, type how many of those are confirmed, for example <kbd>5544</kbd>. Leave it at 0 if you do not track confirmations. The board never changes this number by itself.</li>
-        <li>In <span class="ui wrap">Next big goal</span> <span class="c">3</span>, type the round number you are counting toward. The supplied value is 10000.</li>
+        <li>In <span class="ui wrap">Your QSO total today</span> <span class="c">1</span>, type your total from your logbook, digits only, for example <kbd>1234</kbd>.</li>
+        <li>In <span class="ui wrap">Confirmed so far (optional)</span> <span class="c">2</span>, type how many of those are confirmed, for example <kbd>567</kbd>. Leave it at 0 if you do not track confirmations. The board never changes this number by itself.</li>
+        <li>In <span class="ui wrap">Next big goal</span> <span class="c">3</span>, type the number the screen counts toward. The screen counts down to the next multiple of it: with 10000, first to 10,000, then to 20,000. The supplied value is 10000.</li>
         <li>Tap <span class="ui">Save</span> <span class="c">4</span>.
           <p class="result">The Logbook total screen joins the rotation. It shows your total, the number remaining to the goal, and a progress bar. See <a class="xref" href="#scr-logbook"></a>.</p>
         </li>
@@ -804,7 +804,7 @@
     <div class="panel-row"><figure><img src="img/board/logbook.png" alt=""><div class="cap">View 1: total and distance to the goal</div></figure><figure><img src="img/board/logbook_p2.png" alt=""><div class="cap">View 2: confirmed</div></figure></div>
     <div>
       <h3>Logbook total</h3>
-      <p>Your QSO total, how many contacts remain to your next goal (here 158 to 10,000), and a bar showing progress toward it. View 2 replaces the middle row with your confirmed count, marked <span class="led">CFM</span>.</p>
+      <p>Your QSO total, how many contacts remain to your next goal (here 8,766 to 10,000), and a bar showing progress toward it. View 2 replaces the middle row with your confirmed count, marked <span class="led">CFM</span>.</p>
       <p>With <span class="ui wrap">Show the confirmed count</span> off, the screen has one view.</p>
       <p class="when"><b>Needs:</b> a total above zero on the <span class="ui">Logbook</span> tab.</p>
     </div>
@@ -892,14 +892,14 @@
     <caption><span class="tabnum"></span> The alert screens</caption>
     <thead><tr><th style="width:1.6in">Alert (name on the Screens tab)</th><th>Cause</th><th style="width:0.85in">Stays for</th><th style="width:1.45in">Chime</th></tr></thead>
     <tbody>
-      <tr><td><b>Severe weather alert</b></td><td>The National Weather Service has an alert in force for your location.</td><td>10 s, each cycle</td><td>Three low-high pairs, once per alert</td></tr>
+      <tr><td><b>Severe weather alert</b></td><td>The National Weather Service has an alert in force for your location.</td><td>10 s, each cycle</td><td>Three low-high pairs, once per new warning. None for watches, advisories or statements.</td></tr>
       <tr><td><b>Space weather alert</b></td><td>The Kp index or the solar X-ray flux has reached the level you set on the <span class="ui">Alerts</span> tab.</td><td>10 s, each cycle</td><td>None</td></tr>
       <tr><td><b>Calling you (WSJT-X)</b></td><td>WSJT-X decodes a message addressed to your call sign.</td><td>10 s</td><td>Two rising notes</td></tr>
       <tr><td><b>QSO logged (WSJT-X)</b></td><td>WSJT-X logs a contact.</td><td>6 s</td><td>None</td></tr>
       <tr><td><b>Net starting soon</b></td><td>A net on your list starts within the warning time you set.</td><td>10 s, each cycle</td><td>Falling two-tone, once per net</td></tr>
       <tr><td><b>Watched DX station or country</b></td><td>A DX cluster spot matches one of your watch lists.</td><td>10 s</td><td>Three quick notes, once per spot</td></tr>
       <tr><td><b>Watched POTA park or station</b></td><td>A POTA spot matches your watch list.</td><td>10 s</td><td>Three quick notes, once per spot</td></tr>
-      <tr><td><b>Logbook milestone</b></td><td>A contact logged by WSJT-X brings your total to a multiple of your goal.</td><td>10 s</td><td>A short fanfare</td></tr>
+      <tr><td><b>Logbook milestone</b></td><td>A contact logged by WSJT-X brings your total to a multiple of your goal, or past one.</td><td>10 s</td><td>A short fanfare</td></tr>
       <tr><td><b>ON AIR (WSJT-X QSO in progress)</b></td><td>You are transmitting in WSJT-X, or between transmissions with <span class="ui">Enable Tx</span> on.</td><td>The whole QSO</td><td>None</td></tr>
     </tbody>
   </table>
@@ -930,7 +930,7 @@
     <div>
       <h3>Severe weather alert</h3>
       <p>The name of a National Weather Service alert in force for your location, between two pulsing rails. View 2 gives the time it ends, or <span class="led">UNTIL FURTHER NOTICE</span>.</p>
-      <p>Red rails and red lettering mark an alert the Weather Service rates Severe or Extreme. Amber marks one rated Moderate or Minor, such as most advisories. Every kind of alert is shown: warnings, watches, advisories and statements. If several are in force, the board shows up to three, one after another.</p>
+      <p>Red rails and red lettering mark an alert the Weather Service rates Severe or Extreme. Amber marks one rated Moderate or Minor, such as most advisories. Every kind of alert is shown: warnings, watches, advisories and statements. If several are in force, the board shows up to three, one after another. The chime sounds only when a new warning, such as a Tornado Warning, first comes up. Watches, advisories and statements are shown without a chime.</p>
       <p class="when"><b>Needs:</b> a location in the United States. <b>Turn it off:</b> <span class="ui wrap">Severe weather alerts</span>, on the <span class="ui">Location</span> tab.</p>
     </div>
   </div>
@@ -979,7 +979,7 @@
     <li><b>One chime per event.</b> An alert that returns in later cycles does not chime again.</li>
     <li><b>Chimes are spaced out.</b> The same kind of chime sounds at most once a minute, and any two chimes are at least 10 seconds apart. An alert that arrives sooner than that shows without its chime.</li>
     <li><b>The ON AIR, QSO logged and Space weather alerts have no chime.</b></li>
-    <li><b>Chimes sound at night too.</b> The quiet hours on the <span class="ui">Display</span> tab dim the panel; they do not affect the speaker. To silence the speaker, turn <span class="ui wrap">Play chimes</span> off as described in <a class="xref short" href="#sec-chime-choose"></a>.</li>
+    <li><b>Chimes are silent at night, as supplied.</b> While <span class="ui wrap">Mute chimes during night hours</span> is On, no chime sounds from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, the hours when the panel dims. The alert screens still appear. <span class="ui">Test</span> and <span class="ui wrap">Test chime</span> still play. To hear chimes at night, turn the switch Off as described in <a class="xref short" href="#sec-chime-choose"></a>.</li>
   </ul>
 
   <h3 id="sec-volume" data-label="Set the chime volume">Set the chime volume</h3>
@@ -1002,13 +1002,14 @@
     <div>
       <p>Open the <span class="ui">Alerts</span> tab and scroll to <span class="ui">Chimes</span>.</p>
       <ol class="legend">
-        <li><span class="ui wrap">Play chimes</span> is the master switch. When it is Off, no chime sounds, regardless of the switches below it.</li>
+        <li><span class="ui wrap">Play chimes</span> is the master switch. When it is Off, no alert chime sounds, regardless of the switches below it. <span class="ui wrap">Test chime</span> still plays.</li>
         <li><span class="ui wrap">Chime volume</span> is the same setting as the slider at the top of the page. Here it takes effect when you tap <span class="ui">Save</span>.</li>
         <li><span class="ui wrap">Test chime</span> plays a chime at the volume the slider shows.</li>
+        <li><span class="ui wrap">Mute chimes during night hours</span>. On, as supplied, keeps every chime silent from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab. <span class="ui wrap">Test chime</span> still plays.</li>
         <li><span class="ui wrap">Chime when someone calls me</span> is the first of five switches, one for each kind of chime. The others, further down, are <span class="ui wrap">Chime for stations I watch</span>, <span class="ui wrap">Chime before a net</span>, <span class="ui wrap">Chime for severe weather</span> and <span class="ui wrap">Chime for a logbook goal</span>.</li>
       </ol>
       <p>Tap <span class="ui">Save</span> after changing a switch.</p>
-      <p><span class="ui wrap">Chime for stations I watch</span> covers the watched DX and POTA alerts. A watched station in the FT8 decodes list shows in purple but does not chime.</p>
+      <p><span class="ui wrap">Chime for stations I watch</span> covers the watched DX and POTA alerts. Watched WSJT-X decodes show in purple on the FT8 decodes screen without a chime. <span class="ui wrap">Chime for severe weather</span> sounds only for National Weather Service warnings, such as a Tornado Warning. Watches, advisories and statements are shown without a chime.</p>
     </div>
     <figure id="fig-alerts-chimes" class="shot">
       <img src="img/shots/alerts-chimes.png" alt="Alerts tab: chimes">
@@ -1056,13 +1057,12 @@
     <tbody>
       <tr><td>My call sign</td><td>Shown on the Clock screen and in the power-on greeting. Messages to this call in WSJT-X raise the Calling you alert.</td><td>W2MXL</td><td>3 to 10 characters: letters, digits and /</td></tr>
       <tr><td>Earlier call signs</td><td>Lit one after another in the power-on greeting, in the order listed, before the current call sign.</td><td>WN2MXL, WA2MXL</td><td>Up to 6 call signs</td></tr>
-      <tr><td>Licensed since</td><td>The power-on greeting shows the year, as in <span class="led">SINCE 1969</span>.</td><td>January 1, 1969</td><td>A date</td></tr>
-      <tr><td>My name</td><td>Stored, but no screen uses it at present.</td><td>Empty</td><td>Up to 24 characters</td></tr>
+      <tr><td>Licensed since</td><td>The day you were first licensed. The power-on greeting shows its year, as in <span class="led">SINCE 1969</span>. Only the year is shown.</td><td>January 1, 1969</td><td>A date</td></tr>
       <tr><td>Grid square</td><td>The board's location, used for weather, alerts, and sun and moon times, when <span class="ui">Latitude</span> and <span class="ui">Longitude</span> on the <span class="ui">Location</span> tab are empty.</td><td>Empty</td><td>4 or 6 characters, such as FN20 or FN20ab; or empty</td></tr>
       <tr><td>Time zone</td><td>The zone for local time on every screen. Daylight saving time is applied automatically.</td><td>Eastern (New York)</td><td>Eastern, Central, Mountain, Arizona, Pacific, Alaska, Hawaii, Atlantic (Halifax), United Kingdom, Central Europe, Sydney, UTC</td></tr>
       <tr><td>24-hour local time</td><td>On writes local time as 18:30. Off writes 6:30 PM. UTC is always written in 24-hour form.</td><td>Off</td><td>On, Off</td></tr>
       <tr><td>Big clock shows</td><td>Which time has the large digits on the Clock screen. The other time is shown smaller.</td><td>UTC (Zulu)</td><td>UTC (Zulu), Local time</td></tr>
-      <tr><td>Board name on my network</td><td>The name in the setup page address: <kbd>http://</kbd><i>name</i><kbd>.local</kbd>. If you change it, the address of the setup page changes with it.</td><td>w2mxl</td><td>1 to 24 characters: small letters, digits and dashes</td></tr>
+      <tr><td>Board name on my network</td><td>The setup page can be opened at <kbd>http://</kbd><i>name</i><kbd>.local</kbd>, where <i>name</i> is what you type here. The new name works as soon as you save. The name that your router lists for the board changes after the next restart.</td><td>w2mxl</td><td>1 to 24 characters: small letters, digits and dashes</td></tr>
     </tbody>
   </table>
 
@@ -1116,10 +1116,10 @@
     <tbody>
       <tr><td>Where the count comes from</td><td>The source of the total. Only <span class="ui wrap">Count it here (no account needed)</span> can be chosen. The two other choices are marked <span class="ui wrap">(coming later)</span> and cannot be selected.</td><td>Count it here</td><td>Count it here</td></tr>
       <tr><td>Add contacts WSJT-X logs</td><td>On adds one to the total each time WSJT-X logs a contact. The same call sign on the same band within 2 minutes is counted once.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Your QSO total today</td><td>The starting total. The board adds WSJT-X contacts to it. Saving a new number here replaces the board's running total with that number.</td><td>0</td><td>0 to 999,999</td></tr>
+      <tr><td>Your QSO total today</td><td>The starting total. The board adds WSJT-X contacts to it. Saving a new number here replaces the board's running total with that number. Restoring a backup file also sets it (see <a class="xref" href="#sec-task-backup"></a>).</td><td>0</td><td>0 to 999,999</td></tr>
       <tr><td>Confirmed so far (optional)</td><td>The confirmed count shown on view 2 of the Logbook total screen. The board does not change it.</td><td>0</td><td>0 to 999,999</td></tr>
       <tr><td>Show the confirmed count</td><td>On gives the Logbook total screen its second view, with the confirmed count.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Next big goal</td><td>The number the Logbook total screen counts toward. The Logbook milestone alert appears when a WSJT-X contact brings the total to a multiple of it.</td><td>10000</td><td>100 to 1,000,000</td></tr>
+      <tr><td>Next big goal</td><td>The Logbook total screen counts down to the next multiple of this number: with 10000, first to 10,000, then to 20,000. The Logbook milestone alert appears when a WSJT-X contact brings the total to a multiple of it, or past one.</td><td>10000</td><td>100 to 1,000,000</td></tr>
     </tbody>
   </table>
 
@@ -1227,7 +1227,7 @@
         <li><span class="ui wrap">Quiet hours start</span>. The time the panel changes to night brightness.</li>
         <li><span class="ui wrap">Quiet hours end</span>. The time the panel returns to daytime brightness.</li>
       </ol>
-      <p>The change between the two brightness levels takes 2 seconds. Quiet hours change the brightness only. They do not silence chimes and they do not change the rotation.</p>
+      <p>The change between the two brightness levels takes 2 seconds. Quiet hours change the brightness. They also silence the chimes while <span class="ui wrap">Mute chimes during night hours</span> (<span class="ui">Alerts</span> tab) is On, which is how it is supplied. They do not change the rotation.</p>
     </div>
     <figure id="fig-display" class="shot">
       <img src="img/shots/display-brightness.png" alt="Display tab: brightness and quiet hours">
@@ -1240,12 +1240,10 @@
     <tbody>
       <tr><td>Daytime brightness</td><td>The panel brightness outside quiet hours. 90 is the board's built-in upper limit.</td><td>90</td><td>1 to 90</td></tr>
       <tr><td>Night brightness</td><td>The panel brightness during quiet hours.</td><td>38</td><td>1 up to the daytime setting</td></tr>
-      <tr><td>Quiet hours start</td><td>The local time at which the panel dims to night brightness.</td><td>10:00 PM</td><td>A time of day</td></tr>
-      <tr><td>Quiet hours end</td><td>The local time at which the panel returns to daytime brightness. If start and end are the same time, the panel never dims.</td><td>7:00 AM</td><td>A time of day</td></tr>
+      <tr><td>Quiet hours start</td><td>The local time at which the panel dims to night brightness, and at which the chimes go silent while <span class="ui wrap">Mute chimes during night hours</span> is On.</td><td>10:00 PM</td><td>A time of day</td></tr>
+      <tr><td>Quiet hours end</td><td>The local time at which the panel returns to daytime brightness and the chimes can sound again. If start and end are the same time, the panel never dims.</td><td>7:00 AM</td><td>A time of day</td></tr>
       <tr><td>Clock style</td><td><span class="ui wrap">Call sign on top, time below</span>: the Clock screen shows the call sign in a bar above the time. <span class="ui wrap">Giant time, no call sign</span>: the time fills the panel.</td><td>Call sign on top, time below</td><td>The two choices named</td></tr>
-      <tr><td>Main text color</td><td>The color of the call sign on the Clock screen, in the power-on greeting and on the safe mode screen. No other text changes color.</td><td>Amber</td><td>Amber, Green, White</td></tr>
-      <tr><td>Scroll speed</td><td>No effect in this version of the software.</td><td>5</td><td>1 to 10</td></tr>
-      <tr><td>My own messages</td><td>No effect in this version of the software. The board has no screen that shows these messages.</td><td>Empty</td><td>Up to 8 messages of up to 64 characters</td></tr>
+      <tr><td>Call sign color</td><td>The color of your call sign on the Clock screen (<span class="ui wrap">Call sign on top, time below</span> style), in the power-on greeting and on the safe mode screen. All other text keeps its own colors.</td><td>Amber</td><td>Amber, Green, White</td></tr>
     </tbody>
   </table>
 
@@ -1256,14 +1254,15 @@
     <tbody>
       <tr><td>Geomagnetic storm alert at Kp</td><td>The Space weather alert appears when the planetary Kp index is at or above this number. 5 corresponds to NOAA level G1.</td><td>5</td><td>1 to 9</td></tr>
       <tr><td>Solar flare alert at class</td><td>The Space weather alert appears when the solar X-ray flux is at or above this flare class.</td><td>M (medium)</td><td>C (small, frequent); M (medium); X (large, rare)</td></tr>
-      <tr><td>Play chimes</td><td>The master switch for sound. Off silences every chime.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Play chimes</td><td>The master switch for sound. Off silences every alert chime, whatever the switches below say. <span class="ui wrap">Test chime</span> still plays.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Chime volume</td><td>The loudness of every chime. 0 is silent. This is the same setting as the slider at the top of the page.</td><td>50</td><td>0 to 100</td></tr>
       <tr><td>Hear it: Test chime</td><td>A button. It plays a chime at the volume the slider shows.</td><td>—</td><td>—</td></tr>
-      <tr><td>Chime when someone calls me</td><td>Sounds with the Calling you alert.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Chime for stations I watch</td><td>Sounds with the Watched DX and Watched POTA alerts.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Chime before a net</td><td>Sounds with the Net starting soon alert.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Chime for severe weather</td><td>Sounds once for each new National Weather Service alert of any kind.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Chime for a logbook goal</td><td>Sounds with the Logbook milestone alert.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Mute chimes during night hours</td><td>On keeps every chime silent from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, the hours when the panel dims. <span class="ui wrap">Test chime</span> still plays.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime when someone calls me</td><td>Sounds with the Calling you alert: WSJT-X decodes a station calling your call sign, or the call in <span class="ui wrap">Also alert me for this call</span>. It does not sound for the station you are already working.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime for stations I watch</td><td>Sounds with the Watched DX and Watched POTA alerts: a POTA spot that matches <span class="ui wrap">Parks and stations to watch (POTA)</span>, or a DX cluster spot that matches a watch list on the <span class="ui">Spots</span> tab or <span class="ui wrap">Stations to watch for</span> on the <span class="ui">WSJT-X</span> tab. Watched WSJT-X decodes are shown in purple without a chime.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime before a net</td><td>Sounds when the Net starting soon screen comes up (<span class="ui wrap">Warn me before a net (minutes)</span>, <span class="ui">Nets</span> tab).</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime for severe weather</td><td>Sounds once when a new National Weather Service warning, such as a Tornado Warning, first comes up on the board. Watches, advisories and statements are shown without a chime.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime for a logbook goal</td><td>Sounds when a contact that WSJT-X logs brings your QSO total to a multiple of <span class="ui wrap">Next big goal</span> (<span class="ui">Logbook</span> tab), or past one.</td><td>On</td><td>On, Off</td></tr>
     </tbody>
   </table>
 
@@ -1310,7 +1309,7 @@
     <li>Open the <span class="ui">Display</span> tab. <a class="xref cap" href="#fig-display"></a> shows the controls.</li>
     <li>Drag <span class="ui wrap">Daytime brightness</span> to the level you want, from 1 to 90.</li>
     <li>Drag <span class="ui wrap">Night brightness</span> to the level for quiet hours. It cannot be set higher than the daytime level.</li>
-    <li>Set <span class="ui wrap">Quiet hours start</span> and <span class="ui wrap">Quiet hours end</span> to the times the panel should dim and return. To keep one brightness all day, set both to the same time.</li>
+    <li>Set <span class="ui wrap">Quiet hours start</span> and <span class="ui wrap">Quiet hours end</span> to the times the panel should dim and return. To keep one brightness all day, set both to the same time. While <span class="ui wrap">Mute chimes during night hours</span> is On, the same hours also silence the chimes.</li>
     <li>Tap <span class="ui">Save</span>.
       <p class="result">The panel changes to the new brightness within 2 seconds.</p>
     </li>
@@ -1597,16 +1596,17 @@
     <li>Check the number beside the slider. At 0 the board is silent. Drag the slider to 50 and tap <span class="ui">Test</span>.</li>
     <li>If the row shows <span class="ui wrap">Chimes are off (Alerts tab)</span>, open the <span class="ui">Alerts</span> tab, turn <span class="ui wrap">Play chimes</span> On and tap <span class="ui">Save</span>.</li>
     <li>If the row shows <span class="ui wrap">Speaker not working — check it is plugged in</span>, or the test is silent at a volume of 50, check that the speaker's plug is pushed fully into its socket on the controller (<a class="xref" href="#fig-hardware"></a>, item <span class="c">7</span>).</li>
-    <li>If the test plays but an alert is silent, open the <span class="ui">Alerts</span> tab and check the switch for that kind of chime. Then open the <span class="ui">Screens</span> tab and check that the alert screen is not <span class="ui">Skipped</span>.</li>
+    <li>If the test plays but an alert is silent, check the time. From <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, no chime sounds while <span class="ui wrap">Mute chimes during night hours</span> on the <span class="ui">Alerts</span> tab is On.</li>
+    <li>Open the <span class="ui">Alerts</span> tab and check the switch for that kind of chime. Then open the <span class="ui">Screens</span> tab and check that the alert screen is not <span class="ui">Skipped</span>.</li>
   </ol>
-  <p>The ON AIR, QSO logged and Space weather alerts have no chime. The board also leaves out a chime that would follow another within 10 seconds, or one of the same kind within a minute.</p>
+  <p>The ON AIR, QSO logged and Space weather alerts have no chime. Watches, advisories and statements for severe weather have none either. The board also leaves out a chime that would follow another within 10 seconds, or one of the same kind within a minute.</p>
 
   <h2 id="sec-t-alerts">An alert appears too often</h2>
   <table class="trouble keep" id="tab-t-alerts">
     <caption><span class="tabnum"></span> Reducing alerts</caption>
     <thead><tr><th>Alert</th><th>Why it repeats</th><th>What to do</th></tr></thead>
     <tbody>
-      <tr><td>Severe weather alert</td><td>It returns once in each pass through the rotation until the alert expires. Advisories and statements are shown as well as warnings.</td><td>To stop all weather alerts, turn <span class="ui wrap">Severe weather alerts</span> off on the <span class="ui">Location</span> tab. To keep the screen and stop the sound, turn off <span class="ui wrap">Chime for severe weather</span> on the <span class="ui">Alerts</span> tab.</td></tr>
+      <tr><td>Severe weather alert</td><td>It returns once in each pass through the rotation until the alert expires. Advisories and statements are shown as well as warnings.</td><td>To stop all weather alerts, turn <span class="ui wrap">Severe weather alerts</span> off on the <span class="ui">Location</span> tab. To keep the screen and stop the sound, turn off <span class="ui wrap">Chime for severe weather</span> on the <span class="ui">Alerts</span> tab. Only warnings sound a chime.</td></tr>
       <tr><td>Space weather alert</td><td>The Kp index or the X-ray flux is at or above the level set.</td><td>Raise <span class="ui wrap">Geomagnetic storm alert at Kp</span> or <span class="ui wrap">Solar flare alert at class</span> on the <span class="ui">Alerts</span> tab.</td></tr>
       <tr><td>Watched DX or POTA</td><td>A watch-list entry matches many spots. A short prefix such as K matches every call sign that begins with it.</td><td>Remove or lengthen the entry on the <span class="ui">Spots</span> tab.</td></tr>
       <tr><td>Net starting soon</td><td>It returns once in each pass through the rotation during the warning time.</td><td>Reduce <span class="ui wrap">Warn me before a net (minutes)</span> on the <span class="ui">Nets</span> tab.</td></tr>
@@ -1693,9 +1693,7 @@
   <h1>Coming later</h1>
   <p>The features below are planned and are not in the software this manual describes. Some of their controls are already on the setup page.</p>
   <ul>
-    <li><b>Automatic software updates.</b> The <span class="ui wrap">Software</span> part of the <span class="ui">System</span> tab and the <span class="led">UPDATING</span> screen are in place. The builder will confirm when updates begin.</li>
-    <li><b>Quiet hours that also silence chimes.</b> At present quiet hours dim the panel only.</li>
-    <li><b>Color themes and scrolling messages.</b> <span class="ui wrap">Scroll speed</span> and <span class="ui wrap">My own messages</span> on the <span class="ui">Display</span> tab have no effect at present.</li>
+    <li><b>Scrolling messages of your own.</b> The board does not show them at present, and the setup page has no setting for them.</li>
     <li><b>An anniversary screen</b> based on <span class="ui wrap">Licensed since</span>.</li>
     <li><b>A logbook total read from QRZ or LoTW.</b> Both are marked <span class="ui wrap">(coming later)</span> on the <span class="ui">Logbook</span> tab.</li>
   </ul>
