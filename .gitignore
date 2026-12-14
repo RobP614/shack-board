@@ -19,3 +19,7 @@ firmware/webdev/dist/
 firmware/src/hal/webassets_gen.h
 firmware/src/hal/webassets_gen.cpp
 .claude/worktrees/
+
+# user manual build (tools/manual/build.sh)
+tools/manual/.venv/
+tools/manual/.out/
