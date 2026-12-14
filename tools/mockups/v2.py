@@ -857,6 +857,11 @@ def phase5_fit_tests():
             cv = custom_text(line, off)[0][1]
             assert_fits(cv, f"custom {line[:10]} +{off}")
             assert check_bold.check_frame(cv.img) == [], f"custom text {line!r} at {off}"
+    assert anniversary_years(1969, 2029) == 60 and anniversary_years(1969, 2026) is None
+    assert anniversary_years(1980, 2025) is None and anniversary_years(1919, 2029) == 110
+    for y, since in (("50", "1979"), ("60", "1969"), ("100", "1929"), ("110", "1919")):
+        assert tw(y, B12) + 3 + tw("YEARS") <= 62, y
+        for suf, cv, _ in anniversary(y, since): assert_fits(cv, f"anniversary {y}{suf}")
     assert custom_line_ms("73 TO ALL") == 4000 and custom_line_ms("73 DE W2MXL") == 4000 and custom_line_ms(CUSTOM_LONG, 5) <= 3000 + 20000
 
 def phase4_fit_tests():
@@ -952,6 +957,26 @@ def custom_scroll(line=CUSTOM_LONG, primary=AMB):
     end = tw(custom_clean(line)) - 62
     return [(suf, custom_text(line, off, primary)[0][1], 0) for suf, off in (('', 0), ('_mid', end // 2), ('_end', end))]
 
+# ---- anniversary (tier 1 once, then ambient for the day): on the anniversary of station.licensedDate when the years
+# licensed are a multiple of 5 and at least 50 (1969 -> 2029: 60). The value grid of the clock: a yellow 35 % bar with
+# SINCE <year> (as the boot screen), the years in B12 (yellow, the milestone's celebration color) with YEARS beside it,
+# LICENSED in the theme color below. The bar pulses for the 10 s of the alert, never the text.
+def anniversary(years="60", since="1969", primary=AMB):
+    pages = []
+    for suf, on in (('', True), ('_dim', False)):
+        cv = Canvas(); bar(cv, YEL35 if on else pct35(YEL35)); ctext(cv, "SINCE " + since, ROW[0], WHT)
+        w = tw(years, B12) + 3 + tw("YEARS"); x = (W - w) // 2
+        x = cv.text(years, x, VAL_Y, YEL, B12) + 2
+        cv.text("YEARS", x, VAL_Y + 4, WHT)
+        ctext(cv, "LICENSED", SUB_Y, primary)
+        pages.append((suf, cv, 600 if on else 400))
+    return pages
+
+def anniversary_years(licensed_year, year):
+    """Years to celebrate in `year` (on the day), or None: a multiple of 5, at least 50."""
+    n = year - licensed_year
+    return n if n >= 50 and n % 5 == 0 else None
+
 # ---- display.theme: the primary text color. Amber by default; every amber text item that is not an alert level takes
 # the theme color: the call sign (clock, boot, safe mode), frequencies (ON AIR, POTA, DX, nets and their alert
 # versions), the SET label (sun and moon), QSOS (logbook), the compact decodes header. Alert colors (red, yellow,
@@ -968,7 +993,8 @@ def themed_screens(primary):
             ('pota', pota(primary=primary)), ('pota_watch', pota_watch(primary=primary)),
             ('dx_spot', dx_spot(primary=primary)), ('dx_watch', dx_watch(primary=primary)),
             ('net', net(primary=primary)), ('net_soon', net_soon(primary=primary)), ('logbook', logbook(primary=primary)),
-            ('custom_text', custom_text(primary=primary)), ('custom_scroll', custom_scroll(primary=primary))]
+            ('custom_text', custom_text(primary=primary)), ('custom_scroll', custom_scroll(primary=primary)),
+            ('anniversary', anniversary(primary=primary))]
 
 def night(img, level=38, day=90):
     """Rough picture of the panel at the night brightness: every channel scaled by level / day (PWM is linear in
@@ -1028,6 +1054,7 @@ def all_screens():
         # Phase 5
         ('custom_text', custom_text(), None, 'phase 5 [3]: own message that fits: still'),
         ('custom_scroll', custom_scroll(), None, 'phase 5 [3]: own message that scrolls: start, middle, end'),
+        ('anniversary', anniversary(), None, 'phase 5 [1 then 3]: license anniversary (60 years in 2029)'),
     ]
 GIF_ORDER = {'boot': ['_f0', '_f1', '', '_end']}
 NO_BOLD_CHECK = {'decodes_compact', 'testcard'}

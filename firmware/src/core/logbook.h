@@ -41,6 +41,13 @@ class Logbook {
   // reached). Runtime only: a reboot never re-raises it. 0 = never.
   uint32_t milestoneSeq = 0, milestoneValue = 0;
 
+  // The license anniversary alert (screens/anniversary.cpp) was shown in this local year: not again after a restart.
+  int anniversaryYear() const { return anniversaryYear_; }
+  void setAnniversaryYear(int y) {
+    if (y != anniversaryYear_) dirty_ = true;
+    anniversaryYear_ = y;
+  }
+
   // Persistence: dirty() after any change; the HAL writes toJson() and calls clearDirty().
   bool dirty() const { return dirty_; }
   void clearDirty() { dirty_ = false; }
@@ -55,6 +62,7 @@ class Logbook {
 
  private:
   uint32_t added_ = 0, lastMilestone_ = 0;
+  int anniversaryYear_ = 0;
   // "CALL|BAND|epochS", oldest first, at most LOGBOOK_RECENT
   std::vector<std::string> recent_;
   bool dirty_ = false;

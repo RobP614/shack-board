@@ -450,3 +450,10 @@ default), logbook.
   cut glyph and the edge columns stay dark: every scroll offset passes the bold and edge checks. Upper case; & becomes
   AND; characters B8 lacks (and `*`, the degree block) are left out. The screen stays for one pass of every line, even
   past its dwell (`ScreenDef::minMs`).
+- **License anniversary (`anniversary`; v2.py `anniversary`).** The value grid: a yellow 35 % bar with SINCE <year> in
+  white (as the boot screen), the years in B12 yellow (the milestone's celebration color) with YEARS in white beside
+  them, LICENSED in the theme color. 110 YEARS is the widest case and fits. Shown on the anniversary of
+  `station.licensedDate` (local date in `station.tz`; 29 February -> 28 February in other years) when the years are a
+  multiple of 5 and at least 50. Ambient tier with `ScreenDef::alertNow`: once that day it interrupts like a tier-1
+  alert for its dwell (bar pulsing, milestone chime), the year kept in `/logbook.json` so a restart does not repeat it;
+  then it is an ordinary ambient screen until midnight (steady bar). Quiet hours hold it until they end.

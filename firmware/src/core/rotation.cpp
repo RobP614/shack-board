@@ -41,7 +41,9 @@ uint32_t Rotation::alertMask(const ScreenCtx &probe) const {
   const ScreenDef *const *all = allScreens(n);
   uint32_t m = 0;
   for (size_t i = 0; i < n && i < 32; i++)
-    if (all[i]->tier == Tier::Alert && !all[i]->holds && inPlaylist(all[i], probe)) m |= 1u << i;
+    if (((all[i]->tier == Tier::Alert && !all[i]->holds) || (all[i]->alertNow && all[i]->alertNow(probe))) &&
+        inPlaylist(all[i], probe))
+      m |= 1u << i;
   return m;
 }
 
@@ -101,7 +103,9 @@ void Rotation::resume(uint32_t nowMs, const ScreenCtx &probe) {
     turn_ = pausedTurn_;
     return;
   }
+  const ScreenDef *was = cur_;   // the interrupt that just ended
   cur_ = next(probe, p);
+  if (cur_ == was) cur_ = next(probe, cur_);   // an interrupting playlist screen (anniversary): not twice in a row
   newTurn(nowMs);
 }
 

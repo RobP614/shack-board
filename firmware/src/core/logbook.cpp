@@ -95,6 +95,7 @@ std::string Logbook::toJson() const {
   d["v"] = 1;
   d["wsjtxAdded"] = added_;
   d["lastMilestone"] = lastMilestone_;
+  if (anniversaryYear_) d["anniversaryShown"] = anniversaryYear_;
   JsonArray a = d["recent"].to<JsonArray>();
   for (const std::string &r : recent_) a.add(r);
   std::string out;
@@ -104,6 +105,7 @@ std::string Logbook::toJson() const {
 
 void Logbook::reset() {
   added_ = lastMilestone_ = 0;
+  anniversaryYear_ = 0;
   recent_.clear();
   dirty_ = false;
 }
@@ -118,6 +120,8 @@ bool Logbook::fromJson(const char *json, size_t n) {
   if (added > 1000000000u) return false;
   added_ = added;
   lastMilestone_ = l | 0u;
+  JsonVariantConst an = d["anniversaryShown"];
+  if (an.is<int>() && an.as<int>() >= 1900 && an.as<int>() <= 9999) anniversaryYear_ = an.as<int>();
   JsonArrayConst r = d["recent"];
   for (JsonVariantConst v : r) {
     const char *s = v | "";

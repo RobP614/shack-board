@@ -30,6 +30,22 @@ int netDefsFrom(const Settings &s, NetDef *out, int max) {
   return n;
 }
 
+int anniversaryYearsOn(const Settings &s, int y, int m, int d) {
+  int ly, lm, ld;
+  if (!parseDate(s.licensedDate.c_str(), ly, lm, ld)) return 0;
+  const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+  if (lm == 2 && ld == 29 && !leap) ld = 28;   // licensed on 29 February: 28 February in other years
+  const int n = y - ly;
+  return m == lm && d == ld && n >= 50 && n % 5 == 0 ? n : 0;
+}
+
+int anniversaryYearsAt(const Settings &s, bool haveTime, int64_t epoch, int *localYear) {
+  if (!haveTime) return 0;
+  const LocalTime t = tzLocal(s.tzRule, epoch);
+  if (localYear) *localYear = t.year;
+  return anniversaryYearsOn(s, t.year, t.month, t.day);
+}
+
 bool parseUtcStamp(const char *s, int64_t &out) {
   int y, mo, d, h, mi;
   char z = 0;
@@ -117,6 +133,19 @@ void eventsUpdate(DataStore &d, const Settings &s, const Clock &now, uint32_t no
     }
   }
 
+  int year = 0;
+  ev.anniversaryYears = anniversaryYearsAt(s, now.valid(), t, &year);
+  AnniversaryAlert &an = ev.anniversary;
+  if (!ev.anniversaryYears) {
+    an = AnniversaryAlert();
+  } else if (an.year != year) {   // a new anniversary day: once, unless shown before a restart
+    an = AnniversaryAlert();
+    an.year = year;
+    an.active = lb.anniversaryYear() != year;
+  } else if (an.active && an.shown && nowMs - an.shownMs >= alertShowMs(SCREEN_ANNIVERSARY, c)) {
+    an.active = false;
+  }
+
   MilestoneAlert &m = ev.milestone;
   if (lb.milestoneSeq != m.seq) {
     m = MilestoneAlert();
@@ -183,6 +212,8 @@ void eventsShown(DataStore &d, const ScreenPick &p, const ScreenCtx &c) {
     firstShown(ev.netSoon, ChimeKind::Net, c);
   } else if (def == &SCREEN_MILESTONE) {
     firstShown(ev.milestone, ChimeKind::Milestone, c);
+  } else if (def == &SCREEN_ANNIVERSARY) {
+    firstShown(ev.anniversary, ChimeKind::Milestone, c);   // only while it is the alert (active, not yet shown)
   } else if (def == &SCREEN_DECODE_CALL) {
     const uint32_t seq = d.wsjtx.callingSeq;
     if (seq && seq != ev.chimedCallingSeq) {

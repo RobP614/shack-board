@@ -1093,6 +1093,114 @@ static void test_custom_text_settings_migrate() {
   }
 }
 
+// ---------------------------------------------------------------- Phase 5: license anniversary
+static void test_anniversary_mockups_and_dates() {
+  const struct {
+    int years, since;
+    uint32_t primary;
+    const uint8_t *bright, *dim;
+    const char *name;
+  } draws[] = {{60, 1969, COLOR_AMBER, EXPECTED_anniversary, EXPECTED_anniversary_dim, "anniversary 60"},
+               {50, 1979, COLOR_AMBER, EXPECTED_anniversary_50, EXPECTED_anniversary_50_dim, "anniversary 50"},
+               {110, 1919, COLOR_AMBER, EXPECTED_anniversary_110, EXPECTED_anniversary_110_dim, "anniversary 110"},
+               {60, 1969, COLOR_GREEN, EXPECTED_theme_green_anniversary, EXPECTED_theme_green_anniversary_dim,
+                "anniversary green"},
+               {60, 1969, COLOR_WHITE, EXPECTED_theme_white_anniversary, EXPECTED_theme_white_anniversary_dim,
+                "anniversary white"}};
+  for (const auto &k : draws) {
+    Frame f;
+    drawAnniversary(f, k.years, k.since, k.primary, true);
+    assertFrameEquals(k.bright, f, k.name);
+    assertBold(f, k.name);
+    drawAnniversary(f, k.years, k.since, k.primary, false);
+    assertFrameEquals(k.dim, f, k.name);
+  }
+  // which days: the month and day of station.licensedDate, years a multiple of 5 and at least 50
+  const Settings s = settingsWith("{\"station\":{\"licensedDate\":\"1969-03-15\"}}");
+  TEST_ASSERT_EQUAL(60, anniversaryYearsOn(s, 2029, 3, 15));
+  TEST_ASSERT_EQUAL(50, anniversaryYearsOn(s, 2019, 3, 15));
+  TEST_ASSERT_EQUAL(55, anniversaryYearsOn(s, 2024, 3, 15));
+  TEST_ASSERT_EQUAL(0, anniversaryYearsOn(s, 2026, 3, 15));   // 57
+  TEST_ASSERT_EQUAL(0, anniversaryYearsOn(s, 2014, 3, 15));   // 45
+  TEST_ASSERT_EQUAL(0, anniversaryYearsOn(s, 2029, 3, 16));
+  TEST_ASSERT_EQUAL(0, anniversaryYearsOn(s, 2029, 3, 14));
+  const Settings leap = settingsWith("{\"station\":{\"licensedDate\":\"1972-02-29\"}}");
+  TEST_ASSERT_EQUAL(50, anniversaryYearsOn(leap, 2022, 2, 28));   // not a leap year: 28 February
+  TEST_ASSERT_EQUAL(0, anniversaryYearsOn(leap, 2022, 3, 1));
+  TEST_ASSERT_EQUAL(60, anniversaryYearsOn(leap, 2032, 2, 29));
+  TEST_ASSERT_EQUAL(0, anniversaryYearsOn(leap, 2032, 2, 28));    // a leap year: the 29th only
+  // the local date in station.tz, not UTC
+  const int64_t day = daysFromCivil(2029, 3, 15) * 86400;   // 2029-03-15 00:00 UTC; EDT is UTC-4
+  int y = 0;
+  TEST_ASSERT_EQUAL(60, anniversaryYearsAt(s, true, day + 4 * 3600, &y));        // 00:00 EDT
+  TEST_ASSERT_EQUAL(2029, y);
+  TEST_ASSERT_EQUAL(60, anniversaryYearsAt(s, true, day + 27 * 3600 + 3599, &y));   // 23:59:59 EDT
+  TEST_ASSERT_EQUAL(0, anniversaryYearsAt(s, true, day + 4 * 3600 - 1, &y));     // 23:59:59 on the 14th
+  TEST_ASSERT_EQUAL(0, anniversaryYearsAt(s, true, day + 28 * 3600, &y));        // the 16th
+  TEST_ASSERT_EQUAL(0, anniversaryYearsAt(s, false, day + 12 * 3600, &y));       // no clock
+  const Settings utc = settingsWith("{\"station\":{\"licensedDate\":\"1969-03-15\",\"tz\":\"UTC\"}}");
+  TEST_ASSERT_EQUAL(60, anniversaryYearsAt(utc, true, day + 3600, &y));
+}
+
+static int countId(Board &b, const char *id, uint32_t from, uint32_t to, uint32_t step = 500) {
+  int n = 0;
+  for (uint32_t ms = from; ms < to; ms += step) n += b.at(ms) == id;
+  return n;
+}
+
+static void test_anniversary_alert_once_then_ambient() {
+  const char *cfg = "{\"station\":{\"licensedDate\":\"1969-03-15\"}}";
+  const int64_t t0 = daysFromCivil(2029, 3, 15) * 86400 + 10 * 3600 + 59 * 60;   // 06:59 EDT: quiet hours
+  chimes.clear();
+  Board b(cfg, t0);
+  // quiet hours: raised, but the clock alone until 07:00
+  TEST_ASSERT_EQUAL_STRING("clock", b.at(0).c_str());
+  TEST_ASSERT_EQUAL(60, b.app.data.ev.anniversaryYears);
+  TEST_ASSERT_TRUE(b.app.data.ev.anniversary.active);
+  TEST_ASSERT_EQUAL(0, countId(b, "anniversary", 500, 60000));
+  // 07:00: the alert, with the milestone chime and the pulsing bar; the year is kept for a restart
+  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(60000).c_str());
+  assertFrameEquals(EXPECTED_anniversary, b.app.frame, "anniversary alert, bright");
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Milestone));
+  TEST_ASSERT_EQUAL(2029, b.app.logbook.anniversaryYear());
+  TEST_ASSERT_TRUE(b.app.logbook.dirty());
+  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(60700).c_str());
+  assertFrameEquals(EXPECTED_anniversary_dim, b.app.frame, "anniversary alert, dim");
+  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(69999).c_str());
+  TEST_ASSERT_TRUE(b.at(70000) != "anniversary");   // its 10 s are over (not straight back as an ambient turn)
+  TEST_ASSERT_FALSE(b.app.data.ev.anniversary.active);
+  // the rest of the day: an ambient screen in the rotation, steady bar, no chime
+  uint32_t ms = 70000;
+  while (b.at(ms) != "anniversary" && ms < 600000) ms += 500;
+  TEST_ASSERT_EQUAL_STRING("anniversary", b.app.screenId().c_str());
+  b.at(ms + 700);
+  assertFrameEquals(EXPECTED_anniversary, b.app.frame, "anniversary ambient, steady");
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Milestone));
+  // a restart the same day: /logbook.json says it was shown, so no alert; still in the rotation
+  Logbook saved;
+  TEST_ASSERT_TRUE(saved.fromJson(b.app.logbook.toJson().c_str(), b.app.logbook.toJson().size()));
+  TEST_ASSERT_EQUAL(2029, saved.anniversaryYear());
+  Board r(cfg, t0 + 3600);
+  TEST_ASSERT_TRUE(r.app.logbook.fromJson(b.app.logbook.toJson().c_str(), b.app.logbook.toJson().size()));
+  TEST_ASSERT_TRUE(r.at(0) != "anniversary");
+  TEST_ASSERT_FALSE(r.app.data.ev.anniversary.active);
+  TEST_ASSERT_TRUE(countId(r, "anniversary", 500, 600000) > 0);
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Milestone));
+  // the next day: gone
+  Board n(cfg, t0 + 86400);
+  TEST_ASSERT_EQUAL(0, countId(n, "anniversary", 0, 600000));
+  TEST_ASSERT_EQUAL(0, n.app.data.ev.anniversaryYears);
+  // a year that is not a multiple of 5: nothing
+  Board o(cfg, daysFromCivil(2027, 3, 15) * 86400 + 16 * 3600);
+  TEST_ASSERT_EQUAL(0, countId(o, "anniversary", 0, 600000));
+  // an older logbook.json (no anniversaryShown) still loads
+  Logbook old;
+  const char oldJson[] = "{\"v\":1,\"wsjtxAdded\":3,\"lastMilestone\":0,\"recent\":[]}";
+  TEST_ASSERT_TRUE(old.fromJson(oldJson, strlen(oldJson)));
+  TEST_ASSERT_EQUAL(0, old.anniversaryYear());
+  TEST_ASSERT_EQUAL(3, (int)old.wsjtxAdded());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_spot_mockups);
@@ -1113,5 +1221,7 @@ int main() {
   RUN_TEST(test_custom_text_mockups);
   RUN_TEST(test_custom_text_timing_and_rotation);
   RUN_TEST(test_custom_text_settings_migrate);
+  RUN_TEST(test_anniversary_mockups_and_dates);
+  RUN_TEST(test_anniversary_alert_once_then_ambient);
   return UNITY_END();
 }

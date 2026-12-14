@@ -12,7 +12,7 @@ static const ScreenDef *const SCREENS[] = {
     &SCREEN_NIGHT_SKY,  &SCREEN_BANDS,    &SCREEN_SEVERE,     &SCREEN_SPACE,       &SCREEN_ONAIR,    &SCREEN_DECODES,
     &SCREEN_DECODE_CALL, &SCREEN_LOGGED,  &SCREEN_NET_SOON,   &SCREEN_DX_WATCH,    &SCREEN_POTA_WATCH, &SCREEN_MILESTONE,
     &SCREEN_POTA,       &SCREEN_DX_SPOT,  &SCREEN_NET,        &SCREEN_CONTEST,     &SCREEN_LOGBOOK,
-    &SCREEN_CUSTOM_TEXT};
+    &SCREEN_CUSTOM_TEXT, &SCREEN_ANNIVERSARY};
 static_assert(sizeof(SCREENS) / sizeof(SCREENS[0]) <= 32, "Rotation keeps alerts in a 32-bit mask");
 
 const ScreenDef *const *allScreens(size_t &n) {

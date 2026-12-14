@@ -48,7 +48,7 @@ MOCKUPS = {"clock": v2.clock, "clock_big": v2.clock_big, "boot": v2.boot, "weath
            "pota": v2.pota, "pota_watch": v2.pota_watch, "dx_spot": v2.dx_spot, "dx_watch": v2.dx_watch, "net": v2.net,
            "net_soon": v2.net_soon, "contest": v2.contest, "milestone": v2.milestone, "logbook": v2.logbook,
            # Phase 5
-           "custom_text": v2.custom_text, "custom_scroll": v2.custom_scroll}
+           "custom_text": v2.custom_text, "custom_scroll": v2.custom_scroll, "anniversary": v2.anniversary}
 for name, fn in MOCKUPS.items():
     pages = fn()
     for suf, cv, _ in pages:
@@ -105,6 +105,10 @@ one("custom_amp", v2.custom_text("Q&A at 7:30 pm*")[0][1])
 one("custom_scroll_1", v2.custom_text(v2.CUSTOM_LONG, 1)[0][1])
 one("custom_scroll_7", v2.custom_text(v2.CUSTOM_LONG, 7)[0][1])
 one("custom_63_end", v2.custom_text("73 DE W2MXL", 1)[0][1])
+
+# ---- anniversary (Phase 5): 50 years, and 110 (the widest) ----
+add("anniversary_50", v2.anniversary("50", "1979"))
+add("anniversary_110", v2.anniversary("110", "1919"))
 
 # ---- clock: settings and clock variants (2026-12-07 21:34 UTC = 4:34 PM EST) ----
 one("clock_24h", v2.clock(local="16:34 EST")[0][1])

@@ -116,6 +116,7 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
     return;
   }
   eventsShown(data, p, ctx);   // new spot turn; an alert's first frame on the panel starts its time and plays its chime
+  if (data.ev.anniversary.shown) logbook.setAnniversaryYear(data.ev.anniversary.year);   // not again after a restart
   p.def->render(frame, ctx);
   screenId_ = p.def->id;
 }

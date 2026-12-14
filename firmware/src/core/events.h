@@ -27,6 +27,14 @@ struct MilestoneAlert {
   uint32_t seq = 0;     // Logbook::milestoneSeq it came from
 };
 
+// The license anniversary (screens/anniversary.cpp): raised once on the day, unless /logbook.json says this year's was
+// already shown; it waits (quiet hours, other alerts) until the day ends.
+struct AnniversaryAlert {
+  bool active = false, shown = false;
+  uint32_t shownMs = 0;
+  int year = 0;   // local calendar year of the anniversary (2029)
+};
+
 constexpr uint32_t MILESTONE_MAX_WAIT_MS = 3600UL * 1000;   // a milestone not shown within an hour (screen off) lapses
 constexpr int NETS_MAX = 8;            // schema nets.list maxItems
 constexpr int OWN_CONTESTS_MAX = 8;    // schema contests.own maxItems
@@ -38,6 +46,8 @@ struct BoardEvents {
   NetAlert netSoon;
   KeyRing netAlerted;               // net occurrences already announced
   MilestoneAlert milestone;
+  AnniversaryAlert anniversary;
+  int anniversaryYears = 0;         // today is the anniversary: years licensed (60); else 0
   LogbookInfo logbook;              // Logbook::info() at the last tick
   uint32_t chimedCallingSeq = 0;    // CALLING YOU occurrence (WsjtxState::callingSeq) already chimed
   KeyRing severeChimed;             // severe weather alerts (event + onset) already chimed
@@ -64,5 +74,10 @@ int contestDefsFrom(const Settings &s, ContestDef *out, int max);
 // statement. Only warnings chime (alerts.chimeSevere); every alert still shows on the severe screen.
 struct WxAlert;
 bool alertIsWarning(const WxAlert &a);
+// Years licensed to celebrate on local date y-m-d: a multiple of 5 and at least 50, on the month and day of
+// station.licensedDate (29 February: 28 February in other years); else 0.
+int anniversaryYearsOn(const Settings &s, int y, int m, int d);
+// The same for the local date at `epoch` (station.tz); 0 without a valid time.
+int anniversaryYearsAt(const Settings &s, bool haveTime, int64_t epoch, int *localYear = nullptr);
 // "2027-02-06T18:00Z" -> epoch s; false if malformed.
 bool parseUtcStamp(const char *s, int64_t &out);

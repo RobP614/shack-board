@@ -281,6 +281,9 @@ struct CustomView {
 bool buildCustomText(const ScreenCtx &c, CustomView &v);   // the line and offset at c.msInScreen
 void drawCustomText(Frame &f, const CustomView &v);
 
+// ---- anniversary (Phase 5; v2.py anniversary): SINCE <year> on a yellow bar, <years> YEARS, LICENSED ----
+void drawAnniversary(Frame &f, int years, int sinceYear, uint32_t primary, bool bright);
+
 // ---- the hardware test card (v2.py testcard) ----
 void drawTestCard(Frame &f, int page);   // page 1..3 of v2.py testcard (0 = the first-light pattern)
 

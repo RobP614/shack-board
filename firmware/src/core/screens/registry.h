@@ -47,6 +47,9 @@ struct ScreenDef {
   // Optional: the least time the screen needs on the panel (custom_text: one pass of every line). The rotation keeps it
   // up for max(its dwell over its pages, this). nullptr = no minimum.
   uint32_t (*minMs)(const ScreenCtx &) = nullptr;
+  // Optional, for a non-alert screen that is sometimes news (anniversary: once on the day): while this returns true
+  // the screen interrupts like a tier-1 alert (when it is also in the playlist), for its dwell. nullptr = never.
+  bool (*alertNow)(const ScreenCtx &) = nullptr;   // not "interrupts": that is an Arduino macro
 };
 
 // Paging (docs/LEGIBILITY.md section 3): a screen's pages split its dwell evenly, at least PAGE_MIN_MS each, so a
@@ -95,6 +98,8 @@ extern const ScreenDef SCREEN_CONTEST;
 extern const ScreenDef SCREEN_LOGBOOK;
 // Phase 5: Dad's own lines (ambient).
 extern const ScreenDef SCREEN_CUSTOM_TEXT;
+// Phase 5: the license anniversary (ambient; interrupts once on the day).
+extern const ScreenDef SCREEN_ANNIVERSARY;
 
 // Boot sequence timing (v2.py boot(): 900 ms per call, then boot_end for 2.5 s).
 int bootStageCount(const Settings &s);                    // prevCalls + call

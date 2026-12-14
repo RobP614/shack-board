@@ -5,7 +5,7 @@
     "prevCalls": {"label": "Earlier call signs", "type": "calls", "default": ["WN2MXL", "WA2MXL"], "maxItems": 6, "itemMaxLen": 10,
       "help": "Your old calls, in order. The board lights them up one after another at power-on. Up to 6."},
     "licensedDate": {"label": "Licensed since", "type": "date", "default": "1969-01-01",
-      "help": "The day you were first licensed. The power-on greeting shows its year, as in SINCE 1969. Only the year is shown."},
+      "help": "The day you were first licensed. The power-on greeting shows its year, as in SINCE 1969. On the anniversary of this date, in years when the years licensed are a multiple of 5 and at least 50 (50, 55, 60 and so on), the board shows the License anniversary screen: SINCE 1969, 60 YEARS, LICENSED. It comes up once that day like an alert, for its seconds on screen (Screens tab), with the Chime for a logbook goal sound (Alerts tab), and then stays in the rotation until midnight. During quiet hours (Display tab) it waits until they end. If you were licensed on 29 February, it comes on 28 February in years that are not leap years."},
     "name": {"label": "My name", "type": "string", "default": "", "maxLen": 24, "hidden": true,
       "help": "Kept for a later update. Not shown on the board yet."},
     "grid": {"label": "Grid square", "type": "string", "default": "", "maxLen": 6, "upper": true, "pattern": "^([A-Z]{2}[0-9]{2}([A-Z]{2})?)?$", "placeholder": "FN20",
@@ -137,7 +137,7 @@
     "chimeWatch": {"label": "Chime for stations I watch", "type": "bool", "default": true, "help": "Sounds when a POTA spot matches Parks and stations to watch (POTA), or a DX cluster spot matches DX stations to watch for or DX countries to watch for (Spots tab) or Stations to watch for (WSJT-X tab). WSJT-X decodes from watched stations, countries or grid squares are shown in purple on the decodes screen without a chime."},
     "chimeNet": {"label": "Chime before a net", "type": "bool", "default": true, "help": "Sounds when the Net starting soon screen comes up (Warn me before a net, Nets tab)."},
     "chimeSevere": {"label": "Chime for severe weather", "type": "bool", "default": true, "help": "Sounds once when a new National Weather Service warning (such as a Tornado Warning) first comes up on the board. Watches, advisories and statements are shown without a chime."},
-    "chimeMilestone": {"label": "Chime for a logbook goal", "type": "bool", "default": true, "help": "Sounds when a contact WSJT-X logs brings your QSO total to a multiple of Next big goal (Logbook tab), or past one."}
+    "chimeMilestone": {"label": "Chime for a logbook goal", "type": "bool", "default": true, "help": "Sounds when a contact WSJT-X logs brings your QSO total to a multiple of Next big goal (Logbook tab), or past one. Also sounds once when the License anniversary screen first comes up (Licensed since, Station tab)."}
   },
   "system": {
     "updateChannel": {"label": "Software updates", "type": "enum", "default": "stable",

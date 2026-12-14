@@ -725,6 +725,8 @@ static int dumpFrames(const std::string &out) {
       {"custom_text_scroll", "custom_text", nullptr, T, N, 4000, 0, VARIANT, nullptr, 0},
       {"custom_text_scroll_mid", "custom_text", nullptr, T, N, 4000 + 1500 + 4000, 0, VARIANT, nullptr, 0},
       {"custom_text_green", "custom_text", "{\"display\":{\"theme\":\"green\"}}", T, N, 0, 0, VARIANT, nullptr, 0},
+      {"anniversary", "anniversary", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"anniversary_dim", "anniversary", nullptr, T, N, 700, 0, PULSE, nullptr, 0},
   };
   // System screens (not in the rotation): for the frame gallery and review only, "screen": "system".
   struct SysCase {
