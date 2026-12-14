@@ -180,7 +180,7 @@
     <li><b>Controller.</b> The board's computer. It plugs onto the panel's data connector.</li>
     <li><b>POWER port</b> (USB-C). Connect the power supply to this port only.</li>
     <li><b>USB port</b> (USB-C). For the builder's use. Leave it empty.</li>
-    <li><b>BOOT button.</b> Press it briefly to show the setup page address on the panel. See <a class="xref" href="#scr-address"></a>. Hold it for 5 seconds to make the board forget its Wi-Fi network and its page password. See <a class="xref" href="#sec-boot-hold"></a>.</li>
+    <li><b>BOOT button.</b> A short press shows the setup page address. A hold of 5 seconds clears the Wi-Fi network and page password. See <a class="xref" href="#sec-boot-hold"></a>.</li>
     <li><b>RESET button.</b> One press restarts the board. Your settings are kept.</li>
     <li><b>Speaker</b>, on its own short lead. It plays the chimes.</li>
     <li><b>Power lead</b> from the controller to the panel.</li>
@@ -1024,8 +1024,8 @@
         <li><span class="ui wrap">Chime volume</span> is the same setting as the slider at the top of the page. Here it takes effect when you tap <span class="ui">Save</span>.</li>
         <li><span class="ui wrap">Test chime</span> plays a chime at the volume the slider shows.</li>
         <li><span class="ui wrap">Mute chimes during night hours</span>. On, as supplied, keeps every chime silent from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab. <span class="ui wrap">Test chime</span> still plays.</li>
-        <li><span class="ui wrap">Chime when someone calls me</span> is the first of five switches, one for each kind of chime. The others, further down, are <span class="ui wrap">Chime for stations I watch</span>, <span class="ui wrap">Chime before a net</span>, <span class="ui wrap">Chime for severe weather</span> and <span class="ui wrap">Chime for a logbook goal</span>.</li>
       </ol>
+      <p>Below these are five switches, one for each kind of chime: <span class="ui wrap">Chime when someone calls me</span>, <span class="ui wrap">Chime for stations I watch</span>, <span class="ui wrap">Chime before a net</span>, <span class="ui wrap">Chime for severe weather</span> and <span class="ui wrap">Chime for a logbook goal</span>.</p>
       <p>Tap <span class="ui">Save</span> after changing a switch.</p>
       <p><span class="ui wrap">Chime for stations I watch</span> covers the watched DX and POTA alerts. Watched WSJT-X decodes show in purple on the FT8 decodes screen without a chime. <span class="ui wrap">Chime for severe weather</span> sounds only for National Weather Service warnings, such as a Tornado Warning. Watches, advisories and statements are shown without a chime.</p>
     </div>
@@ -1112,7 +1112,7 @@
       <tr><td><b>This board's address</b></td><td>The board's numeric address on the home network. The setup page can be opened at this address.</td></tr>
     </tbody>
   </table>
-  <table class="ref pb" id="tab-ref-wsjtx">
+  <table class="ref" id="tab-ref-wsjtx">
     <caption><span class="tabnum"></span> WSJT-X settings</caption>
     <thead><tr><th>Setting</th><th>What it does</th><th>As supplied</th><th>Allowed</th></tr></thead>
     <tbody>
@@ -1717,7 +1717,7 @@
   <h2 id="sec-privacy">Privacy</h2>
   <table id="tab-privacy">
     <caption><span class="tabnum"></span> What the board sends, and to whom</caption>
-    <thead><tr><th style="width:2.3in">Information</th><th>Where it goes</th></tr></thead>
+    <thead><tr><th style="width:3.1in">Information</th><th>Where it goes</th></tr></thead>
     <tbody>
       <tr><td>Your location, rounded to two decimal places of latitude and longitude (about 1 km), and the units chosen</td><td>To the relay, which passes the rounded location to Open-Meteo and to the National Weather Service to obtain the weather and alerts.</td></tr>
       <tr><td>The bands and modes chosen for spots, and whether automatic (skimmer) POTA spots are hidden</td><td>To the relay.</td></tr>

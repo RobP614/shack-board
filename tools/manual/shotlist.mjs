@@ -6,7 +6,7 @@
 export const SAMPLE = {
   station: { grid: 'FN20' },
   wsjtx: { watchCalls: ['EA8AB'], watchDxcc: ['JA', 'VP8'], watchGrids: ['IL18'] },
-  logbook: { startTotal: 9842, startConfirmed: 5544 },
+  logbook: { startTotal: 1234, startConfirmed: 567 },
   spots: { potaWatch: ['US-1234', 'N1ABC'], dxWatchCalls: ['3Y0K'], dxWatchDxcc: ['VP8'] },
   nets: { list: [{ name: 'ARES NET', day: 'wed', time: '20:00', freq: '146.940', offset: '-', tone: '100.0' }] },
   system: { pagePassword: 'sample-only' },
@@ -48,7 +48,7 @@ export const SHOTS = [
   { name: 'main-desktop', w: 1000, h: 762, scale: 1.5, seed: SAMPLE, status: RUNNING },
   // ---- page password
   {
-    name: 'password-set', w: P, h: 560, status: FRESH, tab: 'system',
+    name: 'password-set', w: P, h: 602, status: FRESH, tab: 'system',
     steps: [NOSTICK, `$q('#pwSet').click();`, `$type('#pwInput', 'sample-only');`, `$q('#pwInput').blur();`],
     scrollTo: `$text('h2', 'Page password')`,
     callouts: [
@@ -106,7 +106,7 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'wsjtx-watch', w: P, h: 918, seed: SAMPLE, status: RUNNING, tab: 'wsjtx', steps: [NOSTICK],
+    name: 'wsjtx-watch', w: P, h: 990, seed: SAMPLE, status: RUNNING, tab: 'wsjtx', steps: [NOSTICK],
     scrollTo: `$text('h2', 'What to point out')`,
     callouts: [
       { n: 1, el: `$q('#f_highlightCall')`, side: 'left' },
@@ -116,8 +116,8 @@ export const SHOTS = [
   },
   // ---- Logbook
   {
-    name: 'logbook', w: P, h: 890, seed: { station: { grid: 'FN20' } }, status: RUNNING, tab: 'logbook', snoozeNudge: true,
-    steps: [NOSTICK, `$type('#f_startTotal', '9842');`, `$type('#f_startConfirmed', '5544');`],
+    name: 'logbook', w: P, h: 912, seed: { station: { grid: 'FN20' } }, status: RUNNING, tab: 'logbook', snoozeNudge: true,
+    steps: [NOSTICK, `$type('#f_startTotal', '1234');`, `$type('#f_startConfirmed', '567');`],
     scrollTo: `$text('h2', 'Where you are today')`,
     callouts: [
       { n: 1, el: `$q('#f_startTotal')`, side: 'left' },
@@ -166,12 +166,12 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'nets-save', w: P, h: 330, seed: SAMPLE, status: RUNNING, tab: 'nets', steps: [NOSTICK],
+    name: 'nets-save', w: P, h: 860, seed: SAMPLE, status: RUNNING, tab: 'nets', steps: [NOSTICK],
     scrollTo: f('alertMin'),
     callouts: [
       { n: 1, el: `$q('#f_alertMin')`, side: 'left' },
-      { n: 2, el: `$text('#panel .savebar button', 'Save')`, side: 'left' },
-      { n: 3, el: `$text('h2', 'Contests')`, side: 'left' },
+      { n: 2, el: `$text('h2', 'Contests')`, side: 'left' },
+      { n: 3, el: `$text('#panel .savebar button', 'Save')`, side: 'left' },
     ],
   },
   // ---- Screens
@@ -206,18 +206,18 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'alerts-chimes', w: P, h: 780, seed: SAMPLE, status: RUNNING, tab: 'alerts', steps: [NOSTICK],
+    name: 'alerts-chimes', w: P, h: 880, seed: SAMPLE, status: RUNNING, tab: 'alerts', steps: [NOSTICK],
     scrollTo: `$text('h2', 'Chimes')`,
     callouts: [
       { n: 1, el: `$field('chime').querySelector('.switch')`, side: 'left' },
       { n: 2, el: `$q('#f_volume')`, side: 'left' },
       { n: 3, el: `$text('button', 'Test chime')`, side: 'left' },
-      { n: 4, el: `$field('chimeCalling').querySelector('.switch')`, side: 'left' },
+      { n: 4, el: `$field('chimeNightMute').querySelector('.switch')`, side: 'left' },
     ],
   },
   // ---- System tools
   {
-    name: 'system-backup', w: P, h: 330, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
+    name: 'system-backup', w: P, h: 388, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
     scrollTo: `$text('h2', 'Tools')`,
     callouts: [
       { n: 1, el: `$text('button', 'Download backup')`, side: 'left' },
@@ -225,7 +225,7 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'system-checks', w: P, h: 500, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
+    name: 'system-checks', w: P, h: 660, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
     scrollTo: `$text('.lbl', 'Checks').closest('.field')`,
     callouts: [
       { n: 1, el: `$text('button', 'Demo mode')`, side: 'left' },
