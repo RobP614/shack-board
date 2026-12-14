@@ -574,7 +574,7 @@ function systemLayout(L) {
       if (!r.ok) { toast('Could not get the backup.', true); return; }
       var a = h('a', { href: URL.createObjectURL(new Blob([r.text], { type: 'application/json' })), download: 'shack-board-settings.json' });
       document.body.appendChild(a); a.click(); a.remove();
-      toast('Backup saved to your downloads. Secrets are not included.');
+      toast('Backup saved to your downloads. The page password is not included.');
     }, function () { toast('Could not reach the board.', true); });
   }
   var file = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
@@ -617,7 +617,7 @@ function systemLayout(L) {
     h('h2', null, 'Tools'),
     h('div', { class: 'field stack' },
       h('div', { class: 'lbl' }, 'Back up your settings'),
-      h('p', { class: 'help' }, 'Saves all your settings to a file on this phone or computer. Passwords and keys are not included.'),
+      h('p', { class: 'help' }, 'Saves all your settings to a file on this phone or computer. The file also holds your QSO total, including the contacts WSJT-X added. Restoring the file sets Your QSO total today (Logbook tab) to that number. The page password is not included.'),
       h('button', { class: 'btn', type: 'button', onclick: download }, 'Download backup'),
       h('button', { class: 'btn', type: 'button', onclick: function () { file.click(); } }, 'Restore from a backup file'), file),
     h('div', { class: 'field stack' },

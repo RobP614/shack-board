@@ -206,6 +206,17 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
   if (get && path == "/api/backup") {
     HttpReply r;
     r.body = app.settings.toJson(SettingsJson::Backup);
+    // The QSO total as the logbook screen shows it (startTotal + the contacts WSJT-X added since) goes in as
+    // startTotal, so a restore brings back the whole count: a changed startTotal starts the added count again from 0
+    // (Logbook::onSettingsApplied), on this board or a new one.
+    JsonDocument d(jsonAllocator());
+    if (!deserializeJson(d, r.body) && d["logbook"].is<JsonObject>()) {
+      uint32_t total = app.logbook.total(app.settings.get());
+      if (total > 999999) total = 999999;   // schema logbook.startTotal max
+      d["logbook"]["startTotal"] = total;
+      r.body.clear();
+      serializeJson(d, r.body);
+    }
     r.headers.push_back({"Content-Disposition", "attachment; filename=shack-board-settings.json"});
     return r;
   }

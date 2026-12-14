@@ -253,6 +253,36 @@ static void test_app_path_and_api() {
   TEST_ASSERT_EQUAL(9900, d["logbook"]["total"].as<int>());
 }
 
+// The backup carries the whole QSO total (startTotal + what WSJT-X added) as startTotal; restoring it on a new board
+// or the same one brings the total back.
+static void test_backup_keeps_wsjtx_total() {
+  TestPlatform pf;
+  App app;
+  const char *body = "{\"logbook\":{\"startTotal\":1234}}";
+  TEST_ASSERT_TRUE(app.settings.post(body, strlen(body)).ok);
+  const Buf p1 = loggedPkt("K9ABC"), p2 = loggedPkt("K9ABD");
+  app.wsjtxPacket(p1.data(), p1.size(), 100);
+  app.wsjtxPacket(p2.data(), p2.size(), 200);
+  TEST_ASSERT_EQUAL(1236, statusOf(app)["logbook"]["total"].as<int>());
+  const HttpReply b = apiHandle(app, pf, "GET", "/api/backup", "", "", 300);
+  TEST_ASSERT_EQUAL(200, b.status);
+  JsonDocument d;
+  TEST_ASSERT_FALSE(deserializeJson(d, b.body));
+  TEST_ASSERT_EQUAL(1236, d["logbook"]["startTotal"].as<int>());
+  // a new board
+  App fresh;
+  TEST_ASSERT_EQUAL(200, apiHandle(fresh, pf, "POST", "/api/restore", b.body, "", 400).status);
+  TEST_ASSERT_EQUAL(1236, statusOf(fresh)["logbook"]["total"].as<int>());
+  TEST_ASSERT_EQUAL(0, statusOf(fresh)["logbook"]["wsjtxAdded"].as<int>());
+  // the same board: the total stays 1236 (not 1238)
+  TEST_ASSERT_EQUAL(200, apiHandle(app, pf, "POST", "/api/restore", b.body, "", 500).status);
+  TEST_ASSERT_EQUAL(1236, statusOf(app)["logbook"]["total"].as<int>());
+  // nothing added: the backup has the typed number as it is
+  const HttpReply b2 = apiHandle(fresh, pf, "GET", "/api/backup", "", "", 600);
+  TEST_ASSERT_FALSE(deserializeJson(d, b2.body));
+  TEST_ASSERT_EQUAL(1236, d["logbook"]["startTotal"].as<int>());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_total_and_confirmed);
@@ -262,5 +292,6 @@ int main(int, char **) {
   RUN_TEST(test_milestone_event);
   RUN_TEST(test_json_round_trip_and_bad_files);
   RUN_TEST(test_app_path_and_api);
+  RUN_TEST(test_backup_keeps_wsjtx_total);
   return UNITY_END();
 }
