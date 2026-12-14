@@ -25,6 +25,7 @@
 #include "core/screens/views.h"
 #include "core/ota_policy.h"
 #include "core/pcf85063.h"
+#include "core/quick_power.h"
 #include "core/rotation.h"
 #include "core/schema_gen.h"
 #include "core/screens/registry.h"
@@ -2102,6 +2103,81 @@ static CrashRecord freshRecord() {
   return r;
 }
 
+
+// Three quick power-cycles open Wi-Fi setup (core/quick_power.h). `run` = one boot: reason, how long it stayed on.
+// Returns whether it triggered; `nvs` is the stored count, written only when update() says so.
+static bool quickBoot(uint8_t &nvs, ResetReason reason, uint32_t onMs, int *writes = nullptr) {
+  QuickPower q;
+  const bool trigger = q.begin(nvs, reason);
+  for (uint32_t t = 0; t <= onMs; t += 100)
+    if (q.update(t)) {
+      nvs = q.value();
+      if (writes) (*writes)++;
+    }
+  return trigger;
+}
+
+static void test_quick_power_cycles() {
+  uint8_t nvs = 0;
+  // on 2-10 s, three times: the third power-on opens Wi-Fi setup, and the count starts over
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+  TEST_ASSERT_EQUAL(1, nvs);
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 9900));
+  TEST_ASSERT_EQUAL(2, nvs);
+  TEST_ASSERT_TRUE(quickBoot(nvs, ResetReason::PowerOn, 500));
+  TEST_ASSERT_EQUAL(0, nvs);
+  // ... the reboot into the portal is a software reset: nothing
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::Software, 5000));
+  TEST_ASSERT_EQUAL(0, nvs);
+  // on 10 s or more: not quick, the count goes back to 0
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 10000));
+  TEST_ASSERT_EQUAL(0, nvs);
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+  TEST_ASSERT_EQUAL(2, nvs);
+  TEST_ASSERT_TRUE(quickBoot(nvs, ResetReason::PowerOn, 60000));
+  // under 2 s (a plug bounce, or off before the panel lit): not counted, and the count is kept
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 1900));
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 300));
+  TEST_ASSERT_EQUAL(1, nvs);
+  TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+  TEST_ASSERT_TRUE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+  // only power-on resets count: an OTA or self-heal restart (software), a crash, a brownout, the reset button or a
+  // watchdog in between breaks the run
+  for (ResetReason r : {ResetReason::Software, ResetReason::Panic, ResetReason::TaskWdt, ResetReason::IntWdt,
+                        ResetReason::Wdt, ResetReason::Brownout, ResetReason::External, ResetReason::Unknown,
+                        ResetReason::DeepSleep, ResetReason::Other}) {
+    nvs = 0;
+    TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+    TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+    TEST_ASSERT_EQUAL(2, nvs);
+    TEST_ASSERT_FALSE(quickBoot(nvs, r, 5000));   // never a trigger, whatever the count
+    TEST_ASSERT_EQUAL(0, nvs);
+    TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+    TEST_ASSERT_EQUAL(1, nvs);
+  }
+  // a damaged stored value never triggers
+  for (uint8_t bad : {3, 7, 255}) {
+    nvs = bad;
+    TEST_ASSERT_FALSE(quickBoot(nvs, ResetReason::PowerOn, 5000));
+    TEST_ASSERT_EQUAL(1, nvs);
+  }
+  // flash wear: a normal power-on writes twice (2 s, 10 s), a long-running restart at most once, and nothing at all
+  // when the count is already 0
+  int writes = 0;
+  nvs = 0;
+  quickBoot(nvs, ResetReason::PowerOn, 60000, &writes);
+  TEST_ASSERT_EQUAL(2, writes);
+  writes = 0;
+  quickBoot(nvs, ResetReason::Software, 60000, &writes);
+  TEST_ASSERT_EQUAL(0, writes);
+  nvs = 2;
+  quickBoot(nvs, ResetReason::Panic, 60000, &writes);
+  TEST_ASSERT_EQUAL(1, writes);
+}
+
 static void test_crash_reason_classes() {
   for (ResetReason r : {ResetReason::Panic, ResetReason::IntWdt, ResetReason::TaskWdt, ResetReason::Wdt, ResetReason::Brownout})
     TEST_ASSERT_TRUE(resetIsAbnormal(r));
@@ -2777,6 +2853,7 @@ int main() {
   RUN_TEST(test_ota_now_check_interval);
   RUN_TEST(test_poll_backoff_cap_when_pending_verify);
   RUN_TEST(test_rollback_gate);
+  RUN_TEST(test_quick_power_cycles);
   RUN_TEST(test_crash_reason_classes);
   RUN_TEST(test_crash_power_on_starts_clean);
   RUN_TEST(test_crash_three_in_ten_minutes_enters_safe_mode);

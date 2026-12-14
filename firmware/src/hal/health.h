@@ -5,11 +5,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/crash_guard.h"
 #include "core/self_heal.h"
 
 void healthBegin();              // first thing in setup(): classify this boot's reset and update the RTC record
 void healthLogBoot();            // after the banner: reset reason, brownout warning, safe-mode notice
 bool healthSafeMode();           // true while the crash fallback is active
+ResetReason healthResetReason(); // this boot's reset reason (healthBegin)
 void healthLoop(uint32_t nowMs); // every loop: loop-gap tracking, 1 s crash-guard tick
 void healthPrintSummary();       // serial `S`
 uint32_t healthUptimeS();

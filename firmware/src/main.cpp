@@ -4,6 +4,7 @@
 // demo mode. Everything drawn and decided lives in src/core (portable, tested natively and run by the Mac
 // simulator); this file and src/hal wire it to the ESP32. Loop structure and serial commands follow the Bills Board.
 #include <Arduino.h>
+#include <Preferences.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <string.h>
@@ -16,6 +17,7 @@
 #include "core/boot_button.h"
 #include "core/brightness.h"
 #include "core/chime.h"
+#include "core/quick_power.h"
 #include "core/screens/system.h"
 #include "hal/audio.h"
 #include "hal/display.h"
@@ -69,6 +71,10 @@ static bool manualBrightness = false;
 // BOOT button (core/boot_button.h): a short press shows the setup page address again; held, a countdown, then the
 // WiFi + page password reset (bootResetAtMs: when RESETTING has been up long enough).
 static BootButton bootButton(BOOT_HOLD_MS, BOOT_SHORT_MAX_MS);
+// Three quick power-cycles = Wi-Fi setup (core/quick_power.h). The count lives in NVS ("sb" / "qpc"): RTC memory
+// does not survive a power loss.
+static QuickPower quickPower;
+static uint32_t powerResetAtMs = 0;   // WIFI RESET is up; forget the Wi-Fi at this millis()
 static uint32_t bootResetAtMs = 0;
 static bool addressShownAtBoot = false;
 
@@ -135,6 +141,29 @@ static BoardPlatform platform;
 
 // BOOT held 5 s: someone at the board can always get back in. Clears only the page password (the rest of the
 // settings stay); netEraseAndReboot() then forgets WiFi and reboots into the setup portal.
+static uint8_t quickPowerLoad() {
+  Preferences p;
+  p.begin("sb", false);   // read-write: opening a missing namespace read-only logs an error
+  const uint8_t v = p.isKey("qpc") ? p.getUChar("qpc", 0) : 0;
+  p.end();
+  return v;
+}
+
+static void quickPowerSave(uint8_t v) {
+  Preferences p;
+  p.begin("sb", false);
+  p.putUChar("qpc", v);
+  p.end();
+}
+
+static void quickPowerLoop(uint32_t now) {
+  if (quickPower.update(now)) quickPowerSave(quickPower.value());
+  if (powerResetAtMs && (int32_t)(now - powerResetAtMs) >= 0) {
+    Serial.println("3 quick power-cycles: forgetting the saved WiFi (page password kept)");
+    netEraseAndReboot();   // does not return
+  }
+}
+
 static void bootHoldClearPassword() {
   static const char kClear[] = "{\"system\":{\"pagePassword\":\"\"}}";
   const SettingsStore::ApplyResult r = app.settings.post(kClear, sizeof kClear - 1);
@@ -450,6 +479,7 @@ static void applyAutoBrightness(uint32_t now, const Clock &clock) {
 static void drawFrame(uint32_t now) {
   int otaPct = 0;
   if (bootResetAtMs) app.setOverlay(Overlay::Resetting);
+  else if (powerResetAtMs) app.setOverlay(Overlay::PowerReset);
   else if (bootButton.counting()) app.setOverlay(Overlay::BootHold, bootButton.heldMs());
   else if (otaUpdating(&otaPct)) app.setOverlay(Overlay::Updating, otaPct);
   else if (netPortalOpen()) app.setOverlay(Overlay::WifiSetup);
@@ -566,6 +596,10 @@ void setup() {
   chimeBind(&app.settings, audioPlay);
   pinMode(PIN_BOOT_BUTTON, INPUT_PULLUP);
   netBegin(s.hostname.c_str());
+  if (quickPower.begin(quickPowerLoad(), healthResetReason())) {
+    Serial.println("3 quick power-cycles in a row: WIFI RESET, then the setup portal");
+    powerResetAtMs = millis() + POWER_RESET_SHOW_MS;
+  }
   applyRuntimeSettings(s);
   otaBegin();               // rollback gate + nightly / update-now task
   webBegin(&app, &platform);
@@ -586,6 +620,7 @@ void loop() {
   pollSerial();
   netLoop();
   bootButtonLoop(now);
+  quickPowerLoop(now);
   if (netConnected()) timeStartNtp();
   timeLoop();
   {

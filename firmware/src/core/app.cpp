@@ -50,7 +50,7 @@ PinChange App::togglePin(uint32_t nowMs) {
   return r;
 }
 
-// Priority: BOOT held (reset countdown, RESETTING) > OTA progress > test pattern (asked for over USB, e.g. first light
+// Priority: BOOT held (reset countdown, RESETTING), WIFI RESET (3 quick power-cycles) > OTA progress > test pattern (asked for over USB, e.g. first light
 // before WiFi) > WiFi setup > safe mode > demo > PINNED / UNPINNED (2 s) > setup page address (alerts first) >
 // no-WiFi notice (4 s a minute) > rotation.
 void App::tick(uint32_t nowMs, const Clock &clock) {
@@ -62,6 +62,11 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
   if (overlay_ == Overlay::Resetting) {
     renderResetting(frame);
     screenId_ = "resetting";
+    return;
+  }
+  if (overlay_ == Overlay::PowerReset) {
+    renderPowerReset(frame);
+    screenId_ = "power-reset";
     return;
   }
   if (overlay_ == Overlay::BootHold) {

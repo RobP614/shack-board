@@ -41,6 +41,8 @@ static ResetReason mapReason(esp_reset_reason_t r) {
 
 uint32_t healthUptimeS() { return (uint32_t)(esp_timer_get_time() / 1000000); }   // 64-bit clock: no 49-day wrap
 
+ResetReason healthResetReason() { return reason; }
+
 void healthBegin() {
   reason = mapReason(esp_reset_reason());
   boot = crashGuardBoot(rec, reason, crashFwHash(FW_VERSION));

@@ -14,7 +14,7 @@
 // WifiSetup: the portal is open. NoWifi: the saved network is down (value = how long, ms); the notice takes the panel
 // for 4 s a minute (screens/system.h), the rotation runs in between. SafeMode: crash guard. Updating: value = percent.
 // BootHold: BOOT is being held (value = ms held; the reset countdown). Resetting: BOOT was held long enough.
-enum class Overlay : uint8_t { None, WifiSetup, NoWifi, SafeMode, Updating, BootHold, Resetting };
+enum class Overlay : uint8_t { None, WifiSetup, NoWifi, SafeMode, Updating, BootHold, Resetting, PowerReset };
 enum class PinChange : uint8_t { None, Pinned, Unpinned };
 
 class App {

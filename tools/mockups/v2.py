@@ -505,6 +505,13 @@ def pin_notice(pinned=True):
         ctext(cv, "UNPINNED", ROW[0], WHT); ctext(cv, "BACK TO THE", ROW[1], WHT); ctext(cv, "ROTATION", ROW[2], WHT)
     return [('', cv, 0)]
 
+def power_reset():
+    """The third quick power-cycle in a row (each on for 2 to 10 s): shown for 3 s while the board forgets its saved
+    Wi-Fi (the page password is kept), then it restarts into WIFI SETUP. Red bar: it is happening now, as RESETTING."""
+    cv = Canvas(); bar(cv, RED35); ctext(cv, "WIFI RESET", ROW[0], WHT)
+    ctext(cv, "POWERED ON", ROW[1], WHT); ctext(cv, "3 TIMES", ROW[2], YEL)
+    return [('', cv, 0)]
+
 def resetting():
     """BOOT held 5 s: shown for 1.5 s while the board forgets its Wi-Fi and page password, then it restarts into
     WIFI SETUP. Red bar: it is happening now."""
@@ -1067,6 +1074,7 @@ def all_screens():
         ('anniversary', anniversary(), None, 'phase 5 [1 then 3]: license anniversary (60 years in 2029)'),
         ('pinned', pin_notice(True), None, 'phase 5 system: BOOT pressed twice, the screen stays'),
         ('unpinned', pin_notice(False), None, 'phase 5 system: BOOT pressed twice again, the rotation carries on'),
+        ('power_reset', power_reset(), None, 'phase 5 system: 3 quick power-cycles, Wi-Fi setup next'),
     ]
 GIF_ORDER = {'boot': ['_f0', '_f1', '', '_end']}
 NO_BOLD_CHECK = {'decodes_compact', 'testcard'}

@@ -163,6 +163,14 @@ void renderBootHold(Frame &f, uint32_t heldMs, uint32_t holdMs) {
   drawTextCentered(f, t, ROW2, COLOR_YELLOW);
 }
 
+void renderPowerReset(Frame &f) {
+  f.clear();
+  drawBar(f, COLOR_RED35);
+  drawTextCentered(f, "WIFI RESET", ROW0, COLOR_WHITE);
+  drawTextCentered(f, "POWERED ON", ROW1, COLOR_WHITE);
+  drawTextCentered(f, "3 TIMES", ROW2, COLOR_YELLOW);
+}
+
 void renderPinNotice(Frame &f, bool pinned) {
   f.clear();
   drawBar(f, COLOR_NAVY);

@@ -826,6 +826,27 @@ static void test_wsjtx_mockups() {
   assertFrameEquals(EXPECTED_boot_hold_1, f, "boot hold 1 s left");
   renderResetting(f);
   assertFrameEquals(EXPECTED_resetting, f, "resetting");
+  renderPowerReset(f);
+  assertFrameEquals(EXPECTED_power_reset, f, "3 quick power-cycles");
+  assertBold(f, "power reset");
+  assertEdges(f, "power reset", false);
+  for (bool on : {true, false}) {
+    renderPinNotice(f, on);
+    assertFrameEquals(on ? EXPECTED_pinned : EXPECTED_unpinned, f, "pin notice");
+    assertBold(f, "pin notice");
+    assertEdges(f, "pin notice", false);
+  }
+  {   // the App puts WIFI RESET over everything but the BOOT-hold screens
+    App app;
+    app.begin(0, true);
+    app.setOverlay(Overlay::PowerReset);
+    app.tick(0, clockAt(T_WX));
+    TEST_ASSERT_EQUAL_STRING("power-reset", app.screenId().c_str());
+    assertFrameEquals(EXPECTED_power_reset, app.frame, "power reset overlay");
+    app.setOverlay(Overlay::None);
+    app.tick(100, clockAt(T_WX));
+    TEST_ASSERT_EQUAL_STRING("boot", app.screenId().c_str());
+  }
   // the name page is left out when the name does not fit a row (a cut name would be a wrong address)
   TEST_ASSERT_TRUE(addressNameFits("w2mxl"));
   TEST_ASSERT_FALSE(addressNameFits("my-shack-board"));
