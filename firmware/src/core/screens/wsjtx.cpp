@@ -54,6 +54,7 @@ static void fitCall(const char *call, char *out, size_t n, int maxW, const Font 
 bool buildOnAir(const ScreenCtx &c, OnAirView &v) {
   const WsjtxClient *k = wsjtxClientFor(c);
   if (!k) return false;
+  v.primary = themeColor(c.s.theme);
   formatMHz(k->st.dialHz, v.freq, sizeof v.freq);
   // the mode beside the frequency, at least a word space (4 px) apart inside x 4..59: MSK144 -> MSK, then cut
   const int room = (ONAIR_X1 - ONAIR_X0 + 1) - textWidth(v.freq) - 4;
@@ -79,7 +80,7 @@ void drawOnAir(Frame &f, const OnAirView &v, int page) {
   // receiving between transmissions: steady 35 %; transmitting: full red, page 1 pulsing early in a session
   f.rect(0, 0, 63, 19, !v.tx || (!p2 && !v.bright) ? COLOR_RED35 : COLOR_RED);
   drawTextCentered(f, "ON AIR", 2, COLOR_WHITE, FONT_B8, 2);
-  drawText(f, v.freq, ONAIR_X0, 23, COLOR_AMBER);   // v2.py spread(): first part at x0, last part ending at x1
+  drawText(f, v.freq, ONAIR_X0, 23, v.primary);   // v2.py spread(): first part at x0, last part ending at x1
   const char *word = v.word[p2 ? 1 : 0];
   drawTextRight(f, word, ONAIR_X1, 23, p2 ? COLOR_TEAL : COLOR_GREEN);
 }
@@ -196,6 +197,7 @@ void fitWords(const char *s, char *out, size_t n, int maxW, const Font &font) {
 }
 
 bool buildCompact(const ScreenCtx &c, CompactView &v) {
+  v.primary = themeColor(c.s.theme);
   const WsjtxClient *k = wsjtxClientFor(c);
   if (k && k->haveStatus) {
     snprintf(v.head, sizeof v.head, "%.7s%s%s", k->st.mode[0] ? k->st.mode : "WSJT-X", k->band[0] ? " " : "", k->band);
@@ -220,7 +222,7 @@ bool buildCompact(const ScreenCtx &c, CompactView &v) {
 void drawCompact(Frame &f, const CompactView &v) {
   f.clear();
   f.rect(0, 0, 63, 6, COLOR_NAVY);
-  drawText(f, v.head, 1, 1, COLOR_AMBER, FONT_S5);
+  drawText(f, v.head, 1, 1, v.primary, FONT_S5);
   const char *st = v.tx ? "TX" : "RX";
   drawText(f, st, 62 - textWidth(st, FONT_S5) + 1, 1, v.tx ? COLOR_RED : COLOR_GREEN, FONT_S5);
   for (int i = 0; i < v.n && i < 4; i++) drawText(f, v.text[i], 0, 8 + i * 6, classColor(v.cls[i]), FONT_S5);

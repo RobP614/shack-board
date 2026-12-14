@@ -23,6 +23,7 @@
 #include "core/events.h"
 #include "core/rotation.h"
 #include "core/schedule.h"
+#include "core/screens/system.h"
 
 static std::vector<ChimeKind> chimes;
 static bool recordChime(ChimeKind k, int) {
@@ -860,6 +861,107 @@ static void test_rotation_turns() {
   TEST_ASSERT_TRUE(at(tx + 6000).turn != potaTurn);
 }
 
+// display.theme (green, white) on every screen whose primary text follows it: the full path from the settings for each
+// screen, against v2.py themed_screens(). Amber is the default and is what every other golden uses.
+static void test_theme_on_every_screen() {
+  struct Theme {
+    const char *name;
+    const uint8_t *clock, *bootEnd, *safe, *sun, *sun2, *onair, *onair2, *compact, *pota, *pota2, *pw, *pw2, *dx, *dx2,
+        *dw, *dw2, *net, *net2, *ns, *ns2, *lb, *lb2;
+  } themes[] = {
+      {"green", EXPECTED_theme_green_clock, EXPECTED_theme_green_boot_end, EXPECTED_theme_green_safe_mode,
+       EXPECTED_theme_green_sun_moon, EXPECTED_theme_green_sun_moon_p2, EXPECTED_theme_green_onair,
+       EXPECTED_theme_green_onair_p2, EXPECTED_theme_green_decodes_compact, EXPECTED_theme_green_pota,
+       EXPECTED_theme_green_pota_p2, EXPECTED_theme_green_pota_watch, EXPECTED_theme_green_pota_watch_p2,
+       EXPECTED_theme_green_dx_spot, EXPECTED_theme_green_dx_spot_p2, EXPECTED_theme_green_dx_watch,
+       EXPECTED_theme_green_dx_watch_p2, EXPECTED_theme_green_net, EXPECTED_theme_green_net_p2,
+       EXPECTED_theme_green_net_soon, EXPECTED_theme_green_net_soon_p2, EXPECTED_theme_green_logbook,
+       EXPECTED_theme_green_logbook_p2},
+      {"white", EXPECTED_theme_white_clock, EXPECTED_theme_white_boot_end, EXPECTED_theme_white_safe_mode,
+       EXPECTED_theme_white_sun_moon, EXPECTED_theme_white_sun_moon_p2, EXPECTED_theme_white_onair,
+       EXPECTED_theme_white_onair_p2, EXPECTED_theme_white_decodes_compact, EXPECTED_theme_white_pota,
+       EXPECTED_theme_white_pota_p2, EXPECTED_theme_white_pota_watch, EXPECTED_theme_white_pota_watch_p2,
+       EXPECTED_theme_white_dx_spot, EXPECTED_theme_white_dx_spot_p2, EXPECTED_theme_white_dx_watch,
+       EXPECTED_theme_white_dx_watch_p2, EXPECTED_theme_white_net, EXPECTED_theme_white_net_p2,
+       EXPECTED_theme_white_net_soon, EXPECTED_theme_white_net_soon_p2, EXPECTED_theme_white_logbook,
+       EXPECTED_theme_white_logbook_p2},
+  };
+  for (const Theme &t : themes) {
+    char j[200];
+    snprintf(j, sizeof j, "{\"display\":{\"theme\":\"%s\"},\"station\":{\"grid\":\"FN20\"}}", t.name);
+    const Settings s = settingsWith(j);
+    std::string n = t.name;
+    Frame f;
+    // demo data = the mockup inputs: clock, ON AIR, POTA, DX and their watch alerts
+    DataStore demo;
+    demoFeedData(demo, DEMO_EPOCH);
+    const struct {
+      const ScreenDef *def;
+      int page;
+      const uint8_t *want;
+      const char *what;
+    } demoCases[] = {{&SCREEN_CLOCK, 0, t.clock, "clock"},          {&SCREEN_ONAIR, 0, t.onair, "onair"},
+                     {&SCREEN_ONAIR, 1, t.onair2, "onair p2"},      {&SCREEN_POTA, 0, t.pota, "pota"},
+                     {&SCREEN_POTA, 1, t.pota2, "pota p2"},         {&SCREEN_POTA_WATCH, 0, t.pw, "pota_watch"},
+                     {&SCREEN_POTA_WATCH, 1, t.pw2, "pota_watch p2"}, {&SCREEN_DX_SPOT, 0, t.dx, "dx_spot"},
+                     {&SCREEN_DX_SPOT, 1, t.dx2, "dx_spot p2"},     {&SCREEN_DX_WATCH, 0, t.dw, "dx_watch"},
+                     {&SCREEN_DX_WATCH, 1, t.dw2, "dx_watch p2"}};
+    for (const auto &k : demoCases) {
+      render(f, *k.def, s, demo, DEMO_EPOCH, k.page, 0, true);
+      assertFrameEquals(k.want, f, (n + " " + k.what).c_str());
+    }
+    // the greeting's last stage and the safe mode screen
+    render(f, SCREEN_BOOT, s, demo, DEMO_EPOCH, 0, bootDurationMs(s) - 1, true);
+    assertFrameEquals(t.bootEnd, f, (n + " boot end").c_str());
+    renderSafeMode(f, s);
+    assertFrameEquals(t.safe, f, (n + " safe mode").c_str());
+    // sun and moon at FN20 (the mockup's moment)
+    DataStore none;
+    render(f, SCREEN_SUN_MOON, s, none, T_SM, 0);
+    assertFrameEquals(t.sun, f, (n + " sun_moon").c_str());
+    render(f, SCREEN_SUN_MOON, s, none, T_SM, 1);
+    assertFrameEquals(t.sun2, f, (n + " sun_moon p2").c_str());
+    // compact decodes: the header (the demo is transmitting; the mockup is receiving, so TX / RX is left out)
+    const Settings compact = settingsWith((std::string("{\"wsjtx\":{\"compactDecodes\":true},\"display\":{\"theme\":\"") +
+                                           t.name + "\"}}").c_str());
+    render(f, SCREEN_DECODES, compact, demo, DEMO_EPOCH, 0, 0, true);
+    for (int y = 0; y < 7; y++)
+      for (int x = 0; x < 40; x++)
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(&t.compact[(y * FRAME_W + x) * 3], &f.rgb[(y * FRAME_W + x) * 3], 3,
+                                         (n + " compact decodes header").c_str());
+    // nets and the logbook: the build functions take the theme, the mockup strings are drawn with it
+    NetView nv;
+    buildNet(At(s, DEMO_EPOCH, demo).x(), nv);   // no nets set: the theme is still taken
+    TEST_ASSERT_EQUAL_HEX32(themeColor(s.theme), nv.primary);
+    NetView nsv;
+    buildNetSoon(At(s, DEMO_EPOCH, demo).x(), nsv);
+    TEST_ASSERT_EQUAL_HEX32(themeColor(s.theme), nsv.primary);
+    NetView v = netView("ARES NET", "WED", "8:00 PM", "146.940", '-', "PL 100.0", false);
+    v.primary = nv.primary;
+    drawNet(f, v, 0);
+    assertFrameEquals(t.net, f, (n + " net").c_str());
+    drawNet(f, v, 1);
+    assertFrameEquals(t.net2, f, (n + " net p2").c_str());
+    v = netView("ARES NET", "", "IN 5 MIN", "146.940", '-', "PL 100.0", true);
+    v.primary = nsv.primary;
+    drawNet(f, v, 0);
+    assertFrameEquals(t.ns, f, (n + " net_soon").c_str());
+    drawNet(f, v, 1);
+    assertFrameEquals(t.ns2, f, (n + " net_soon p2").c_str());
+    const Settings lbs = settingsWith((std::string("{\"logbook\":{\"startTotal\":9842,\"startConfirmed\":5544},"
+                                                   "\"display\":{\"theme\":\"") + t.name + "\"}}").c_str());
+    DataStore d;
+    Logbook lb;
+    eventsUpdate(d, lbs, clockAt(T_WX), 0, lb);
+    At a(lbs, T_WX, d);
+    SCREEN_LOGBOOK.render(f, a.x());
+    assertFrameEquals(t.lb, f, (n + " logbook").c_str());
+    a.page = 1;
+    SCREEN_LOGBOOK.render(f, a.x());
+    assertFrameEquals(t.lb2, f, (n + " logbook p2").c_str());
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_spot_mockups);
@@ -876,5 +978,6 @@ int main() {
   RUN_TEST(test_contest_screen);
   RUN_TEST(test_playlist_defaults_and_append);
   RUN_TEST(test_rotation_turns);
+  RUN_TEST(test_theme_on_every_screen);
   return UNITY_END();
 }

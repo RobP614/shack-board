@@ -42,6 +42,7 @@ static void netFields(const NetDef &d, NetView &v) {
 }
 
 bool buildNet(const ScreenCtx &c, NetView &v) {
+  v.primary = themeColor(c.s.theme);
   NetDef defs[NETS_MAX];
   const int n = netsFor(c, defs);
   const int64_t now = nowEpoch(c);
@@ -57,6 +58,7 @@ bool buildNetSoon(const ScreenCtx &c, NetView &v) {
   NetDef defs[NETS_MAX];
   const int n = netsFor(c, defs);
   const NetAlert &a = c.data.ev.netSoon;
+  v.primary = themeColor(c.s.theme);
   v.alert = true;
   v.bright = pulseBright(c.msInScreen);
   if (c.demo && n) {   // the mockup: 5 minutes to go
@@ -104,7 +106,7 @@ void drawNet(Frame &f, const NetView &v, int page) {
   }
   for (int i = 0; i < n; i++) {
     const int y = n == 1 ? ROW1 + 5 : (i == 0 ? ROW1 : ROW2);   // a lone line centres between rows 2 and 3
-    if (lines[i].freq) drawFreqLine(f, v.freq, v.offset, y);
+    if (lines[i].freq) drawFreqLine(f, v.freq, v.offset, y, v.primary);
     else drawTextCentered(f, lines[i].s, y, lines[i].c);
   }
 }

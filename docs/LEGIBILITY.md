@@ -434,3 +434,12 @@ last milestone shown). B12 number (yellow) at y 3, "QSOS!" (white) at y 20 betwe
 Tier 1, with chime by default: dx_watch, pota_watch, net_soon, milestone (and the existing CALLING YOU, severe).
 Tier 2 while fresh spots exist: dx_spot, pota. Tier 3 ambient: net (the next scheduled net), contest (off by
 default), logbook.
+
+## Phase 5 (2026-12-14)
+
+- **Theme (`display.theme`, owner decision 2026-12-14).** The text that is amber by default takes the theme color
+  (amber, green or white): the call sign (clock, boot, safe mode), the frequency (ON AIR, POTA, DX, net and their alert
+  versions), SET on sun and moon, QSOS on the logbook, the compact decodes header. Amber that marks an alert level
+  (NWS advisories and watches, space weather G1-G2, the NO WIFI and BOOT-hold bars) and every other color stay. All
+  three are full-value text colors from section 4, so the rules hold at the night level too; `v2.py themes()` writes
+  `compare/themes.png` (each themed screen in the three colors, at day and at level 38) and the green and white goldens.

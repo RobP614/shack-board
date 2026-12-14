@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "../astro.h"
+#include "../colors.h"
 #include "../icons_gen.h"
 #include "../wsjtx.h"
 #include "registry.h"
@@ -75,6 +76,7 @@ struct SunMoonView {
   char rise[12] = "", set[12] = "", gray[12] = "", pct[8] = "", word[8] = "";
   double frac = 0;
   bool waxing = true, south = false;
+  uint32_t primary = COLOR_AMBER;   // display.theme: the SET label
 };
 bool buildSunMoon(const ScreenCtx &c, SunMoonView &v);
 void drawSunMoon(Frame &f, const SunMoonView &v, int page);
@@ -134,6 +136,7 @@ struct OnAirView {
   bool tx = true;                                 // transmitting: full red banner; receiving between slots: 35 %
   bool bright = true;                             // page 1's banner pulses for the first 10 s of a transmit session
                                                   // (transmitting only)
+  uint32_t primary = COLOR_AMBER;                 // display.theme: the frequency
 };
 bool buildOnAir(const ScreenCtx &c, OnAirView &v);
 void drawOnAir(Frame &f, const OnAirView &v, int page);
@@ -161,6 +164,7 @@ struct CompactView {
   int n = 0;
   char text[4][40] = {};
   DecodeClass cls[4] = {};
+  uint32_t primary = COLOR_AMBER;   // display.theme: the header
 };
 int compactRows(const ScreenCtx &c, const WsjtxDecodeRow *out[4]);   // the last four fresh decodes, oldest first
 bool buildCompact(const ScreenCtx &c, CompactView &v);
@@ -182,14 +186,15 @@ void drawStar(Frame &f, int x, int y, uint32_t color);   // v2.py STAR: 14x10, e
 // v2.py watch_bar(): magenta 35 % bar (dimmed again for the off half of the pulse), `left` at x 1, `right` ending at
 // x 62, the star centred in the gap; under 16 px of gap the right word drops, never the star.
 void drawWatchBar(Frame &f, const char *left, const char *right, bool on);
-// v2.py freq_mode(): frequency (amber) + mode (white) spread over x 4..59; too wide: x 1..62 with a 3 px gap; then the
-// mode without its trailing digits (MSK144 -> MSK); then the frequency alone, centred. Empty mode: centred.
-void drawFreqMode(Frame &f, const char *freq, const char *mode, int y);
+// v2.py freq_mode(): frequency (`primary`, the theme color) + mode (white) spread over x 4..59; too wide: x 1..62 with a
+// 3 px gap; then the mode without its trailing digits (MSK144 -> MSK); then the frequency alone, centred. Empty mode:
+// centred.
+void drawFreqMode(Frame &f, const char *freq, const char *mode, int y, uint32_t primary = COLOR_AMBER);
 // v2.py name_rows(): upper case, at most two rows of maxW px by words; a word wider than a row is cut at a glyph.
 // Returns 1 or 2 (an empty name is one empty row).
 int nameRows(const char *name, char rows[2][24], int maxW = TEXT_W);
-// v2.py freq_line(): "146.940 -": frequency amber, repeater offset white, centred together.
-void drawFreqLine(Frame &f, const char *freq, const char *offset, int y);
+// v2.py freq_line(): "146.940 -": frequency in `primary` (the theme color), repeater offset white, centred together.
+void drawFreqLine(Frame &f, const char *freq, const char *offset, int y, uint32_t primary = COLOR_AMBER);
 void fmtThousands(uint32_t n, char *out, size_t sz);   // 9842 -> "9,842"
 
 // ---- pota (tier 2) and pota_watch (tier 1) ----
@@ -198,6 +203,7 @@ struct PotaView {
   char ref[12] = "", call[16] = "", st[6] = "", freq[12] = "", mode[8] = "";
   WatchHit watch = WatchHit::None;   // None: the tier-2 screen; Call / Park: the watch alert
   bool bright = true;                // the watch bar's pulse
+  uint32_t primary = COLOR_AMBER;    // display.theme: the frequency
 };
 void potaViewFrom(const Spot &s, PotaView &v);
 bool buildPota(const ScreenCtx &c, PotaView &v, bool alert);
@@ -207,6 +213,7 @@ void drawPota(Frame &f, const PotaView &v, int page);   // page 1: activator, pa
 struct DxView {
   char call[16] = "", country[16] = "", freq[12] = "", mode[8] = "", age[16] = "", band[6] = "";
   bool watch = false, bright = true;
+  uint32_t primary = COLOR_AMBER;   // display.theme: the frequency
 };
 void dxViewFrom(const Spot &s, int64_t now, DxView &v);
 bool buildDx(const ScreenCtx &c, DxView &v, bool alert);
@@ -220,6 +227,7 @@ struct NetView {
   char when[16] = "";      // "8:00 PM", "20:00", "IN 45 MIN", "ON NOW"; net_soon "IN 5 MIN" / "STARTING"
   char freq[12] = "", offset[2] = "", tone[12] = "";   // "146.940", "-", "PL 100.0"
   bool alert = false, bright = true;
+  uint32_t primary = COLOR_AMBER;   // display.theme: the frequency
 };
 int netPages(const NetView &v);   // 2, or 1 when page 2 would be empty (one-row name, no frequency, no tone)
 bool buildNet(const ScreenCtx &c, NetView &v);
@@ -242,6 +250,7 @@ void drawMilestone(Frame &f, const char *n, bool bright);   // the stars pulse, 
 struct LogbookView {
   char total[16] = "", togo[24] = "", cfm[24] = "";   // cfm "" = no confirmed count: one page
   double frac = 0;                                    // total / next milestone
+  uint32_t primary = COLOR_AMBER;                     // display.theme: the QSOS label
 };
 void logbookTogo(uint32_t n, const char *target, char *out, size_t sz);   // "158 TO 10K", "7,655 TO GO", "NEXT 100K"
 void logbookCfm(uint32_t n, char *out, size_t sz);                        // "5,544 CFM", "1.2M CFM"

@@ -53,6 +53,7 @@ bool buildPota(const ScreenCtx &c, PotaView &v, bool alert) {
   const Spot *s = spotFor(c, SpotKind::Pota, alert, &a);
   if (!s) return false;
   potaViewFrom(*s, v);
+  v.primary = themeColor(c.s.theme);
   if (alert) {
     bool park = a->park;
     if (s != &a->spot) potaWatched(*s, c.s, &park);   // shown without a raised alert ("show now")
@@ -74,7 +75,7 @@ void drawPota(Frame &f, const PotaView &v, int page) {
   }
   const bool hit = (v.watch == WatchHit::Call && !p2) || (v.watch == WatchHit::Park && p2);
   drawTextCentered(f, p2 ? v.ref : v.call, ROW1, hit ? COLOR_MAGENTA : p2 ? COLOR_GREEN : COLOR_WHITE);
-  drawFreqMode(f, v.freq, v.mode, ROW2);
+  drawFreqMode(f, v.freq, v.mode, ROW2, v.primary);
 }
 
 static int twoPages(const ScreenCtx &) { return 2; }
@@ -128,6 +129,7 @@ bool buildDx(const ScreenCtx &c, DxView &v, bool alert) {
   const Spot *s = spotFor(c, SpotKind::Dx, alert, nullptr);
   if (!s) return false;
   dxViewFrom(*s, nowEpoch(c), v);
+  v.primary = themeColor(c.s.theme);
   if (alert) {
     v.watch = true;
     v.bright = pulseBright(c.msInScreen);
@@ -147,7 +149,7 @@ void drawDx(Frame &f, const DxView &v, int page) {
   }
   if (!p2) {
     drawTextCentered(f, v.call, ROW1, v.watch ? COLOR_MAGENTA : COLOR_WHITE);
-    drawFreqMode(f, v.freq, v.mode, ROW2);
+    drawFreqMode(f, v.freq, v.mode, ROW2, v.primary);
   } else {
     drawTextCentered(f, v.country, ROW1, COLOR_TEAL);
     drawTextCentered(f, v.age, ROW2, COLOR_GRAY);

@@ -44,6 +44,7 @@ bool buildLogbook(const ScreenCtx &c, LogbookView &v) {
     li.toGo = 10000 - DEMO_LOGBOOK_TOTAL;
   }
   if (!li.total) return false;
+  v.primary = themeColor(c.s.theme);
   fmtThousands(li.total, v.total, sizeof v.total);
   if (textWidth(v.total, FONT_B12) > TEXT_W) {   // beyond 9 digits: never overflow
     char cut[16];
@@ -61,7 +62,7 @@ void drawLogbook(Frame &f, const LogbookView &v, int page) {
   const int w = textWidth(v.total, FONT_B12) + 3 + textWidth("QSOS");
   if (w <= TEXT_W) {
     const int x = drawText(f, v.total, (FRAME_W - w) / 2, 1, COLOR_WHITE, FONT_B12) + 2;
-    drawText(f, "QSOS", x, 5, COLOR_AMBER);
+    drawText(f, "QSOS", x, 5, v.primary);
   } else {
     drawTextCentered(f, v.total, 1, COLOR_WHITE, FONT_B12);
   }

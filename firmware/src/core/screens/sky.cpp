@@ -130,6 +130,7 @@ const ScreenDef SCREEN_NIGHT_SKY = {"night_sky", "Night sky", Tier::Ambient, 8, 
 bool buildSunMoon(const ScreenCtx &c, SunMoonView &v) {
   double lat, lon;
   if (!ctxLocation(c, lat, lon) || !c.now.valid()) return false;
+  v.primary = themeColor(c.s.theme);
   const int64_t now = c.now.epoch;
   const SunDay td = sunDayCached(localDay(c.s.tzRule, now, 0), lat, lon);
   const SunDay tm = sunDayCached(localDay(c.s.tzRule, now, 1), lat, lon);
@@ -169,7 +170,7 @@ void drawSunMoon(Frame &f, const SunMoonView &v, int page) {
       const char *label;
       uint32_t color;
       const char *value;
-    } rows[3] = {{ROW0, "RISE", COLOR_YELLOW, v.rise}, {ROW1, "SET", COLOR_AMBER, v.set}, {ROW2, "GRAY", COLOR_TEAL, v.gray}};
+    } rows[3] = {{ROW0, "RISE", COLOR_YELLOW, v.rise}, {ROW1, "SET", v.primary, v.set}, {ROW2, "GRAY", COLOR_TEAL, v.gray}};
     for (const auto &r : rows) {
       drawText(f, r.label, 1, r.y, r.color);
       drawTextRight(f, r.value, 62, r.y, COLOR_WHITE);

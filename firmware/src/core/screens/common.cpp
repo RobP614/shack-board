@@ -158,10 +158,10 @@ void drawWatchBar(Frame &f, const char *left, const char *right, bool on) {
   drawStar(f, lx + floorDiv2(rx - lx - 14), 0, COLOR_WHITE);
 }
 
-void drawFreqMode(Frame &f, const char *freq, const char *mode, int y) {
-  if (!mode || !*mode) return drawTextCentered(f, freq, y, COLOR_AMBER);
+void drawFreqMode(Frame &f, const char *freq, const char *mode, int y, uint32_t primary) {
+  if (!mode || !*mode) return drawTextCentered(f, freq, y, primary);
   if (textWidth(freq) + 4 + textWidth(mode) <= 56) {   // v2.py spread(..., 4, 59): left at 4, right ending at 59
-    drawText(f, freq, 4, y, COLOR_AMBER);
+    drawText(f, freq, 4, y, primary);
     drawTextRight(f, mode, 59, y, COLOR_WHITE);
     return;
   }
@@ -171,11 +171,11 @@ void drawFreqMode(Frame &f, const char *freq, const char *mode, int y) {
   const char *cands[2] = {mode, noDigits};
   for (const char *m : cands)
     if (*m && textWidth(freq) + 3 + textWidth(m) <= 62) {
-      drawText(f, freq, 1, y, COLOR_AMBER);
+      drawText(f, freq, 1, y, primary);
       drawTextRight(f, m, 62, y, COLOR_WHITE);
       return;
     }
-  drawTextCentered(f, freq, y, COLOR_AMBER);
+  drawTextCentered(f, freq, y, primary);
 }
 
 int nameRows(const char *name, char rows[2][24], int maxW) {
@@ -199,12 +199,12 @@ int nameRows(const char *name, char rows[2][24], int maxW) {
   return n < 1 ? 1 : n > 2 ? 2 : n;
 }
 
-void drawFreqLine(Frame &f, const char *freq, const char *offset, int y) {
+void drawFreqLine(Frame &f, const char *freq, const char *offset, int y, uint32_t primary) {
   const bool off = offset && *offset;
   char s[32];
   snprintf(s, sizeof s, "%s%s%s", freq, off ? " " : "", off ? offset : "");
   int x = FRAME_W / 2 - textWidth(s) / 2;
-  x = drawText(f, freq, x, y, COLOR_AMBER);
+  x = drawText(f, freq, x, y, primary);
   if (off) drawText(f, offset, x + textWidth(" ") + 1, y, COLOR_WHITE);
 }
 

@@ -73,6 +73,14 @@ for name, pages in PHASE4_NAMED.items():
         assert png.tobytes() == cv.img.tobytes(), f"v2.py {name}{suf} no longer matches its PNG (rerun v2.py)"
     add(name, pages)
 
+# ---- display.theme: every themed screen in green and white (v2.py themed_screens; amber = the mockups above) ----
+for th in ("green", "white"):
+    for name, pages in v2.themed_screens(v2.THEMES[th]):
+        for suf, cv, _ in pages:
+            png = Image.open(os.path.join(RAW, f"{name}_{th}{suf}_raw.png")).convert("RGB")
+            assert png.tobytes() == cv.img.tobytes(), f"v2.py {name}_{th}{suf} no longer matches its PNG (rerun v2.py)"
+        add(f"theme_{th}_{name}", pages)
+
 # ---- Phase 4 variants: the fallbacks the firmware's build functions take (docs/LEGIBILITY.md "Phase 4 screens") ----
 add("pota_watch_park", v2.pota_watch(watch='park'))
 add("pota_watch_dx", v2.pota_watch("US-12345", "VE3/W2MXL", "VE3", "14.062", "SSB", 'park'))   # state drops for the star

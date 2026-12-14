@@ -9,6 +9,7 @@ writes
     assets/mockups/v2/compare/<screen>.png        old vs new, sharp and "squint" (defocus) rows
     assets/mockups/v2/compare/overall.png         every screen, old | new
     assets/mockups/v2/compare/phase4.png          the Phase 4 screens (DX, POTA watch, net, contest, milestone, logbook)
+    assets/mockups/v2/compare/themes.png          the themed screens in amber, green and white, day and night level
     assets/mockups/v2/led/icons.png               the weather pictograms and moon phases
     assets/mockups/led/font_sheet.png             every glyph of F3, F5, S5, B8, B12, B16
 and then runs the bold check (check_bold.py) over v2/raw. This file is the design source for the firmware:
@@ -273,9 +274,11 @@ def forecast(days=(("MON", "38", "27", 'clear'), ("TUE", "33", "22", 'cloudy'), 
         rtext(cv, lo, FC_LO_R, y, TEAL)
     return [('', cv, 0)]
 
-def sun_moon(rise='7:15A', set_='4:33P', gray='3:50P', frac=0.27, waxing=True, south=False, pct=None, word=None):
+def sun_moon(rise='7:15A', set_='4:33P', gray='3:50P', frac=0.27, waxing=True, south=False, pct=None, word=None,
+             primary=AMB):
+    """primary: the theme color (display.theme), used for the SET label."""
     cv = Canvas()
-    for y, lab, col, val in ((ROW[0], "RISE", YEL, rise), (ROW[1], "SET", AMB, set_), (ROW[2], "GRAY", TEAL, gray)):
+    for y, lab, col, val in ((ROW[0], "RISE", YEL, rise), (ROW[1], "SET", primary, set_), (ROW[2], "GRAY", TEAL, gray)):
         cv.text(lab, 1, y, col); rtext(cv, val, 62, y, WHT)
     cv2 = Canvas(); bar(cv2); ctext(cv2, "MOON", ROW[0], MOON)
     moon_disc(cv2, 3, 12, frac, waxing, 18, south)
@@ -358,19 +361,19 @@ def space(l1="KP 6.3", g="G2", l2="MODERATE", flare="FLARE M1.2", aurora="AURORA
     return pages
 
 ONAIR_BANNER = (0, 0, 63, 19)
-def onair(freq="14.074", mode="FT8", band="20M"):
+def onair(freq="14.074", mode="FT8", band="20M", primary=AMB):
     """ON AIR at 2x on red; the bottom row is "14.074 FT8 20M" (owner decision 5), which is 75 px in B8 and does not
     fit 62. So the frequency stays put and the word beside it pages: mode (green) on page 1, band (teal) on page 2,
     4 s each. The banner pulses on page 1 for the first transmit cycle only (rule 10). ON AIR holds for the whole QSO
     (2026-12-08 owner decision): between his transmissions (receiving, Enable TX on) the banner is a steady 35 % red,
     both pages (_rx, _rx_p2); full red only while he is actually transmitting. The banner text keeps at least
-    1 px from every panel edge (asserted below)."""
+    1 px from every panel edge (asserted below). primary: the theme color, for the frequency."""
     pages = []
     for suf, word, wc, on in (('', mode, GRN, True), ('_dim', mode, GRN, False), ('_p2', band, TEAL, True),
                               ('_rx', mode, GRN, False), ('_rx_p2', band, TEAL, False)):
         cv = Canvas(); cv.rect(*ONAIR_BANNER, RED if on else RED35)
         ctext(cv, "ON AIR", 2, WHT, B8, scale=2)
-        spread(cv, [(freq, AMB), (word, wc)], 23, 4, 59)
+        spread(cv, [(freq, primary), (word, wc)], 23, 4, 59)
         pages.append((suf, cv, 600 if on else (400 if suf == '_dim' else 4000)))
     x0 = W // 2 - tw("ON AIR", B8, 2) // 2; x1 = x0 + tw("ON AIR", B8, 2) - 1
     assert x0 >= 1 and x1 <= W - 2 and 2 + 16 - 1 <= ONAIR_BANNER[3] - 1, "ON AIR banner text margin"
@@ -414,11 +417,11 @@ def testcard():
 
 COMPACT_LINES = (("CQ JA1XYZ PM95", 'cq'), ("W2MXL K9ABC -12", 'me'), ("CQ DX EA8AB IL18", 'watch'),
                  ("K1ABC W9XYZ R-07", 'other'))
-def decodes_compact(head="FT8 20M", tx=False, lines=COMPACT_LINES):
+def decodes_compact(head="FT8 20M", tx=False, lines=COMPACT_LINES, primary=AMB):
     """Opt-in compact view (wsjtx.compactDecodes): the v1 layout, 4 lines of full message text in S5, newest at the
     bottom, single-pixel strokes. RX (green) or TX (red) in the bar. As in v1 the lines use the full 64 px (rule 3:
     the opt-in screen is exempt from the bold and edge rules); a longer message drops whole words from the end."""
-    cv = Canvas(); cv.rect(0, 0, 63, 6, NAVY); cv.text(head, 1, 1, AMB, S5)
+    cv = Canvas(); cv.rect(0, 0, 63, 6, NAVY); cv.text(head, 1, 1, primary, S5)
     st = "TX" if tx else "RX"
     cv.text(st, 62 - tw(st, S5) + 1, 1, RED if tx else GRN, S5)
     for i, (t, kind) in enumerate(lines[-4:]):
@@ -558,17 +561,18 @@ def watch_bar(cv, left, right, on=True):
     if right: rtext(cv, right, 62, ROW[0], WHT)
     picto(cv, STAR, lx + (rx - lx - 14) // 2, 0, WHT)
 
-def freq_mode(cv, freq, mode, y):
-    """The POTA / DX bottom row: frequency (amber) left, mode (white) right, spread over x4..59 as in the approved POTA
-    screen. Wider (28.074 RTTY is 63 px with a word space): x1..62 with a 3 px gap (the CALLING YOU precedent); then the
-    mode drops its trailing digits (MSK144 -> MSK); then the mode drops and the frequency centres."""
-    if not mode: ctext(cv, freq, y, AMB); return
-    if tw(freq) + 4 + tw(mode) <= 56: spread(cv, [(freq, AMB), (mode, WHT)], y, 4, 59); return
+def freq_mode(cv, freq, mode, y, primary=AMB):
+    """The POTA / DX bottom row: frequency (theme color, amber by default) left, mode (white) right, spread over x4..59
+    as in the approved POTA screen. Wider (28.074 RTTY is 63 px with a word space): x1..62 with a 3 px gap (the CALLING
+    YOU precedent); then the mode drops its trailing digits (MSK144 -> MSK); then the mode drops and the frequency
+    centres."""
+    if not mode: ctext(cv, freq, y, primary); return
+    if tw(freq) + 4 + tw(mode) <= 56: spread(cv, [(freq, primary), (mode, WHT)], y, 4, 59); return
     for m in (mode, mode.rstrip("0123456789")):
-        if m and tw(freq) + 3 + tw(m) <= 62: cv.text(freq, 1, y, AMB); rtext(cv, m, 62, y, WHT); return
-    ctext(cv, freq, y, AMB)
+        if m and tw(freq) + 3 + tw(m) <= 62: cv.text(freq, 1, y, primary); rtext(cv, m, 62, y, WHT); return
+    ctext(cv, freq, y, primary)
 
-def pota(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW", watch=None):
+def pota(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW", watch=None, primary=AMB):
     """watch=None: the approved tier-2 screen. watch='call' or 'park': tier-1 alert, the same layout under the magenta
     watch bar (star, pulsing on both pages for the first 10 s) with the watched item in magenta."""
     pages = []
@@ -578,12 +582,12 @@ def pota(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW", watch=N
             if watch: watch_bar(cv, "POTA", st, on)
             else: bar(cv, GRN35); cv.text("POTA", 1, ROW[0], WHT); rtext(cv, st, 62, ROW[0], WHT)
             ctext(cv, mid, ROW[1], MAG if watch == which else mc)
-            freq_mode(cv, freq, mode, ROW[2])
+            freq_mode(cv, freq, mode, ROW[2], primary)
             pages.append((suf + ('' if on else ('_dim' if not suf else 'dim')), cv, 3000 if not watch else (600 if on else 400)))
     return pages
 
-def pota_watch(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW", watch='call'):
-    return pota(ref, call, st, freq, mode, watch)
+def pota_watch(ref="US-1234", call="N1ABC", st="NY", freq="14.062", mode="CW", watch='call', primary=AMB):
+    return pota(ref, call, st, freq, mode, watch, primary)
 
 # ---- DX spot. Country names from the spot feed (HamQTH "Dominican Rep.", cty.dat "Fed. Rep. of Germany") are fitted
 # to one 62 px row by country_short(): fixed table, then word abbreviations, then rules, then a glyph cut.
@@ -669,7 +673,8 @@ def spot_age(minutes):
     """Firmware string for the spot age (p2 of dx_spot): JUST NOW, 1..59 MIN AGO, then N HR AGO."""
     return "JUST NOW" if minutes < 1 else f"{minutes} MIN AGO" if minutes < 60 else f"{minutes // 60} HR AGO"
 
-def dx_spot(call="JA1XYZ", country="Japan", freq="14.025", mode="CW", age="3 MIN AGO", band="20M", watch=False):
+def dx_spot(call="JA1XYZ", country="Japan", freq="14.025", mode="CW", age="3 MIN AGO", band="20M", watch=False,
+            primary=AMB):
     """Tier 2 (as POTA): bar DX + band (the band stays on page 2, where the frequency is not shown). Page 1 the call
     (large, white) and frequency + mode; page 2 the country (teal, country_short) and the spot age (grey). "3M" was
     rejected: beside "20M" it reads as a band. watch=True is the tier-1 alert: magenta watch bar with the star,
@@ -681,13 +686,14 @@ def dx_spot(call="JA1XYZ", country="Japan", freq="14.025", mode="CW", age="3 MIN
             if watch: watch_bar(cv, "DX", band, on)
             else: bar(cv); cv.text("DX", 1, ROW[0], WHT); band and rtext(cv, band, 62, ROW[0], WHT)
             ctext(cv, l2, ROW[1], c2)
-            if l3 is None: freq_mode(cv, freq, mode, ROW[2])
+            if l3 is None: freq_mode(cv, freq, mode, ROW[2], primary)
             else: ctext(cv, l3, ROW[2], GRY)
             pages.append((suf + ('' if on else ('_dim' if not suf else 'dim')), cv, 4000 if not watch else (600 if on else 400)))
     return pages
 
-def dx_watch(call="VP8PJ", country="South Orkney Islands", freq="14.023", mode="CW", age="JUST NOW", band="20M"):
-    return dx_spot(call, country, freq, mode, age, band, watch=True)
+def dx_watch(call="VP8PJ", country="South Orkney Islands", freq="14.023", mode="CW", age="JUST NOW", band="20M",
+             primary=AMB):
+    return dx_spot(call, country, freq, mode, age, band, watch=True, primary=primary)
 
 # ---- names Bob types (nets, his own contests): up to 16 characters, one row if it fits, else two by words.
 def name_rows(name, maxw=62):
@@ -699,14 +705,15 @@ def name_rows(name, maxw=62):
         else: rows.append(wd)
     return rows[:2] or [""]
 
-def freq_line(cv, freq, offset, y):
-    """146.940 - : frequency amber, repeater offset white, centred together. offset '' = simplex / HF."""
+def freq_line(cv, freq, offset, y, primary=AMB):
+    """146.940 - : frequency in the theme color (amber by default), repeater offset white, centred together. offset ''
+    = simplex / HF."""
     s = freq + (" " + offset if offset else "")
     x = W // 2 - tw(s) // 2
-    x = cv.text(freq, x, y, AMB)
+    x = cv.text(freq, x, y, primary)
     if offset: cv.text(offset, x + tw(" ") + 1, y, WHT)
 
-def _net_pages(name, day, when, freq, offset, tone, barc, head, alert, wcol):
+def _net_pages(name, day, when, freq, offset, tone, barc, head, alert, wcol, primary=AMB):
     """Shared by net and net_soon. Page 1: name (+ when on row 3 when the name takes one row). Page 2: frequency +
     offset, tone. A two-row name moves `when` to page 2 row 2 and the frequency to row 3; the tone drops (it is in
     the radio's memory channel; least important). A lone line centres between rows 2 and 3 (y 17)."""
@@ -721,21 +728,21 @@ def _net_pages(name, day, when, freq, offset, tone, barc, head, alert, wcol):
             else: ctext(cv, head, ROW[0], WHT)
             ys = [ROW[1] + 5] if len(lines) == 1 else [ROW[1], ROW[2]]
             for (s, c), y in zip(lines, ys):
-                if s == 'F': freq_line(cv, freq, offset, y)
+                if s == 'F': freq_line(cv, freq, offset, y, primary)
                 else: ctext(cv, s, y, c)
             pages.append((suf + ('' if on else ('_dim' if not suf else 'dim')), cv, 4000 if not alert else (600 if on else 400)))
     return pages
 
-def net(name="ARES NET", when=("WED", "8:00 PM"), freq="146.940", offset="-", tone="PL 100.0"):
+def net(name="ARES NET", when=("WED", "8:00 PM"), freq="146.940", offset="-", tone="PL 100.0", primary=AMB):
     """Ambient next net. when = (day word: TODAY / TMRW / MON..SUN, time or countdown: "8:00 PM" / "20:00" /
     "IN 45 MIN" in the last hour). Bar NET + day word (NAVY)."""
-    return _net_pages(name, when[0], when[1], freq, offset, tone, NAVY, "NET", False, WHT)
+    return _net_pages(name, when[0], when[1], freq, offset, tone, NAVY, "NET", False, WHT, primary)
 
-def net_soon(name="ARES NET", mins=5, freq="146.940", offset="-", tone="PL 100.0"):
+def net_soon(name="ARES NET", mins=5, freq="146.940", offset="-", tone="PL 100.0", primary=AMB):
     """Tier-1 alert 5 minutes before: "NET IN 5 MIN" is 66 px, so the bar says NET SOON (teal 35 %, pulsing the first
     10 s, both pages) and the countdown is the yellow row under the name. 0 min: STARTING."""
     when = "STARTING" if mins <= 0 else f"IN {mins} MIN"
-    return _net_pages(name, None, when, freq, offset, tone, TEAL35, "NET SOON", True, YEL)
+    return _net_pages(name, None, when, freq, offset, tone, TEAL35, "NET SOON", True, YEL, primary)
 
 # ---- contest (ambient, off by default)
 # Display names for the built-in list (one row each, asserted); the firmware's contest table should use these.
@@ -787,7 +794,7 @@ def logbook_cfm(n):
     s = f"{n:,} CFM"
     return s if tw(s) <= 62 else f"{n / 1e6:.1f}M CFM"
 
-def logbook(total="9,842", togo="158 TO 10K", cfm="5,544 CFM", frac=0.9842):
+def logbook(total="9,842", togo="158 TO 10K", cfm="5,544 CFM", frac=0.9842, primary=AMB):
     """cfm=None (count source manual + WSJT-X, or no confirmed count known): one page, total + progress only. QSOS
     beside the total drops when it does not fit (a total of 10,000 or more is 42 px in B12: 69 px with the label);
     the total then centres alone (rule: drop the least important item on the row, never shrink)."""
@@ -798,7 +805,7 @@ def logbook(total="9,842", togo="158 TO 10K", cfm="5,544 CFM", frac=0.9842):
         w = tw(total, B12) + 3 + tw("QSOS")
         if w <= 62:
             x = cv.text(total, (W - w) // 2, 1, WHT, B12) + 2
-            cv.text("QSOS", x, 5, AMB)
+            cv.text("QSOS", x, 5, primary)
         else: ctext(cv, total, 1, WHT, B12)
         ctext(cv, line, 16, col)
         cv.rect(2, 27, 61, 30, DGRY)
@@ -890,6 +897,28 @@ def phase4_fit_tests():
     assert logbook_togo(158, "10K") == "158 TO 10K" and logbook_togo(99999, "100K") == "NEXT 100K"
     assert logbook_cfm(1234567) == "1.2M CFM"
 
+
+# ---- display.theme: the primary text color. Amber by default; every amber text item that is not an alert level takes
+# the theme color: the call sign (clock, boot, safe mode), frequencies (ON AIR, POTA, DX, nets and their alert
+# versions), the SET label (sun and moon), QSOS (logbook), the compact decodes header. Alert colors (red, yellow,
+# magenta watch, amber advisories and G1-G2 space weather) and the semantic colors (band ratings, header bars, teal,
+# grey) do not change. The firmware's themeColor() is this table.
+THEMES = {'amber': AMB, 'green': GRN, 'white': WHT}
+
+def themed_screens(primary):
+    """Every screen whose primary text follows the theme, drawn with the mockup inputs in `primary`. The golden frames
+    take each of them in green and white (gen_expected.py); the amber ones are the mockups themselves."""
+    return [('clock', clock(primary=primary)), ('boot_end', [('', boot_end(primary=primary), 0)]),
+            ('safe_mode', safe_mode(primary=primary)), ('sun_moon', sun_moon(primary=primary)),
+            ('onair', onair(primary=primary)), ('decodes_compact', decodes_compact(primary=primary)),
+            ('pota', pota(primary=primary)), ('pota_watch', pota_watch(primary=primary)),
+            ('dx_spot', dx_spot(primary=primary)), ('dx_watch', dx_watch(primary=primary)),
+            ('net', net(primary=primary)), ('net_soon', net_soon(primary=primary)), ('logbook', logbook(primary=primary))]
+
+def night(img, level=38, day=90):
+    """Rough picture of the panel at the night brightness: every channel scaled by level / day (PWM is linear in
+    light; the eye is not, so the real panel looks brighter than this)."""
+    return img.point(lambda v: int(v * level / day))
 
 PHASE4 = ('dx_spot', 'dx_watch', 'pota_watch', 'net', 'net_long', 'net_soon', 'contest', 'contest_live',
           'contest_long', 'milestone', 'logbook_total', 'logbook_big')
@@ -1018,6 +1047,24 @@ def font_sheet():
         y += b.size[1] + LBL + PAD
     return sh
 
+def themes():
+    """compare/themes.png: page 1 of every themed screen in amber, green and white, at day brightness and (darker rows)
+    at the default night level 38. Raw frames of the green and white versions go to v2/raw as <screen>_<theme>."""
+    rows = []
+    for th in ('amber', 'green', 'white'):
+        scr = themed_screens(THEMES[th])
+        for name, pages in scr:
+            if th != 'amber':
+                for suf, cv, _ in pages:
+                    cv.img.save(f"{V2}/raw/{name}_{th}{suf}_raw.png")
+                    for x, y, why in ([] if name in NO_BOLD_CHECK else check_bold.check_frame(cv.img)):
+                        raise SystemExit(f"BOLD FAIL {name}_{th}{suf} x={x} y={y}: {why}")
+        firsts = [(name, pages[0][1]) for name, pages in scr]
+        rows.append([(f"{th} {n}", led(cv.img)) for n, cv in firsts])
+        rows.append([(f"{th} {n} night 38", led(night(cv.img))) for n, cv in firsts])
+    sh = sheet(rows, "display.theme: amber (default), green, white; each at day and night brightness (LED preview)")
+    sh.resize((sh.size[0] // 3, sh.size[1] // 3), Image.LANCZOS).save(f"{V2}/compare/themes.png")
+
 def icon_sheet():
     cv = Canvas(80, 44)
     for i, k in enumerate(ICON_KINDS): icon(cv, k, 1 + (i % 5) * 16, 1 + (i // 5) * 12)
@@ -1057,6 +1104,7 @@ def main():
     sh.resize((sh.size[0] // 2, sh.size[1] // 2), Image.LANCZOS).save(f"{V2}/compare/overall.png")
     sh = sheet(p4, "Phase 4 screens: page 1, page 2 or the dim half of the alert pulse (LED preview)")
     sh.resize((sh.size[0] // 2, sh.size[1] // 2), Image.LANCZOS).save(f"{V2}/compare/phase4.png")
+    themes()
     icon_sheet().save(f"{V2}/led/icons.png")
     font_sheet().save(f"{ASSETS}/led/font_sheet.png")
     print(f"v2 mockups written to {V2}; bold check: {'OK' if not bad else str(bad) + ' violations'}")
