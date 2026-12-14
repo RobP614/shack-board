@@ -82,9 +82,9 @@
     <caption><span class="tabnum"></span> The screens, by kind</caption>
     <thead><tr><th style="width:1.25in">Kind</th><th style="width:2.1in">When it shows</th><th>Screens</th></tr></thead>
     <tbody>
-      <tr><td><b>Regular screens</b></td><td>Always in the rotation, in the order you choose.</td><td>Clock · Weather now · Forecast · Sun and moon · Night sky · Band conditions · Next net · Next contest (off until you turn it on) · Logbook total</td></tr>
+      <tr><td><b>Regular screens</b></td><td>Always in the rotation, in the order you choose.</td><td>Clock · Weather now · Forecast · Sun and moon · Night sky · Band conditions · Next net · Next contest (off until you turn it on) · Logbook total · My own messages (while you have entered some) · License anniversary (on the anniversary only)</td></tr>
       <tr><td><b>Live screens</b></td><td>Join the rotation only while they have current data to show.</td><td>FT8 decodes (while WSJT-X runs) · Parks on the Air spots · DX cluster spots</td></tr>
-      <tr><td><b>Alert screens</b></td><td>Interrupt the rotation when an event occurs.</td><td>ON AIR · Calling you · QSO logged · Severe weather alert · Space weather alert · Watched DX station or country · Watched POTA park or station · Net starting soon · Logbook milestone</td></tr>
+      <tr><td><b>Alert screens</b></td><td>Interrupt the rotation when an event occurs. During quiet hours the clock is shown alone (<a class="xref" href="#sec-quiet"></a>).</td><td>ON AIR · Calling you · QSO logged · Severe weather alert · Space weather alert · Watched DX station or country · Watched POTA park or station · Net starting soon · Logbook milestone</td></tr>
     </tbody>
   </table>
   <p>Every regular and live screen is described in <a class="xref" href="#ch-reading"></a>. The alerts and chimes are described in <a class="xref" href="#ch-alerts"></a>.</p>
@@ -180,7 +180,7 @@
     <li><b>Controller.</b> The board's computer. It plugs onto the panel's data connector.</li>
     <li><b>POWER port</b> (USB-C). Connect the power supply to this port only.</li>
     <li><b>USB port</b> (USB-C). For the builder's use. Leave it empty.</li>
-    <li><b>BOOT button.</b> A short press shows the setup page address. A hold of 5 seconds clears the Wi-Fi network and page password. See <a class="xref" href="#sec-boot-hold"></a>.</li>
+    <li><b>BOOT button.</b> One press shows the setup page address. Two quick presses keep the current screen on the panel for up to 1 hour (<a class="xref" href="#sec-task-pin"></a>). A hold of 5 seconds clears the Wi-Fi network and page password (<a class="xref" href="#sec-boot-hold"></a>).</li>
     <li><b>RESET button.</b> One press restarts the board. Your settings are kept.</li>
     <li><b>Speaker</b>, on its own short lead. It plays the chimes.</li>
     <li><b>Power lead</b> from the controller to the panel.</li>
@@ -248,7 +248,7 @@
   </figure>
   <div class="note">
     <p><span class="kicker">If the panel shows something else</span></p>
-    <p><b>The panel shows the power-on greeting, then the Clock screen, then <span class="led">NO WIFI</span> once a minute.</b> The board has a Wi-Fi network stored from its testing. Hold the <b>BOOT</b> button for 5 seconds, as described in <a class="xref" href="#sec-boot-hold"></a>. The board then restarts and shows the Wi-Fi setup screen.</p>
+    <p><b>The panel shows the power-on greeting, then the Clock screen, then <span class="led">NO WIFI</span> once a minute.</b> The board has a Wi-Fi network stored from its testing. Hold the <b>BOOT</b> button for 5 seconds, as described in <a class="xref" href="#sec-boot-hold"></a>, or turn the board off and on three times, as described in <a class="xref" href="#sec-power-cycle"></a>. The board then restarts and shows the Wi-Fi setup screen.</p>
     <p><b>The panel stays dark.</b> Follow the checks in <a class="xref" href="#sec-t-dark"></a>.</p>
   </div>
 
@@ -317,7 +317,7 @@
     <h4>Before you begin</h4>
     <p>The board shows the Clock screen. Your phone or computer is on the same home network as the board, not on a guest network and not on cellular data.</p>
   </div>
-  <p>The board shows the address of the setup page on the panel for 10 seconds after it joins your Wi-Fi network and plays its greeting. To show it again, press the <b>BOOT</b> button briefly. See <a class="xref" href="#scr-address"></a>.</p>
+  <p>The board shows the address of the setup page on the panel for 10 seconds after it joins your Wi-Fi network and plays its greeting. To show it again, press the <b>BOOT</b> button once and let go. See <a class="xref" href="#scr-address"></a>.</p>
   <ol class="steps">
     <li>Open a web browser on the phone or computer.</li>
     <li>In the address bar, type <kbd>http://w2mxl.local</kbd> and press Enter (or tap Go). Type the <kbd>http://</kbd> part: without it, some browsers search the web for the words instead.
@@ -416,7 +416,7 @@
         <li>Tap the <span class="ui">Station</span> tab.</li>
         <li>Check <span class="ui wrap">My call sign</span> <span class="c">1</span>. The supplied value is W2MXL.</li>
         <li>Check <span class="ui wrap">Earlier call signs</span> <span class="c">2</span>. The greeting lights them in the order listed, then your current call. To change the list, edit a box, tap <span class="ui">Remove</span>, or tap <span class="ui wrap">+ Add a call sign</span>.</li>
-        <li>Under <span class="ui wrap">Licensed since</span>, choose the date you were first licensed. The greeting shows its year, as in <span class="led">SINCE 1969</span>. Only the year is shown.</li>
+        <li>Under <span class="ui wrap">Licensed since</span>, choose the date you were first licensed. The greeting shows its year, as in <span class="led">SINCE 1969</span>. On the anniversary of that date the board can also show the License anniversary screen (<a class="xref" href="#scr-anniv"></a>).</li>
       </ol>
     </div>
     <figure id="fig-station-calls" class="shot">
@@ -688,6 +688,8 @@
     <li><b>Views.</b> A screen with two views shows each for half of its time, and never for less than 4 seconds. A screen set to 8 seconds shows view one for 4 seconds and view two for 4 seconds.</li>
     <li><b>Skipping.</b> A screen leaves the rotation when it has nothing current to show, and returns without action from you when it does. The board does not show data that is older than the limits in <a class="xref near" href="#tab-fresh"></a>.</li>
     <li><b>Alerts.</b> An alert screen interrupts the screen that is showing. The interrupted screen then resumes with the time it had left.</li>
+    <li><b>Quiet hours.</b> Between the two times set on the <span class="ui">Display</span> tab, the board shows the Clock alone, at night brightness. See <a class="xref" href="#sec-quiet"></a>.</li>
+    <li><b>Pinning.</b> Pressing the <b>BOOT</b> button twice quickly keeps the screen that is showing on the panel for up to 1 hour. See <a class="xref" href="#sec-task-pin"></a>.</li>
     <li><b>If every screen is skipped,</b> the board shows the Clock.</li>
   </ul>
 
@@ -705,11 +707,31 @@
   </table>
   <p>The panel does not mark data as old. To see the age of each kind of data, read the status line on the setup page. See <a class="xref" href="#sec-tour"></a>.</p>
 
+  <h2 id="sec-quiet">Quiet hours</h2>
+  <p>Quiet hours are the period from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, in the time zone set on the <span class="ui">Station</span> tab. As supplied they run from 10:00 PM to 7:00 AM. The period may cross midnight. If the two times are the same, there are no quiet hours. The board has no quiet hours while its clock is not set. During quiet hours:</p>
+  <ul>
+    <li>The panel is at <span class="ui wrap">Night brightness</span>.</li>
+    <li>The panel shows the Clock screen alone, even when the Clock is switched off on the <span class="ui">Screens</span> tab. The regular and live screens are not shown.</li>
+    <li>Alert screens follow <span class="ui wrap">Alerts during quiet hours</span>, as set out in <a class="xref near" href="#tab-quiet"></a>. An alert screen that is shown during quiet hours appears when its event starts. It does not return in later passes, as it does by day (<a class="xref" href="#sec-alert-rules"></a>).</li>
+    <li>The License anniversary screen waits until quiet hours end (<a class="xref short" href="#scr-anniv"></a>).</li>
+    <li>A screen that was pinned with the <b>BOOT</b> button is released when quiet hours start, unless it is the Clock (<a class="xref short" href="#sec-task-pin"></a>).</li>
+  </ul>
+  <table id="tab-quiet">
+    <caption><span class="tabnum"></span> <span class="ui wrap">Alerts during quiet hours</span></caption>
+    <thead><tr><th style="width:1.7in">Choice</th><th>Alert screens</th><th style="width:1.9in">Chimes</th></tr></thead>
+    <tbody>
+      <tr><td><span class="ui wrap">Show them, no chime</span> (as supplied)</td><td>An alert screen comes up when the alert starts, at night brightness, and then the Clock returns. ON AIR stays up while you transmit, as by day.</td><td>None.</td></tr>
+      <tr><td><span class="ui wrap">Show them with a chime</span></td><td>The same.</td><td>The chimes that are switched on in the <span class="ui">Alerts</span> tab sound as by day.</td></tr>
+      <tr><td><span class="ui wrap">Do not show them</span></td><td>No alert screens, ON AIR included. Only the Clock is shown.</td><td>None.</td></tr>
+    </tbody>
+  </table>
+  <p>The <span class="ui wrap">Play chimes</span> switch on the <span class="ui">Alerts</span> tab still silences every chime. To change these settings, follow <a class="xref" href="#sec-task-bright"></a>.</p>
+
   <h2 id="sec-colors">What the colors mean</h2>
   <table class="plain" id="tab-colors">
     <caption><span class="tabnum"></span> Colors used across the screens</caption>
     <tr><td><span class="sw" style="background:#fff"></span>White</td><td>The main reading on a screen: the time, a temperature, a call sign.</td></tr>
-    <tr><td><span class="sw" style="background:rgb(255,150,0)"></span>Amber</td><td>A frequency. Also your call sign on the Clock screen, unless you choose another color there.</td></tr>
+    <tr><td><span class="sw" style="background:rgb(255,150,0)"></span>Amber</td><td>As supplied, a frequency, your call sign on the Clock screen and the other text that the <span class="ui wrap">Text color</span> setting changes (<a class="xref short" href="#sec-textcolor"></a>). Also a weather advisory and a space weather alert below level G3, which do not change.</td></tr>
     <tr><td><span class="sw" style="background:rgb(0,210,70)"></span>Green</td><td>Favorable or available: a band rated <span class="led">GOOD</span>, <span class="led">IMAGING GO</span>, a station calling CQ, a park number.</td></tr>
     <tr><td><span class="sw" style="background:rgb(255,205,0)"></span>Yellow</td><td>A station calling you, a countdown, a band rated <span class="led">FAIR</span>.</td></tr>
     <tr><td><span class="sw" style="background:rgb(220,60,220)"></span>Purple</td><td>A station, country, grid or park on one of your watch lists. A white star in the top bar marks a watched spot.</td></tr>
@@ -717,6 +739,27 @@
     <tr><td><span class="sw" style="background:rgb(235,20,35)"></span>Red</td><td>A warning or an unfavorable rating: ON AIR, a severe weather warning, a band rated <span class="led">POOR</span>, <span class="led">NO IMAGING</span>.</td></tr>
     <tr><td><span class="sw" style="background:rgb(140,140,140)"></span>Grey</td><td>Secondary detail, or a value the board does not have, shown as <span class="led">--</span>.</td></tr>
   </table>
+
+  <h3 id="sec-textcolor" data-label="Text color">Text color</h3>
+  <p>The <span class="ui wrap">Text color</span> setting on the <span class="ui">Display</span> tab is Amber, Green or White. As supplied it is Amber. It changes the color of this text:</p>
+  <ul>
+    <li>your call sign on the Clock screen (<span class="ui wrap">Call sign on top, time below</span> style), in the power-on greeting and on the safe mode screen;</li>
+    <li>the frequency on the ON AIR, Parks on the Air spots, DX cluster spots and net screens, and on the alert versions of the spot and net screens;</li>
+    <li>the word <span class="led">SET</span> on the Sun and moon screen;</li>
+    <li>the word <span class="led">QSOS</span> on the Logbook total screen;</li>
+    <li>the top line of the small-print decodes;</li>
+    <li>the lines on the My own messages screen;</li>
+    <li>the word <span class="led">LICENSED</span> on the License anniversary screen.</li>
+  </ul>
+  <p>Colors that carry a meaning do not change: red, yellow and purple alerts, amber weather advisories and space weather, the band ratings <span class="led">GOOD</span>, <span class="led">FAIR</span> and <span class="led">POOR</span>, and the white, grey and blue-green text. <a class="xref cap near" href="#fig-theme"></a> shows one screen in the three colors. Only the frequency changes. To change the color, follow <a class="xref" href="#sec-task-color"></a>.</p>
+  <figure id="fig-theme">
+    <div class="panel-row">
+      <figure><img src="img/board/v2_pota.png" alt="POTA screen with an amber frequency"><div class="cap">Amber (as supplied)</div></figure>
+      <figure><img src="img/board/v2_pota_green.png" alt="POTA screen with a green frequency"><div class="cap">Green</div></figure>
+      <figure><img src="img/board/v2_pota_white.png" alt="POTA screen with a white frequency"><div class="cap">White</div></figure>
+    </div>
+    <figcaption><span class="fignum"></span> The Parks on the Air spots screen, view 1, with <span class="ui wrap">Text color</span> set to Amber, Green and White. The call sign, the mode and the top bar keep their colors.</figcaption>
+  </figure>
 
   <!-- ............................................................ regular screens -->
   <h2 id="sec-regular">Regular screens</h2>
@@ -728,7 +771,7 @@
       <h3>Clock</h3>
       <p>Your call sign, the time in large digits, and the other time below it. As supplied, the large digits are UTC and the smaller line is local time with its zone, <span class="led">EST</span> or <span class="led">EDT</span>.</p>
       <p>Before the board has the time, the digits read <span class="led">--:--</span>.</p>
-      <p class="when"><b>Change it:</b> which time is large and 12- or 24-hour local time, on the <span class="ui">Station</span> tab; the layout and the color of the call sign, on the <span class="ui">Display</span> tab.</p>
+      <p class="when"><b>Change it:</b> which time is large and 12- or 24-hour local time, on the <span class="ui">Station</span> tab; the layout and the <span class="ui wrap">Text color</span>, on the <span class="ui">Display</span> tab.</p>
     </div>
   </div>
 
@@ -811,6 +854,32 @@
     </div>
   </div>
 
+  <div class="scr" id="scr-custom" data-label="My own messages">
+    <div class="panel-row"><figure><img src="img/board/custom_text.png" alt=""><div class="cap">A short line: still for 4 seconds</div></figure><figure><img src="img/board/custom_text_scroll_mid.png" alt=""><div class="cap">A long line, part-way along</div></figure></div>
+    <div>
+      <h3>My own messages</h3>
+      <p>Your own lines of text, entered on the <span class="ui">Display</span> tab: up to 5 lines of up to 64 characters each. The screen shows one line at a time, in capital letters, on one row in the middle of the panel, in the <span class="ui wrap">Text color</span>.</p>
+      <ul>
+        <li>A line that fits across the panel, about 10 characters, stays still for 4 seconds.</li>
+        <li>A longer line starts at the left edge and waits 1.5 seconds. It then moves left until its end is on the panel, and waits 1.5 seconds again. <span class="ui wrap">Scroll speed</span> sets how fast it moves.</li>
+      </ul>
+      <p>The screen stays on the panel until every line has been shown once, even when that takes longer than its <span class="ui">Seconds</span> on the <span class="ui">Screens</span> tab.</p>
+      <p>Letters, numbers, spaces and the characters <kbd>. , ' ! ? % + - / :</kbd> are shown. Small letters are shown as capitals, and <kbd>&amp;</kbd> is shown as AND. Other characters are left out.</p>
+      <p class="when"><b>Needs:</b> at least one line of text. <b>Change it:</b> follow <a class="xref" href="#sec-task-messages"></a>.</p>
+    </div>
+  </div>
+
+  <div class="scr" id="scr-anniv" data-label="License anniversary">
+    <div class="panel-row"><figure><img src="img/board/anniversary.png" alt=""><div class="cap">The 60th anniversary of a license first issued in 1969 (an example)</div></figure></div>
+    <div>
+      <h3>License anniversary</h3>
+      <p>The top bar gives <span class="led">SINCE</span> and the year you were first licensed. Below it are the number of years, with <span class="led">YEARS</span>, and the word <span class="led">LICENSED</span>.</p>
+      <p>The screen is shown on the anniversary of the date set under <span class="ui wrap">Licensed since</span> on the <span class="ui">Station</span> tab, in a year when the number of years is a multiple of 5 and at least 50: 50, 55, 60 and so on. For a license first issued in 1969, the 60th anniversary is in 2029. A license date of 29 February is counted as 28 February in years that are not leap years.</p>
+      <p>On that day the screen first interrupts the rotation like an alert. It stays for its <span class="ui">Seconds</span> on the <span class="ui">Screens</span> tab, the bar pulses, and the chime for a logbook goal sounds if that chime is on. It then stays in the rotation, with a steady bar, until midnight. A restart of the board does not show it as an alert a second time. During quiet hours it waits until they end (<a class="xref" href="#sec-quiet"></a>).</p>
+      <p class="when"><b>Change it:</b> <span class="ui wrap">Licensed since</span>, on the <span class="ui">Station</span> tab. <b>Turn it off:</b> set it to <span class="ui">Skipped</span> on the <span class="ui">Screens</span> tab.</p>
+    </div>
+  </div>
+
   <!-- ............................................................ live screens -->
   <h2 id="sec-live">Live screens</h2>
   <p>Live screens take a place in the rotation only while they have current data to show.</p>
@@ -850,7 +919,7 @@
   </div>
 
   <!-- ............................................................ system screens -->
-  <h2 id="sec-system-screens">Screens the board shows about itself</h2>
+  <h2 id="sec-system-screens" class="pb">Screens the board shows about itself</h2>
   <p>These screens are not part of the rotation. The board shows each one in the condition described below.</p>
 
   <div class="scr">
@@ -869,7 +938,7 @@
     <div>
       <h3>Setup page address</h3>
       <p>After the board first connects to Wi-Fi at power-on, and after the power-on greeting, the panel shows the address of the setup page for 10 seconds, 5 seconds for each view. View 1 gives <span class="led">SETUP PAGE</span>, the board's name in capitals and <span class="led">.LOCAL</span>. It stands for <kbd>http://</kbd> followed by the name in small letters and <kbd>.local</kbd>, for example <kbd>http://w2mxl.local</kbd>. View 2 gives <span class="led">IP ADDRESS</span> and the numeric address. A numeric address that is too wide for one row is split after its second dot. If the board name is too wide for one row, view 1 is left out.</p>
-      <p>A short press of the <b>BOOT</b> button, released within 1 second, shows the screen again while the board is connected to Wi-Fi. An alert screen interrupts it, and the 10 seconds keep running while the alert shows. The board does not show the screen after it restarts itself to recover from a fault.</p>
+      <p>A single press of the <b>BOOT</b> button, released within 1 second, shows the screen again while the board is connected to Wi-Fi. The screen appears 0.4 seconds after you let go of the button, because the board waits to see whether a second press follows (<a class="xref short" href="#scr-pin"></a>). An alert screen interrupts it, and the 10 seconds keep running while the alert shows. The board does not show the screen after it restarts itself to recover from a fault.</p>
     </div>
   </div>
 
@@ -878,6 +947,22 @@
     <div>
       <h3>HOLD TO RESET WIFI and RESETTING</h3>
       <p>While the <b>BOOT</b> button is held, the panel shows <span class="led">HOLD TO</span>, <span class="led">RESET WIFI</span> and the seconds left, such as <span class="led">3 SECONDS</span>, from the first second of the hold. At 5 seconds the panel shows <span class="led">RESETTING</span>, <span class="led">WIFI AND</span> and <span class="led">PASSWORD</span> for about 1.5 seconds. The board then clears its saved Wi-Fi network and the page password, and restarts into Wi-Fi setup. Letting go of the button before the panel shows <span class="led">RESETTING</span> cancels the reset. See <a class="xref" href="#sec-boot-hold"></a>.</p>
+    </div>
+  </div>
+
+  <div class="scr" id="scr-pin" data-label="PINNED and UNPINNED">
+    <div class="panel-row"><figure><img src="img/board/sys_pinned.png" alt=""><div class="cap">BOOT pressed twice: screen pinned</div></figure><figure><img src="img/board/sys_unpinned.png" alt=""><div class="cap">BOOT pressed twice again: pin released</div></figure></div>
+    <div>
+      <h3>PINNED and UNPINNED</h3>
+      <p>When the <b>BOOT</b> button is pressed twice quickly, the panel shows <span class="led">PINNED</span>, <span class="led">SCREEN</span> and <span class="led">FOR 1 HOUR</span> for 2 seconds. The board then keeps showing the screen that was on the panel. Pressing <b>BOOT</b> twice quickly again shows <span class="led">UNPINNED</span>, <span class="led">BACK TO THE</span> and <span class="led">ROTATION</span> for 2 seconds, and the rotation continues. See <a class="xref" href="#sec-task-pin"></a>.</p>
+    </div>
+  </div>
+
+  <div class="scr" id="scr-power-reset" data-label="WIFI RESET">
+    <div class="panel-row"><figure><img src="img/board/sys_power_reset.png" alt=""><div class="cap">The third power-on in a row</div></figure></div>
+    <div>
+      <h3>WIFI RESET</h3>
+      <p>When the board is turned on for the third time in a row, after two power-ons that each lasted between 2 and 10 seconds, the panel shows <span class="led">WIFI RESET</span>, <span class="led">POWERED ON</span> and <span class="led">3 TIMES</span> for 3 seconds. The board then clears its saved Wi-Fi network, keeps the page password, and restarts into Wi-Fi setup. See <a class="xref" href="#sec-power-cycle"></a>.</p>
     </div>
   </div>
 
@@ -903,6 +988,7 @@
     <li><b>An alert returns while its cause lasts.</b> Until the cause ends, the alert screen takes the first place in each pass through the rotation. A weather warning, for example, returns once a cycle until it expires.</li>
     <li><b>Two alerts at once</b> show one after the other, in the order of <a class="xref near" href="#tab-alerts"></a>.</li>
     <li><b>ON AIR holds the panel</b> for the whole of a QSO. Calling you, QSO logged and severe weather alerts still interrupt it. The other alerts wait until the QSO ends, and show then if they are still current.</li>
+    <li><b>During quiet hours</b> an alert screen is shown when its event starts and does not return in later passes. The <span class="ui wrap">Alerts during quiet hours</span> setting decides whether alert screens and chimes occur at all (<a class="xref" href="#sec-quiet"></a>).</li>
     <li><b>Each alert can be turned off</b> on the <span class="ui">Screens</span> tab, like any other screen. An alert screen that is set to <span class="ui">Skipped</span> does not show and does not chime.</li>
   </ul>
 
@@ -918,6 +1004,7 @@
       <tr><td><b>Watched DX station or country</b></td><td>A DX cluster spot matches one of your watch lists.</td><td>10 s</td><td>Three quick notes, once per spot</td></tr>
       <tr><td><b>Watched POTA park or station</b></td><td>A POTA spot matches your watch list.</td><td>10 s</td><td>Three quick notes, once per spot</td></tr>
       <tr><td><b>Logbook milestone</b></td><td>A contact logged by WSJT-X brings your total to a multiple of your goal, or past one.</td><td>10 s</td><td>A short fanfare</td></tr>
+      <tr><td><b>License anniversary</b></td><td>The anniversary of your license date, when the years are a multiple of 5 and at least 50. See <a class="xref short" href="#scr-anniv"></a>.</td><td>10 s, once on the day</td><td>A short fanfare, the logbook goal chime</td></tr>
       <tr><td><b>ON AIR (WSJT-X QSO in progress)</b></td><td>You are transmitting in WSJT-X, or between transmissions with <span class="ui">Enable Tx</span> on.</td><td>The whole QSO</td><td>None</td></tr>
     </tbody>
   </table>
@@ -997,7 +1084,7 @@
     <li><b>One chime per event.</b> An alert that returns in later cycles does not chime again.</li>
     <li><b>Chimes are spaced out.</b> The same kind of chime sounds at most once a minute, and any two chimes are at least 10 seconds apart. An alert that arrives sooner than that shows without its chime.</li>
     <li><b>The ON AIR, QSO logged and Space weather alerts have no chime.</b></li>
-    <li><b>Chimes are silent at night, as supplied.</b> While <span class="ui wrap">Mute chimes during night hours</span> is On, no chime sounds from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, the hours when the panel dims. The alert screens still appear. <span class="ui">Test</span> and <span class="ui wrap">Test chime</span> still play. To hear chimes at night, turn the switch Off as described in <a class="xref short" href="#sec-chime-choose"></a>.</li>
+    <li><b>Chimes are silent during quiet hours, as supplied.</b> From <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, chimes sound only when <span class="ui wrap">Alerts during quiet hours</span> is set to <span class="ui wrap">Show them with a chime</span>. As supplied it is set to <span class="ui wrap">Show them, no chime</span>. <span class="ui">Test</span> and <span class="ui wrap">Test chime</span> still play. See <a class="xref" href="#sec-quiet"></a>.</li>
   </ul>
 
   <h3 id="sec-volume" data-label="Set the chime volume">Set the chime volume</h3>
@@ -1023,11 +1110,10 @@
         <li><span class="ui wrap">Play chimes</span> is the master switch. When it is Off, no alert chime sounds, regardless of the switches below it. <span class="ui wrap">Test chime</span> still plays.</li>
         <li><span class="ui wrap">Chime volume</span> is the same setting as the slider at the top of the page. Here it takes effect when you tap <span class="ui">Save</span>.</li>
         <li><span class="ui wrap">Test chime</span> plays a chime at the volume the slider shows.</li>
-        <li><span class="ui wrap">Mute chimes during night hours</span>. On, as supplied, keeps every chime silent from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab. <span class="ui wrap">Test chime</span> still plays.</li>
       </ol>
       <p>Below these are five switches, one for each kind of chime: <span class="ui wrap">Chime when someone calls me</span>, <span class="ui wrap">Chime for stations I watch</span>, <span class="ui wrap">Chime before a net</span>, <span class="ui wrap">Chime for severe weather</span> and <span class="ui wrap">Chime for a logbook goal</span>.</p>
-      <p>Tap <span class="ui">Save</span> after changing a switch.</p>
-      <p><span class="ui wrap">Chime for stations I watch</span> covers the watched DX and POTA alerts. Watched WSJT-X decodes show in purple on the FT8 decodes screen without a chime. <span class="ui wrap">Chime for severe weather</span> sounds only for National Weather Service warnings, such as a Tornado Warning. Watches, advisories and statements are shown without a chime.</p>
+      <p>Tap <span class="ui">Save</span> after changing a switch. For chimes during quiet hours, see <a class="xref" href="#sec-quiet"></a>.</p>
+      <p><span class="ui wrap">Chime for stations I watch</span> covers the watched DX and POTA alerts. Watched WSJT-X decodes show in purple on the FT8 decodes screen without a chime.</p>
     </div>
     <figure id="fig-alerts-chimes" class="shot">
       <img src="img/shots/alerts-chimes.png" alt="Alerts tab: chimes">
@@ -1076,7 +1162,7 @@
     <tbody>
       <tr><td>My call sign</td><td>Shown on the Clock screen and in the power-on greeting. Messages to this call in WSJT-X raise the Calling you alert.</td><td>W2MXL</td><td>3 to 10 characters: letters, digits and /</td></tr>
       <tr><td>Earlier call signs</td><td>Lit one after another in the power-on greeting, in the order listed, before the current call sign.</td><td>WN2MXL, WA2MXL</td><td>Up to 6 call signs</td></tr>
-      <tr><td>Licensed since</td><td>The day you were first licensed. The power-on greeting shows its year, as in <span class="led">SINCE 1969</span>. Only the year is shown.</td><td>January 1, 1969</td><td>A date</td></tr>
+      <tr><td>Licensed since</td><td>The day you were first licensed. The power-on greeting shows its year, as in <span class="led">SINCE 1969</span>. On the anniversary of this date, in years when the number of years licensed is a multiple of 5 and at least 50, the board shows the License anniversary screen (<a class="xref short" href="#scr-anniv"></a>). It is shown once that day like an alert, with the logbook goal chime, and then stays in the rotation until midnight. It waits for quiet hours to end. A date of 29 February gives 28 February in years that are not leap years.</td><td>January 1, 1969</td><td>A date</td></tr>
       <tr><td>Grid square</td><td>The board's location, used for weather, alerts, and sun and moon times, when <span class="ui">Latitude</span> and <span class="ui">Longitude</span> on the <span class="ui">Location</span> tab are empty.</td><td>Empty</td><td>4 or 6 characters, such as FN20 or FN20ab; or empty</td></tr>
       <tr><td>Time zone</td><td>The zone for local time on every screen. Daylight saving time is applied automatically.</td><td>Eastern (New York)</td><td>Eastern, Central, Mountain, Arizona, Pacific, Alaska, Hawaii, Atlantic (Halifax), United Kingdom, Central Europe, Sydney, UTC</td></tr>
       <tr><td>24-hour local time</td><td>On writes local time as 18:30. Off writes 6:30 PM. UTC is always written in 24-hour form.</td><td>Off</td><td>On, Off</td></tr>
@@ -1233,9 +1319,12 @@
       <tr><td>Next net</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
       <tr><td>Next contest</td><td>Regular</td><td>8</td><td>Skipped</td><td>1</td></tr>
       <tr><td>Logbook total</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
+      <tr><td>My own messages</td><td>Regular</td><td>8</td><td>In rotation</td><td>1</td></tr>
+      <tr><td>License anniversary</td><td>Regular</td><td>10</td><td>In rotation</td><td>1</td></tr>
     </tbody>
   </table>
-  <p>The position of an alert screen in the list has no effect on when it interrupts. The power-on greeting plays at every start whether its switch is on or off; the switch adds it to the rotation as well. For the ON AIR screen, <span class="ui">Seconds</span> sets how fast its two views alternate, because the screen stays for the whole QSO.</p>
+  <p>The position of an alert screen in the list has no effect on when it interrupts. The power-on greeting plays at every start whether its switch is on or off; the switch adds it to the rotation as well. For the ON AIR screen, <span class="ui">Seconds</span> sets how fast its two views alternate, because the screen stays for the whole QSO. The My own messages screen is in the rotation only while the <span class="ui">Display</span> tab holds at least one message, and it stays until every message has been shown once, even when that is longer than its <span class="ui">Seconds</span>. The License anniversary screen is in the rotation only on an anniversary.</p>
+  <p>To keep one screen on the panel without changing these settings, press the <b>BOOT</b> button twice quickly. See <a class="xref" href="#sec-task-pin"></a>.</p>
 
   <h2 id="sec-ref-display">Display tab</h2>
   <div class="with-fig">
@@ -1243,14 +1332,27 @@
       <ol class="legend">
         <li><span class="ui wrap">Daytime brightness</span>. The brightness outside quiet hours.</li>
         <li><span class="ui wrap">Night brightness</span>. The brightness during quiet hours.</li>
-        <li><span class="ui wrap">Quiet hours start</span>. The time the panel changes to night brightness.</li>
-        <li><span class="ui wrap">Quiet hours end</span>. The time the panel returns to daytime brightness.</li>
+        <li><span class="ui wrap">Quiet hours start</span>. The time from which the panel is at night brightness and shows only the Clock.</li>
+        <li><span class="ui wrap">Quiet hours end</span>. The time the panel returns to daytime brightness and to all the screens that are switched on.</li>
       </ol>
-      <p>The change between the two brightness levels takes 2 seconds. Quiet hours change the brightness. They also silence the chimes while <span class="ui wrap">Mute chimes during night hours</span> (<span class="ui">Alerts</span> tab) is On, which is how it is supplied. They do not change the rotation.</p>
+      <p>The change between the two brightness levels takes 2 seconds. Quiet hours are described in <a class="xref" href="#sec-quiet"></a>.</p>
+      <p>Below <span class="ui wrap">Quiet hours end</span> are <span class="ui wrap">Alerts during quiet hours</span> (<a class="xref near" href="#tab-quiet"></a>), <span class="ui wrap">Clock style</span> and <span class="ui wrap">Text color</span> (<a class="xref short" href="#sec-textcolor"></a>). <a class="xref cap near" href="#fig-display-messages"></a> shows the settings after them.</p>
     </div>
     <figure id="fig-display" class="shot">
       <img src="img/shots/display-brightness.png" alt="Display tab: brightness and quiet hours">
       <figcaption><span class="fignum"></span> Brightness and quiet hours on the <span class="ui">Display</span> tab.</figcaption>
+    </figure>
+  </div>
+  <div class="with-fig">
+    <div>
+      <ol class="legend">
+        <li><span class="ui wrap">My own messages</span>. The lines of text for the My own messages screen, up to 5.</li>
+        <li><span class="ui wrap">Scroll speed</span>. How fast a long line moves, from 1 (slow) to 5 (fast).</li>
+      </ol>
+    </div>
+    <figure id="fig-display-messages" class="shot">
+      <img src="img/shots/display-messages.png" alt="Display tab: my own messages and scroll speed">
+      <figcaption><span class="fignum"></span> <span class="ui wrap">My own messages</span> and <span class="ui wrap">Scroll speed</span> on the <span class="ui">Display</span> tab, with two messages entered.</figcaption>
     </figure>
   </div>
   <table class="ref" id="tab-ref-display">
@@ -1259,10 +1361,13 @@
     <tbody>
       <tr><td>Daytime brightness</td><td>The panel brightness outside quiet hours. 90 is the board's built-in upper limit.</td><td>90</td><td>1 to 90</td></tr>
       <tr><td>Night brightness</td><td>The panel brightness during quiet hours.</td><td>38</td><td>1 up to the daytime setting</td></tr>
-      <tr><td>Quiet hours start</td><td>The local time at which the panel dims to night brightness, and at which the chimes go silent while <span class="ui wrap">Mute chimes during night hours</span> is On.</td><td>10:00 PM</td><td>A time of day</td></tr>
-      <tr><td>Quiet hours end</td><td>The local time at which the panel returns to daytime brightness and the chimes can sound again. If start and end are the same time, the panel never dims.</td><td>7:00 AM</td><td>A time of day</td></tr>
+      <tr><td>Quiet hours start</td><td>The local time from which the panel is at night brightness and shows only the Clock screen. The POTA, DX and WSJT-X decode screens are not shown. Alert screens follow <span class="ui wrap">Alerts during quiet hours</span>.</td><td>10:00 PM</td><td>A time of day</td></tr>
+      <tr><td>Quiet hours end</td><td>The local time at which the panel returns to daytime brightness and to all the screens that are switched on on the <span class="ui">Screens</span> tab. If start and end are the same time, there are no quiet hours.</td><td>7:00 AM</td><td>A time of day</td></tr>
+      <tr><td>Alerts during quiet hours</td><td><span class="ui wrap">Show them, no chime</span>: an alert screen comes up when the alert starts, at night brightness and without a chime, and then the Clock returns. ON AIR stays up while you transmit. <span class="ui wrap">Show them with a chime</span>: the same, and the chimes that are switched on in the <span class="ui">Alerts</span> tab sound as by day. <span class="ui wrap">Do not show them</span>: no alert screens and no chimes, ON AIR included; only the Clock is shown.</td><td>Show them, no chime</td><td>The three choices named</td></tr>
       <tr><td>Clock style</td><td><span class="ui wrap">Call sign on top, time below</span>: the Clock screen shows the call sign in a bar above the time. <span class="ui wrap">Giant time, no call sign</span>: the time fills the panel.</td><td>Call sign on top, time below</td><td>The two choices named</td></tr>
-      <tr><td>Call sign color</td><td>The color of your call sign on the Clock screen (<span class="ui wrap">Call sign on top, time below</span> style), in the power-on greeting and on the safe mode screen. All other text keeps its own colors.</td><td>Amber</td><td>Amber, Green, White</td></tr>
+      <tr><td>Text color</td><td>The color of the text that is amber when the board is new: your call sign on the Clock screen (<span class="ui wrap">Call sign on top, time below</span> style), in the power-on greeting and on the safe mode screen; the frequency on the ON AIR, POTA, DX and net screens; the word <span class="led">SET</span> on the Sun and moon screen; the word <span class="led">QSOS</span> on the Logbook total screen; the top line of the small-print decodes. It is also the color of the My own messages screen and of the word <span class="led">LICENSED</span>. Colors that carry a meaning do not change: red, yellow and purple alerts, amber weather advisories and space weather, the <span class="led">GOOD</span>, <span class="led">FAIR</span> and <span class="led">POOR</span> band ratings, and the white, grey and blue-green text. See <a class="xref short" href="#sec-textcolor"></a>.</td><td>Amber</td><td>Amber, Green, White</td></tr>
+      <tr><td>My own messages</td><td>Your own lines of text, such as a club meeting reminder. The My own messages screen shows them one at a time, in capital letters, in the <span class="ui wrap">Text color</span>. A message of up to about 10 characters stays still for 4 seconds. A longer one starts at the left edge, waits 1.5 seconds, moves left until its end is on the panel, and waits 1.5 seconds again. The screen stays up until every message has been shown once. Letters, numbers, spaces and <kbd>. , ' ! ? % + - / :</kbd> are shown; <kbd>&amp;</kbd> is shown as AND; other characters are left out. With no messages the screen is skipped. <span class="ui wrap">+ Add a message</span> adds a line; <span class="ui">Remove</span> deletes one.</td><td>Empty</td><td>Up to 5 messages of up to 64 characters</td></tr>
+      <tr><td>Scroll speed</td><td>How fast a long message moves across the panel. 1 is 4 dots a second, each step adds 4, and 5 is 20 dots a second. A message that fits stays still.</td><td>3</td><td>1 to 5</td></tr>
     </tbody>
   </table>
 
@@ -1273,15 +1378,14 @@
     <tbody>
       <tr><td>Geomagnetic storm alert at Kp</td><td>The Space weather alert appears when the planetary Kp index is at or above this number. 5 corresponds to NOAA level G1.</td><td>5</td><td>1 to 9</td></tr>
       <tr><td>Solar flare alert at class</td><td>The Space weather alert appears when the solar X-ray flux is at or above this flare class.</td><td>M (medium)</td><td>C (small, frequent); M (medium); X (large, rare)</td></tr>
-      <tr><td>Play chimes</td><td>The master switch for sound. Off silences every alert chime, whatever the switches below say. <span class="ui wrap">Test chime</span> still plays.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Play chimes</td><td>The master switch for sound. Off silences every alert chime, whatever the switches below say. <span class="ui wrap">Test chime</span> still plays. During quiet hours chimes sound only when <span class="ui wrap">Alerts during quiet hours</span> (<span class="ui">Display</span> tab) is set to <span class="ui wrap">Show them with a chime</span>.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Chime volume</td><td>The loudness of every chime. 0 is silent. This is the same setting as the slider at the top of the page.</td><td>50</td><td>0 to 100</td></tr>
       <tr><td>Hear it: Test chime</td><td>A button. It plays a chime at the volume the slider shows.</td><td>—</td><td>—</td></tr>
-      <tr><td>Mute chimes during night hours</td><td>On keeps every chime silent from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, the hours when the panel dims. <span class="ui wrap">Test chime</span> still plays.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Chime when someone calls me</td><td>Sounds with the Calling you alert: WSJT-X decodes a station calling your call sign, or the call in <span class="ui wrap">Also alert me for this call</span>. It does not sound for the station you are already working.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Chime for stations I watch</td><td>Sounds with the Watched DX and Watched POTA alerts: a POTA spot that matches <span class="ui wrap">Parks and stations to watch (POTA)</span>, or a DX cluster spot that matches a watch list on the <span class="ui">Spots</span> tab or <span class="ui wrap">Stations to watch for</span> on the <span class="ui">WSJT-X</span> tab. Watched WSJT-X decodes are shown in purple without a chime.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Chime before a net</td><td>Sounds when the Net starting soon screen comes up (<span class="ui wrap">Warn me before a net (minutes)</span>, <span class="ui">Nets</span> tab).</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Chime for severe weather</td><td>Sounds once when a new National Weather Service warning, such as a Tornado Warning, first comes up on the board. Watches, advisories and statements are shown without a chime.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Chime for a logbook goal</td><td>Sounds when a contact that WSJT-X logs brings your QSO total to a multiple of <span class="ui wrap">Next big goal</span> (<span class="ui">Logbook</span> tab), or past one.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime for a logbook goal</td><td>Sounds when a contact that WSJT-X logs brings your QSO total to a multiple of <span class="ui wrap">Next big goal</span> (<span class="ui">Logbook</span> tab), or past one. Also sounds once when the License anniversary screen first comes up.</td><td>On</td><td>On, Off</td></tr>
     </tbody>
   </table>
 
@@ -1291,19 +1395,19 @@
     <thead><tr><th>Item</th><th>What it does</th><th>As supplied</th><th>Allowed</th></tr></thead>
     <tbody>
       <tr><td>This board's address: Name</td><td>The address of the setup page built from <span class="ui wrap">Board name on my network</span> on the <span class="ui">Station</span> tab, written <kbd>http://</kbd><i>name</i><kbd>.local</kbd>. Information only.</td><td>—</td><td>—</td></tr>
-      <tr><td>This board's address: IP address</td><td>The board's numeric address on the home network, written <kbd>http://</kbd> and four numbers. It reads <span class="ui wrap">not connected</span> when the board has no Wi-Fi. Either address opens the setup page from a phone or computer on the same Wi-Fi network. The panel shows both for 10 seconds after the board connects to Wi-Fi at power-on, and again after a short press of the BOOT button. Information only.</td><td>—</td><td>—</td></tr>
+      <tr><td>This board's address: IP address</td><td>The board's numeric address on the home network, written <kbd>http://</kbd> and four numbers. It reads <span class="ui wrap">not connected</span> when the board has no Wi-Fi. Either address opens the setup page from a phone or computer on the same Wi-Fi network. The panel shows both for 10 seconds after the board connects to Wi-Fi at power-on, and again after a single press of the BOOT button. Information only.</td><td>—</td><td>—</td></tr>
       <tr><td>Where the data comes from</td><td>A paragraph that explains the relay and lists what the board sends to it. Information only. The same facts are in <a class="xref" href="#sec-privacy"></a>.</td><td>—</td><td>—</td></tr>
       <tr><td>Version</td><td>The version of the board's software. Information only.</td><td>—</td><td>—</td></tr>
       <tr><td>Update type</td><td>The update channel in use. Information only.</td><td>—</td><td>—</td></tr>
       <tr><td>Check for update now</td><td>A button. The board looks at once for a newer version of the type chosen under <span class="ui wrap">Software updates</span>. If there is one, the board downloads it, shows <span class="led">UPDATING</span> on the panel, and restarts with the new version. If the new version does not show a screen and reach the relay within 20 minutes, the board goes back to the version before it.</td><td>—</td><td>—</td></tr>
       <tr><td>Software updates</td><td>Which versions the board installs. Stable installs release versions only. Beta also installs test versions. The board checks every night between 3:00 and 4:30 AM in the time zone set on the <span class="ui">Station</span> tab, and installs a newer version of the chosen type by itself. It also checks every 5 to 6 minutes for an update marked as urgent, and installs that at any time of day. Leave this at <span class="ui wrap">Stable (recommended)</span>.</td><td>Stable (recommended)</td><td>Stable (recommended); Beta (test versions first)</td></tr>
-      <tr><td>Password for this page</td><td>When set, the board asks for it before it saves a change or carries out an action. The user name is <kbd>admin</kbd>. Viewing the page does not need the password. If you forget it, see <a class="xref" href="#sec-boot-hold"></a>.</td><td>No password</td><td>Up to 32 characters</td></tr>
+      <tr><td>Password for this page</td><td>When set, the board asks for it before it saves a change or carries out an action. The user name is <kbd>admin</kbd>. Viewing the page does not need the password. If you forget it, see <a class="xref" href="#sec-boot-hold"></a>. Turning the board off and on three times (<a class="xref short" href="#sec-power-cycle"></a>) clears the saved Wi-Fi network but keeps this password.</td><td>No password</td><td>Up to 32 characters</td></tr>
       <tr><td>Download backup</td><td>Saves the settings to a file named <kbd>shack-board-settings.json</kbd> on the phone or computer. The file also holds your QSO total, including the contacts WSJT-X added. The page password is not included.</td><td>—</td><td>—</td></tr>
       <tr><td>Restore from a backup file</td><td>Replaces the board's settings with those in a backup file, after you confirm. <span class="ui wrap">Your QSO total today</span> (<span class="ui">Logbook</span> tab) is set to the QSO total in the file.</td><td>—</td><td>—</td></tr>
       <tr><td>Demo mode</td><td>A button that turns demo mode on or off. In demo mode the panel shows every screen in turn, 6 seconds each, with sample data in place of your own. It stays on until you tap the button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board.</td><td>Off</td><td>On, Off</td></tr>
       <tr><td>Test pattern</td><td>A button that turns the test pattern on or off. The test pattern is a fixed picture for checking the panel: a green dot in the top-left corner and a blue one in the top-right, thin and thick line samples, small text, and color bars along the bottom. From the left the bars are red, green, blue, white, amber, yellow, teal and navy. It stays on until you tap the button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board.</td><td>Off</td><td>On, Off</td></tr>
       <tr><td>Restart the board</td><td>Restarts the board after you confirm. Settings are kept. The board returns to the rotation in about 30 seconds.</td><td>—</td><td>—</td></tr>
-      <tr><td>Factory reset</td><td>Erases every setting, the logbook count, the page password and the saved Wi-Fi network, then restarts. See <a class="xref" href="#sec-task-reset"></a>.</td><td>—</td><td>—</td></tr>
+      <tr><td>Factory reset</td><td>Erases every setting, the logbook count, the page password and the saved Wi-Fi network, then restarts. See <a class="xref" href="#sec-task-reset"></a>. To change only the Wi-Fi network, see <a class="xref" href="#sec-task-wifi"></a>.</td><td>—</td><td>—</td></tr>
     </tbody>
   </table>
   <p>The settings above the heading <span class="ui">Tools</span> take effect when you tap <span class="ui">Save</span>. The buttons under <span class="ui">Tools</span> act at once.</p>
@@ -1326,16 +1430,37 @@
   </ol>
   <p>To see a screen without waiting for its turn, tap <span class="ui wrap">Show on board now</span> on its card.</p>
 
-  <h2 id="sec-task-bright">Change the brightness</h2>
+  <h2 id="sec-task-bright">Change the brightness and quiet hours</h2>
   <ol class="steps">
     <li>Open the <span class="ui">Display</span> tab. <a class="xref cap" href="#fig-display"></a> shows the controls.</li>
     <li>Drag <span class="ui wrap">Daytime brightness</span> to the level you want, from 1 to 90.</li>
     <li>Drag <span class="ui wrap">Night brightness</span> to the level for quiet hours. It cannot be set higher than the daytime level.</li>
-    <li>Set <span class="ui wrap">Quiet hours start</span> and <span class="ui wrap">Quiet hours end</span> to the times the panel should dim and return. To keep one brightness all day, set both to the same time. While <span class="ui wrap">Mute chimes during night hours</span> is On, the same hours also silence the chimes.</li>
+    <li>Set <span class="ui wrap">Quiet hours start</span> and <span class="ui wrap">Quiet hours end</span> to the times the panel should dim and return. During these hours the board shows only the Clock (<a class="xref" href="#sec-quiet"></a>). To have no quiet hours, set both to the same time.</li>
+    <li>Under <span class="ui wrap">Alerts during quiet hours</span>, choose <span class="ui wrap">Show them, no chime</span>, <span class="ui wrap">Show them with a chime</span> or <span class="ui wrap">Do not show them</span>.</li>
     <li>Tap <span class="ui">Save</span>.
       <p class="result">The panel changes to the new brightness within 2 seconds.</p>
     </li>
   </ol>
+
+  <h2 id="sec-task-color">Change the text color</h2>
+  <ol class="steps">
+    <li>Open the <span class="ui">Display</span> tab and find <span class="ui wrap">Text color</span>, below <span class="ui wrap">Clock style</span>.</li>
+    <li>Choose <span class="ui">Amber</span>, <span class="ui">Green</span> or <span class="ui">White</span>.</li>
+    <li>Tap <span class="ui">Save</span>.
+      <p class="result">The text listed in <a class="xref" href="#sec-textcolor"></a> takes the new color at once. All other colors stay as they are.</p>
+    </li>
+  </ol>
+
+  <h2 id="sec-task-messages">Enter your own messages</h2>
+  <ol class="steps">
+    <li>Open the <span class="ui">Display</span> tab and scroll to <span class="ui wrap">My own messages</span> (<a class="xref near" href="#fig-display-messages"></a>, item <span class="c">1</span>).</li>
+    <li>Tap <span class="ui wrap">+ Add a message</span> and type the message, up to 64 characters. Repeat for each message, up to 5. To delete a message, tap <span class="ui">Remove</span> beside it.</li>
+    <li>If a message is longer than about 10 characters, set <span class="ui wrap">Scroll speed</span> (item <span class="c">2</span>) from 1 (slow, 4 dots a second) to 5 (fast, 20 dots a second). The supplied value is 3.</li>
+    <li>Tap <span class="ui">Save</span>.
+      <p class="result">The My own messages screen joins the rotation. To see it at once, open the <span class="ui">Screens</span> tab and tap <span class="ui wrap">Show on board now</span> on its card.</p>
+    </li>
+  </ol>
+  <p>What the screen shows, and which characters it can show, are described in <a class="xref" href="#scr-custom"></a>. With every message removed and saved, the screen is skipped.</p>
 
   <h2 id="sec-task-logbook">Correct the logbook total</h2>
   <p>The board counts only the contacts that WSJT-X logs while the board is running and connected. Contacts logged in other software, on other modes, or while the board was off are not counted. Correct the total from your logbook when the two differ.</p>
@@ -1427,15 +1552,38 @@
   <p>The test pattern is a fixed picture for checking the panel: a green dot in the top-left corner and a blue one in the top-right, thin and thick line samples, small text, and color bars along the bottom. From the left the bars are red, green, blue, white, amber, yellow, teal and navy.</p>
   <p>Demo mode and the test pattern each stay on until you tap their button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board. While demo mode is on, the screens show sample data, not your own.</p>
 
+  <h2 id="sec-task-pin">Keep one screen on the panel</h2>
+  <p>Pinning keeps the screen that is on the panel in place until you release it or 1 hour has passed. It uses the <b>BOOT</b> button on the controller (<a class="xref near" href="#fig-hardware"></a>, item <span class="c">5</span>).</p>
+  <ol class="steps">
+    <li>Wait until the panel shows the screen to keep. If an alert screen is showing, the screen it interrupted is the one that is pinned.</li>
+    <li>Press the <b>BOOT</b> button twice quickly. Each press must be shorter than 1 second, and the second press must begin less than 0.4 seconds after you let go of the first.
+      <p class="result">The panel shows <span class="led">PINNED</span>, <span class="led">SCREEN</span> and <span class="led">FOR 1 HOUR</span> for 2 seconds (<a class="xref near" href="#scr-pin"></a>). The board then keeps showing that screen.</p>
+      <p class="ifnot">If the panel shows the setup page address instead, the second press came too late. The board took the two presses as two single presses. Try again with less time between them.</p>
+    </li>
+    <li>To release the screen, press <b>BOOT</b> twice quickly again.
+      <p class="result">The panel shows <span class="led">UNPINNED</span>, <span class="led">BACK TO THE</span> and <span class="led">ROTATION</span> for 2 seconds. The rotation then continues.</p>
+    </li>
+  </ol>
+  <ul>
+    <li>While a screen is pinned, a screen with two views still alternates between them, and a spot screen shows a different spot each time it comes round.</li>
+    <li>Alert screens still interrupt a pinned screen. The pinned screen returns when the alert ends.</li>
+    <li>The pin ends by itself, with no notice on the panel, after 1 hour; when the pinned screen has nothing left to show, such as a spot screen with no current spot; and when quiet hours start, unless the pinned screen is the Clock (<a class="xref" href="#sec-quiet"></a>). A restart of the board also ends it.</li>
+    <li>The double press does nothing, and no notice appears, while the panel shows the power-on greeting, demo mode, the test pattern, safe mode, the update screen or the Wi-Fi setup screen, or when the board has been without Wi-Fi for more than a minute.</li>
+  </ul>
+
   <h2 id="sec-task-wifi">Move the board to a different Wi-Fi network</h2>
   <p>Follow this section after you replace the router, change the Wi-Fi name or change the Wi-Fi password. If a new router uses the same network name and the same password as the old one, the board joins it without any action.</p>
   <p>The board does not offer its Wi-Fi setup network while it remembers a network that has worked before. It shows <span class="led">NO WIFI</span> and keeps trying the old network. Make it forget the old network first.</p>
   <ol class="steps">
-    <li>Hold the <b>BOOT</b> button for 5 seconds, as described in <a class="xref" href="#sec-boot-hold"></a>.
-      <p class="result">The panel counts down, shows <span class="led">RESETTING</span>, and the board restarts and shows the Wi-Fi setup screen.</p>
+    <li>Make the board forget the old network by one of two methods:
+      <ul>
+        <li>Hold the <b>BOOT</b> button for 5 seconds, as described in <a class="xref" href="#sec-boot-hold"></a>. This also clears the page password.</li>
+        <li>Turn the board off and on three times, as described in <a class="xref" href="#sec-power-cycle"></a>. This keeps the page password.</li>
+      </ul>
+      <p class="result">The board restarts and shows the Wi-Fi setup screen.</p>
     </li>
     <li>Join the board to the new network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
-    <li>Open the setup page and set the page password again. Follow <a class="xref" href="#sec-password"></a>. Holding <b>BOOT</b> removed the old one.</li>
+    <li>If you held <b>BOOT</b>, open the setup page and set the page password again. Follow <a class="xref" href="#sec-password"></a>. With the other method the page password is kept.</li>
     <li>If WSJT-X is set to send straight to the board's numeric address, check <span class="ui wrap">This board's address</span> on the <span class="ui">WSJT-X</span> tab. A new router can give the board a new address.</li>
   </ol>
   <p>All other settings are kept.</p>
@@ -1446,11 +1594,25 @@
     <li>With the board plugged in, find the button marked <b>BOOT</b> on the controller (<a class="xref" href="#fig-hardware"></a>, item <span class="c">5</span>).</li>
     <li>Press the button and keep it pressed. After 1 second the panel shows <span class="led">HOLD TO RESET WIFI</span> and counts down the seconds left (<a class="xref" href="#scr-boot-hold"></a>). Keep holding until the panel shows <span class="led">RESETTING</span>, which happens at 5 seconds.
       <p class="result">The panel shows <span class="led">RESETTING</span>, <span class="led">WIFI AND</span>, <span class="led">PASSWORD</span> for about 1.5 seconds. The board then restarts and shows the Wi-Fi setup screen.</p>
-      <p class="ifnot">If you let go before the panel shows <span class="led">RESETTING</span>, the countdown stops and nothing is cleared. Press and hold again. If no countdown appears, check that the button is <b>BOOT</b> and not <b>RESET</b>. A press of <b>RESET</b> restarts the board without forgetting anything. A press of <b>BOOT</b> shorter than 1 second shows the setup page address.</p>
+      <p class="ifnot">If you let go before the panel shows <span class="led">RESETTING</span>, the countdown stops and nothing is cleared. Press and hold again. If no countdown appears, check that the button is <b>BOOT</b> and not <b>RESET</b>. A press of <b>RESET</b> restarts the board without forgetting anything. A single press of <b>BOOT</b> shorter than 1 second shows the setup page address, and two such presses in quick succession pin the screen (<a class="xref" href="#sec-task-pin"></a>).</p>
     </li>
     <li>Join the board to your Wi-Fi network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
     <li>Set a page password again, if you use one. Follow <a class="xref" href="#sec-password"></a>.</li>
   </ol>
+
+  <h2 id="sec-power-cycle">Make the board forget its Wi-Fi network by turning it off and on</h2>
+  <p>Turning the board off and on three times in a row clears the saved Wi-Fi network without using a button. Use it when the <b>BOOT</b> button cannot be reached. Every other setting, the logbook count and the page password are kept. The <b>BOOT</b> hold in <a class="xref" href="#sec-boot-hold"></a> also clears the page password.</p>
+  <ol class="steps">
+    <li>Remove power from the board: unplug the cable from the port marked <b>POWER</b>.</li>
+    <li>Plug the cable in. This is the first power-on. Leave the board on for about 5 seconds: at least 2 seconds, and less than 10. Then unplug the cable.</li>
+    <li>Plug the cable in again. This is the second power-on. Leave the board on for about 5 seconds, and unplug the cable.</li>
+    <li>Plug the cable in a third time and leave it plugged in.
+      <p class="result">The panel shows <span class="led">WIFI RESET</span>, <span class="led">POWERED ON</span> and <span class="led">3 TIMES</span> for 3 seconds (<a class="xref near" href="#scr-power-reset"></a>). The board then restarts and shows the Wi-Fi setup screen.</p>
+      <p class="ifnot">If the panel shows the greeting and the Clock, the count did not reach three. A press of <b>RESET</b>, a restart for a software update, a restart that the board makes by itself, and a power-on that lasts 10 seconds or longer each start the count again from zero. Begin again at step 1.</p>
+    </li>
+    <li>Join the board to your Wi-Fi network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
+  </ol>
+  <p>The board does not measure how long it stays off between power-ons.</p>
 
   <h2 id="sec-task-reset">Return the board to its factory settings</h2>
   <div class="note caution">
@@ -1501,7 +1663,7 @@
       <tr><td>At first power-on</td><td>The board has no network yet.</td><td>Follow <a class="xref" href="#sec-join-wifi"></a>.</td></tr>
       <tr><td>Still showing a minute after you tapped <span class="ui">Save</span> on the Wi-Fi setup page</td><td>The board could not join the network: the password was mistyped, the signal is too weak, or the network is 5 GHz only.</td><td>Repeat <a class="xref" href="#sec-join-wifi"></a>. Use <span class="ui wrap">Show Password</span> to check the password. Check the requirements in <a class="xref" href="#sec-wifi-req"></a>.</td></tr>
       <tr><td>About 3 minutes after power-on, following a failed attempt</td><td>The board saved a network that it has never managed to join, and has reopened Wi-Fi setup.</td><td>Repeat <a class="xref" href="#sec-join-wifi"></a>.</td></tr>
-      <tr><td>After the board had been working</td><td>The <b>BOOT</b> button was held for 5 seconds, or a factory reset was carried out.</td><td>Follow <a class="xref" href="#sec-join-wifi"></a>.</td></tr>
+      <tr><td>After the board had been working</td><td>The <b>BOOT</b> button was held for 5 seconds, the board was turned off and on three times in a row, or a factory reset was carried out.</td><td>Follow <a class="xref" href="#sec-join-wifi"></a>.</td></tr>
     </tbody>
   </table>
   <p>If the phone does not list the network <b>W2MXL-BOARD</b>, move the phone within a few feet of the board, turn the phone's Wi-Fi off and on, and look again.</p>
@@ -1536,7 +1698,7 @@
   <p>A router can change the board's numeric address after a power cut, so an address written down earlier may no longer be right. To keep the address fixed, reserve it for the board in the router's settings.</p>
 
   <h2 id="sec-t-address">I cannot find the board's address</h2>
-  <p>The panel shows the setup page address for 10 seconds when the board connects to Wi-Fi at power-on, and again each time you press the <b>BOOT</b> button briefly.</p>
+  <p>The panel shows the setup page address for 10 seconds when the board connects to Wi-Fi at power-on, and again each time you press the <b>BOOT</b> button once.</p>
   <figure id="fig-t-address">
     <div class="panel-row big">
       <figure><img src="img/board/sys_address.png" alt="SETUP PAGE / W2MXL / .LOCAL"><div class="cap">View 1, 5 seconds: the name.</div></figure>
@@ -1546,14 +1708,14 @@
   </figure>
   <ol class="steps">
     <li>Look at the panel. The address screen is shown only while the board is connected to Wi-Fi. If the panel shows the Wi-Fi setup screen, go to <a class="xref" href="#sec-t-portal"></a>. If it shows <span class="led">NO WIFI</span>, go to <a class="xref" href="#sec-t-nowifi"></a>.</li>
-    <li>Find the button marked <b>BOOT</b> on the controller (<a class="xref" href="#fig-hardware"></a>, item <span class="c">5</span>). Press it and let go within 1 second.
-      <p class="result">The panel shows <span class="led">SETUP PAGE</span>, the board's name and <span class="led">.LOCAL</span> for 5 seconds, then <span class="led">IP ADDRESS</span> and the numeric address for 5 seconds.</p>
-      <p class="ifnot">If the panel shows <span class="led">HOLD TO RESET WIFI</span>, the button was held for more than 1 second. Let go of it before the countdown ends, which cancels the reset, and press it again more briefly.</p>
+    <li>Find the button marked <b>BOOT</b> on the controller (<a class="xref" href="#fig-hardware"></a>, item <span class="c">5</span>). Press it once and let go within 1 second.
+      <p class="result">After 0.4 seconds the panel shows <span class="led">SETUP PAGE</span>, the board's name and <span class="led">.LOCAL</span> for 5 seconds, then <span class="led">IP ADDRESS</span> and the numeric address for 5 seconds.</p>
+      <p class="ifnot">If the panel shows <span class="led">HOLD TO RESET WIFI</span>, the button was held for more than 1 second. Let go of it before the countdown ends, which cancels the reset, and press it again more briefly. If the panel shows <span class="led">PINNED</span>, the button was pressed twice in quick succession and the screen is pinned. Press it twice quickly again to release the screen (<a class="xref" href="#sec-task-pin"></a>), and then press it once.</p>
     </li>
     <li>In the browser's address bar, type <kbd>http://</kbd> followed by the name in small letters and <kbd>.local</kbd>, or <kbd>http://</kbd> followed by the numeric address.</li>
     <li>If the setup page is already open on another phone or computer, the <span class="ui">System</span> tab shows both addresses under <span class="ui wrap">This board's address</span>.</li>
   </ol>
-  <p>An alert screen can interrupt the address screen, and the 10 seconds keep running while the alert shows. If the address went by, press <b>BOOT</b> briefly again.</p>
+  <p>An alert screen can interrupt the address screen, and the 10 seconds keep running while the alert shows. If the address went by, press <b>BOOT</b> once again.</p>
 
   <h2 id="sec-t-offline">The setup page shows "Can't reach the board"</h2>
   <div class="with-fig">
@@ -1606,9 +1768,21 @@
       <tr><td>Next net, Net starting soon</td><td>No net is saved.</td><td>Follow <a class="xref" href="#sec-nets"></a>, and tap the <span class="ui">Save</span> button at the foot of the <span class="ui">Nets</span> tab, below <span class="ui">Contests</span>.</td></tr>
       <tr><td>Next contest</td><td>The screen is <span class="ui">Skipped</span> as supplied. When it is in the rotation, it shows only within 30 days of a contest.</td><td>Turn the screen on at the <span class="ui">Screens</span> tab.</td></tr>
       <tr><td>Logbook total</td><td>The total is 0.</td><td>Follow <a class="xref" href="#sec-logbook"></a>.</td></tr>
+      <tr><td>Every regular and live screen, at night</td><td>Quiet hours. Between <span class="ui wrap">Quiet hours start</span> and <span class="ui wrap">Quiet hours end</span> the board shows only the Clock.</td><td>Read <a class="xref" href="#sec-quiet"></a>. To change the times, follow <a class="xref" href="#sec-task-bright"></a>.</td></tr>
+      <tr><td>Alert screens, at night</td><td><span class="ui wrap">Alerts during quiet hours</span> is set to <span class="ui wrap">Do not show them</span>.</td><td>On the <span class="ui">Display</span> tab, choose <span class="ui wrap">Show them, no chime</span> or <span class="ui wrap">Show them with a chime</span>.</td></tr>
+      <tr><td>My own messages</td><td>No message is entered on the <span class="ui">Display</span> tab.</td><td>Follow <a class="xref" href="#sec-task-messages"></a>.</td></tr>
+      <tr><td>License anniversary</td><td>The screen is shown only on an anniversary of the date under <span class="ui wrap">Licensed since</span>, when the number of years is a multiple of 5 and at least 50.</td><td>Check <span class="ui wrap">Licensed since</span> on the <span class="ui">Station</span> tab. See <a class="xref" href="#scr-anniv"></a>.</td></tr>
       <tr><td>Any screen that uses internet data</td><td>The status line shows <span class="ui wrap">no connection to the relay</span>, <span class="ui wrap">relay answered</span> with a number, or an age beyond the limit in <a class="xref" href="#tab-fresh"></a>.</td><td>Check that the home internet connection works. The board retries within a minute. If one feed stays old for more than a day while the others are current, contact the builder.</td></tr>
     </tbody>
   </table>
+
+  <h2 id="sec-t-pinned">The panel keeps showing one screen</h2>
+  <ol class="steps">
+    <li>If the panel showed <span class="led">PINNED</span> earlier, the screen is pinned for up to 1 hour. Press the <b>BOOT</b> button twice quickly. The panel shows <span class="led">UNPINNED</span> and the rotation continues. See <a class="xref" href="#sec-task-pin"></a>.</li>
+    <li>If the time is within quiet hours, the board shows only the Clock. See <a class="xref" href="#sec-quiet"></a>.</li>
+    <li>If the screen is My own messages, it stays until every message has been shown once. See <a class="xref" href="#scr-custom"></a>.</li>
+    <li>If none of these applies, open the <span class="ui">Screens</span> tab and check which screens are <span class="ui wrap">In rotation</span> and which have data. See <a class="xref" href="#sec-t-missing"></a>.</li>
+  </ol>
 
   <h2 id="sec-t-wsjtx">The board does not hear WSJT-X</h2>
   <p>On the <span class="ui">WSJT-X</span> tab, <span class="ui wrap">Hearing WSJT-X</span> reads <span class="ui wrap">Not yet</span> or <span class="ui wrap">Not for</span> and a length of time.</p>
@@ -1638,7 +1812,7 @@
     <li>Check the number beside the slider. At 0 the board is silent. Drag the slider to 50 and tap <span class="ui">Test</span>.</li>
     <li>If the row shows <span class="ui wrap">Chimes are off (Alerts tab)</span>, open the <span class="ui">Alerts</span> tab, turn <span class="ui wrap">Play chimes</span> On and tap <span class="ui">Save</span>.</li>
     <li>If the row shows <span class="ui wrap">Speaker not working — check it is plugged in</span>, or the test is silent at a volume of 50, check that the speaker's plug is pushed fully into its socket on the controller (<a class="xref" href="#fig-hardware"></a>, item <span class="c">7</span>).</li>
-    <li>If the test plays but an alert is silent, check the time. From <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, no chime sounds while <span class="ui wrap">Mute chimes during night hours</span> on the <span class="ui">Alerts</span> tab is On.</li>
+    <li>If the test plays but an alert is silent, check the time. From <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, no chime sounds unless <span class="ui wrap">Alerts during quiet hours</span> on the same tab is set to <span class="ui wrap">Show them with a chime</span> (<a class="xref" href="#sec-quiet"></a>).</li>
     <li>Open the <span class="ui">Alerts</span> tab and check the switch for that kind of chime. Then open the <span class="ui">Screens</span> tab and check that the alert screen is not <span class="ui">Skipped</span>.</li>
   </ol>
   <p>The ON AIR, QSO logged and Space weather alerts have no chime. Watches, advisories and statements for severe weather have none either. The board also leaves out a chime that would follow another within 10 seconds, or one of the same kind within a minute.</p>
@@ -1690,7 +1864,7 @@
     <tr><td>Clock</td><td>Set from internet time servers (pool.ntp.org and time.nist.gov), with a clock chip on the controller</td></tr>
     <tr><td>Sound</td><td>One 8-ohm speaker, for chimes</td></tr>
     <tr><td>Settings storage</td><td>In the controller's memory. Settings are kept without power.</td></tr>
-    <tr><td>Controls</td><td>BOOT button (press briefly: show the setup page address; hold 5 seconds: forget Wi-Fi and page password), RESET button (restart)</td></tr>
+    <tr><td>Controls</td><td>BOOT button (press once: show the setup page address; press twice quickly: pin the current screen for up to 1 hour, or release it; hold 5 seconds: forget Wi-Fi and page password), RESET button (restart). Turning the power off and on three times: forget Wi-Fi, keep the page password.</td></tr>
   </table>
 
   <h2 id="sec-sources">Data sources and credits</h2>
@@ -1733,11 +1907,10 @@
 <!-- ====================================================================== COMING LATER -->
 <section class="later" id="later" data-toc data-title="Coming later">
   <h1>Coming later</h1>
-  <p>The features below are planned and are not in the software this manual describes. Some of their controls are already on the setup page.</p>
+  <p>The features below are planned and are not in the software this manual describes.</p>
   <ul>
-    <li><b>Scrolling messages of your own.</b> The board does not show them at present, and the setup page has no setting for them.</li>
-    <li><b>An anniversary screen</b> based on <span class="ui wrap">Licensed since</span>.</li>
-    <li><b>A logbook total read from QRZ or LoTW.</b> Both are marked <span class="ui wrap">(coming later)</span> on the <span class="ui">Logbook</span> tab.</li>
+    <li><b>A logbook total read from QRZ or LoTW.</b> Both are marked <span class="ui wrap">(coming later)</span> on the <span class="ui">Logbook</span> tab, where they cannot be selected.</li>
+    <li><b>Messages from family members.</b> The board does not receive or show them at present, and the setup page has no setting for them.</li>
   </ul>
 </section>
 
@@ -1748,7 +1921,7 @@
   <dl class="gloss cols2">
     <dt>Alert screen</dt><dd>A screen that interrupts the rotation when an event occurs, such as a station calling you.</dd>
     <dt>Board</dt><dd>The whole device: panel, controller and speaker.</dd>
-    <dt>BOOT button</dt><dd>A button on the controller. Pressed briefly, it shows the setup page address on the panel. Held for 5 seconds, it makes the board forget its Wi-Fi network and page password.</dd>
+    <dt>BOOT button</dt><dd>A button on the controller. Pressed once, it shows the setup page address on the panel. Pressed twice quickly, it pins the current screen or releases the pin. Held for 5 seconds, it makes the board forget its Wi-Fi network and page password.</dd>
     <dt>Chime</dt><dd>A short pattern of notes from the speaker that accompanies some alerts.</dd>
     <dt>Controller</dt><dd>The circuit board on the back of the panel that runs the board's software. It carries the ports and buttons.</dd>
     <dt>Demo mode</dt><dd>A test state in which the panel shows every screen in turn with sample data.</dd>
@@ -1759,6 +1932,8 @@
     <dt>Live screen</dt><dd>A screen that joins the rotation only while it has current data, such as FT8 decodes.</dd>
     <dt>Page password</dt><dd>An optional password that the setup page requires before it saves a change. The user name is <kbd>admin</kbd>.</dd>
     <dt>Panel</dt><dd>The 64 × 32 LED face of the board.</dd>
+    <dt>Pinned screen</dt><dd>A screen kept on the panel for up to 1 hour after the BOOT button is pressed twice quickly.</dd>
+    <dt>Quiet hours</dt><dd>The period set on the <span class="ui">Display</span> tab in which the panel is at night brightness and shows the Clock alone.</dd>
     <dt>Regular screen</dt><dd>A screen that is always in the rotation when it has data, such as the Clock.</dd>
     <dt>Relay</dt><dd>An internet service run by the builder that collects the public data and passes it to the board.</dd>
     <dt>RESET button</dt><dd>A button on the controller. One press restarts the board and keeps all settings.</dd>
@@ -1794,9 +1969,11 @@
 
       <h3>Buttons on the controller</h3>
       <table>
-        <tr><td>RESET, one press</td><td>Restarts the board. Settings are kept.</td></tr>
-        <tr><td>BOOT, pressed briefly</td><td>Shows the setup page address on the panel.</td></tr>
-        <tr><td>BOOT, held 5 seconds</td><td>The panel counts down, then forgets the Wi-Fi network and the page password. Other settings are kept. The board then shows the Wi-Fi setup screen.</td></tr>
+        <tr><td>RESET, one press</td><td>Restarts the board.</td></tr>
+        <tr><td>BOOT, once</td><td>Shows the setup page address.</td></tr>
+        <tr><td>BOOT, twice quickly</td><td>Pins the screen for 1 hour. Twice again releases it.</td></tr>
+        <tr><td>BOOT, held 5 seconds</td><td>Forgets the Wi-Fi network and the page password.</td></tr>
+        <tr><td>Power off and on 3 times</td><td>On 2 to 10 seconds each time. Forgets the Wi-Fi network only.</td></tr>
       </table>
 
       <h3>Wi-Fi setup</h3>
@@ -1819,7 +1996,7 @@
       <p>Check on the setup page: WSJT-X tab, <b>Hearing WSJT-X: Yes</b>.</p>
 
       <h3>Chime volume</h3>
-      <p>Setup page, top of every tab: drag the <b>Chime volume</b> slider (0 is silent), tap <b>Test</b>. To silence all chimes: Alerts tab, <b>Play chimes</b> Off, <b>Save</b>. While <b>Mute chimes during night hours</b> is On (as supplied), chimes are also silent during the quiet hours set on the Display tab.</p>
+      <p>Top of every tab: drag the <b>Chime volume</b> slider (0 is silent), tap <b>Test</b>. All chimes off: Alerts tab, <b>Play chimes</b> Off, <b>Save</b>. Quiet hours (Display tab) silence chimes unless <b>Alerts during quiet hours</b> is <b>Show them with a chime</b>.</p>
 
       <h3>Colors on the panel</h3>
       <table>
@@ -1846,22 +2023,23 @@
 
       <h3>Messages from the board</h3>
       <table>
-        <tr><td>WIFI SETUP</td><td>No home network. Follow “Wi-Fi setup” on this card.</td></tr>
+        <tr><td>WIFI SETUP</td><td>No home network. See “Wi-Fi setup”.</td></tr>
         <tr><td>NO WIFI</td><td>Connection lost. The board retries every 30 seconds. Check the router.</td></tr>
         <tr><td>--:--</td><td>Time not set. Check the internet connection.</td></tr>
         <tr><td>UPDATING</td><td>Installing software. Do not unplug.</td></tr>
+        <tr><td>WIFI RESET</td><td>Wi-Fi forgotten. See “Wi-Fi setup”.</td></tr>
         <tr><td>SAFE MODE</td><td>Recovering from a fault. Leave it plugged in for 30 minutes.</td></tr>
       </table>
 
       <h3>Common fixes</h3>
       <table class="w1" style="--w1:1.2in">
-        <tr><td>Setup page will not open</td><td>Same Wi-Fi network as the board; type <kbd>http://</kbd> in full; use the numeric address. Press BOOT briefly to show the address on the panel.</td></tr>
+        <tr><td>Setup page will not open</td><td>Same Wi-Fi network as the board; type <kbd>http://</kbd> in full; use the numeric address. Press BOOT once to show the address on the panel.</td></tr>
         <tr><td>A screen is missing</td><td>Screens tab: switch to <b>In rotation</b>. Status line: check the age of its data.</td></tr>
         <tr><td>No weather screens</td><td>Station tab: enter <b>Grid square</b>.</td></tr>
         <tr><td>No WSJT-X screens</td><td>Check the WSJT-X settings on this card, and Outgoing interfaces.</td></tr>
         <tr><td>No sound</td><td>Volume above 0; <b>Play chimes</b> On; speaker plug seated.</td></tr>
         <tr><td>Forgot the page password</td><td>Hold BOOT for 5 seconds, then repeat Wi-Fi setup.</td></tr>
-        <tr><td>New router or Wi-Fi password</td><td>Hold BOOT for 5 seconds, then repeat Wi-Fi setup.</td></tr>
+        <tr><td>New router or Wi-Fi password</td><td>Hold BOOT 5 seconds, or power off and on 3 times. Repeat Wi-Fi setup.</td></tr>
       </table>
       <p>Full instructions are in the user manual, chapter <a class="xref num" href="#ch-tasks"></a> (everyday tasks) and chapter <a class="xref num" href="#ch-trouble"></a> (troubleshooting).</p>
     </div>
