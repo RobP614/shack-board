@@ -248,6 +248,23 @@ datagrams built from it.
    ON AIR not lingering too long after a QSO (`WSJTX_ONAIR_HOLD_MS` = 35 s in `core/wsjtx.h`).
 5. Serial `s` prints the listener (`wsjtx: 224.0.0.1:2237 received=N dropped=0 oversize=0`) and the state JSON.
 
+## Before giving the board
+
+Dad's board must leave with a tagged stable build and no bench settings, so that it starts in its Wi-Fi setup
+network at his house.
+
+1. **Tag a stable release**: a plain `vX.Y.Z` tag (no `-beta`), after the same build has run on the bench board as a
+   beta. Wait for the release workflow to finish, so `stable.json` points at it and later updates follow on.
+2. **Flash the gift env from that tag** in a clean worktree (`git worktree add ../sb-gift vX.Y.Z`), with the version
+   set to the tag: `cd firmware && SB_VERSION=X.Y.Z pio run -e gift -t upload`. Not `dev`: the dev env is on the
+   beta channel and has the fault-injection serial commands.
+3. **Check it**: serial `v` (or the System tab) shows version `X.Y.Z` and the stable channel.
+4. **Factory reset**: on the setup page, System tab, Factory reset: type `RESET` and press "Erase everything and
+   restart". This erases the settings, the logbook count, the page password and the saved Wi-Fi. (Holding BOOT for
+   5 s is not enough: it clears only the Wi-Fi and the page password.)
+5. **Confirm** the panel shows WIFI SETUP / JOIN WIFI W2MXL-BOARD, then unplug it. Do not let it join another
+   network before it is set up at Dad's.
+
 ## What we reused from the Bills Board, and what changed
 
 Copied and adapted (no cross-repo imports):
