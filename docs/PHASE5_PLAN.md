@@ -42,3 +42,9 @@ Status: draft for Rob, 2026-12-14. Based on a read-only audit of the code agains
 - Quiet hours: clock only, dimmed; alerts still show (dimmed) without a chime; a setting lets Dad change it.
 - Theme: the main text colour on every screen follows the theme; alert colours stay.
 - OTA test: the main session pushes the tags and runs the workflows, telling Rob before each one.
+
+## OTA bench results (2026-12-14, bench board, beta channel)
+
+- v0.2.0-beta.1: "Check for update now" → UPDATING → restarted on the new version in about 10 s; validated (screen + relay poll).
+- v0.2.1-bad.1 (SB_FAIL_VALIDATION): installed at about 19:51, rolled back by itself to 0.2.0-beta.1 at 20:10:55 (20-minute gate).
+- v0.2.2-beta.1 (Phase 5 features) with update-now `now:true`: installed by itself about 1 minute after the flag was set; all feeds OK. Flag set back to false.
