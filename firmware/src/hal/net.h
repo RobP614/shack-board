@@ -9,6 +9,7 @@ void netBegin(const char *hostname);   // call once from setup(); hostname from 
 void netLoop();                  // call every loop(): portal, recovery
 
 bool netPortalOpen();            // captive portal AP is up (WiFi-setup screen; the web server stays off)
+bool netSavedNetworkFailed();    // the portal is up because the saved network has never connected (CHECK PASSWORD)
 bool netConnected();             // STA is associated and has an IP
 uint32_t netConnectedForMs();    // 0 if not connected
 uint32_t netConnectCount();      // increments on every (re)connect: pollers reset backoff and poll at once

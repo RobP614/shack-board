@@ -22,6 +22,7 @@
 #include "core/feeds.h"
 #include "core/frame.h"
 #include "core/minire.h"
+#include "core/new_wifi.h"
 #include "core/screens/views.h"
 #include "core/ota_policy.h"
 #include "core/pcf85063.h"
@@ -2576,7 +2577,7 @@ static void test_wifi_recovery_idle_while_portal_or_no_credentials() {
   TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0, false, true));
   TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 + WIFI_RECONNECT_AFTER_MS - 1, false, true));
   TEST_ASSERT_EQUAL(WifiAction::Reconnect, r.update(t0 + WIFI_RECONNECT_AFTER_MS, false, true));
-  // the portal opening mid-outage stops it (wrong-password portal at 3 min)
+  // the portal opening mid-outage stops it (the portal for unverified credentials, core/new_wifi.h)
   TEST_ASSERT_EQUAL(WifiAction::None, r.update(t0 + WIFI_RESTART_AFTER_MS, false, false));
 }
 
@@ -2592,6 +2593,197 @@ static void test_wifi_recovery_millis_wrap() {
   WifiRecovery z;
   TEST_ASSERT_EQUAL(WifiAction::None, z.update(0, false, true));
   TEST_ASSERT_EQUAL(WifiAction::Reconnect, z.update(WIFI_RECONNECT_AFTER_MS + 1, false, true));
+}
+
+// ---- new (unverified) Wi-Fi credentials: core/new_wifi.h
+static void test_new_wifi_constants() {
+  TEST_ASSERT_EQUAL_UINT32(2UL * 60 * 1000, NEW_WIFI_GIVEUP_MS);
+  TEST_ASSERT_EQUAL_UINT32(5UL * 60 * 1000, NEW_WIFI_PORTAL_IDLE_MS);
+  TEST_ASSERT_EQUAL_UINT32(15UL * 60 * 1000, NEW_WIFI_PORTAL_MAX_MS);
+  TEST_ASSERT_TRUE(NEW_WIFI_GIVEUP_MS < WIFI_RESTART_AFTER_MS);   // the portal comes back long before a restart
+}
+
+static void test_new_wifi_unverified_opens_portal_after_giveup() {
+  NewWifiGuard g;
+  g.begin(false);
+  const uint32_t t0 = 1500;   // first loop after boot
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t0, false, true, false, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t0 + NEW_WIFI_GIVEUP_MS - 1, false, true, false, false));
+  TEST_ASSERT_FALSE(g.savedNetworkFailed());
+  TEST_ASSERT_EQUAL(NewWifiAction::OpenPortal, g.update(t0 + NEW_WIFI_GIVEUP_MS, false, true, false, false));
+  TEST_ASSERT_EQUAL_UINT32(1, g.reopens());
+  // the portal is open now: once, not every loop, and the panel shows CHECK PASSWORD
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t0 + NEW_WIFI_GIVEUP_MS + 5, false, true, true, false));
+  TEST_ASSERT_TRUE(g.savedNetworkFailed());
+  TEST_ASSERT_FALSE(g.verified());
+}
+
+static void test_new_wifi_verified_never_opens_portal() {
+  NewWifiGuard g;
+  g.begin(true);   // connected once before: a router reboot or power cut must never send it back to setup
+  for (uint32_t t = 0; t <= 4UL * 3600 * 1000; t += 1000)
+    TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t, false, true, false, false));
+  TEST_ASSERT_EQUAL_UINT32(0, g.reopens());
+  TEST_ASSERT_FALSE(g.savedNetworkFailed());
+  // up again: nothing to store, it was verified already
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(5UL * 3600 * 1000, true, true, false, false));
+}
+
+static void test_new_wifi_connect_before_giveup_verifies() {
+  NewWifiGuard g;
+  g.begin(false);
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(1000, false, true, false, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::Verified, g.update(1000 + NEW_WIFI_GIVEUP_MS - 1, true, true, false, false));
+  TEST_ASSERT_TRUE(g.verified());
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(1000 + NEW_WIFI_GIVEUP_MS, true, true, false, false));   // once
+  // it drops later (router reboot): the portal never comes back, however long
+  for (uint32_t t = 10UL * 60 * 1000; t <= 3UL * 3600 * 1000; t += 1000)
+    TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t, false, true, false, false));
+  TEST_ASSERT_EQUAL_UINT32(0, g.reopens());
+}
+
+static void test_new_wifi_idle_portal_closes_and_retries() {
+  NewWifiGuard g;
+  g.begin(false);
+  uint32_t t = 1000;
+  g.update(t, false, true, false, false);
+  t += NEW_WIFI_GIVEUP_MS;
+  TEST_ASSERT_EQUAL(NewWifiAction::OpenPortal, g.update(t, false, true, false, false));
+  const uint32_t open1 = t + 10;
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(open1, false, true, true, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(open1 + NEW_WIFI_PORTAL_IDLE_MS - 1, false, true, true, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::ClosePortal, g.update(open1 + NEW_WIFI_PORTAL_IDLE_MS, false, true, true, false));
+  TEST_ASSERT_FALSE(g.savedNetworkFailed());
+  // the saved network gets another NEW_WIFI_GIVEUP_MS from the close, then the portal again: the cycle repeats
+  const uint32_t closed = open1 + NEW_WIFI_PORTAL_IDLE_MS + 1000;   // shutdownConfigPortal takes ~1 s
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(closed, false, true, false, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::None,
+                    g.update(open1 + NEW_WIFI_PORTAL_IDLE_MS + NEW_WIFI_GIVEUP_MS - 1, false, true, false, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::OpenPortal,
+                    g.update(open1 + NEW_WIFI_PORTAL_IDLE_MS + NEW_WIFI_GIVEUP_MS, false, true, false, false));
+  TEST_ASSERT_EQUAL_UINT32(2, g.reopens());
+  // this time the router is back during the retry window: verified, and the cycle ends for good
+  NewWifiGuard h;
+  h.begin(false);
+  h.update(0, false, true, false, false);
+  TEST_ASSERT_EQUAL(NewWifiAction::OpenPortal, h.update(NEW_WIFI_GIVEUP_MS, false, true, false, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::None, h.update(NEW_WIFI_GIVEUP_MS + 1, false, true, true, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::ClosePortal,
+                    h.update(NEW_WIFI_GIVEUP_MS + 1 + NEW_WIFI_PORTAL_IDLE_MS, false, true, true, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::Verified,
+                    h.update(NEW_WIFI_GIVEUP_MS + NEW_WIFI_PORTAL_IDLE_MS + 30000, true, true, false, false));
+  for (uint32_t u = 30UL * 60 * 1000; u <= 3UL * 3600 * 1000; u += 1000)
+    TEST_ASSERT_EQUAL(NewWifiAction::None, h.update(u, false, true, false, false));
+}
+
+static void test_new_wifi_phone_keeps_portal_open_until_max() {
+  NewWifiGuard g;
+  g.begin(false);
+  g.update(0, false, true, false, false);
+  TEST_ASSERT_EQUAL(NewWifiAction::OpenPortal, g.update(NEW_WIFI_GIVEUP_MS, false, true, false, false));
+  const uint32_t open = NEW_WIFI_GIVEUP_MS + 5;
+  g.update(open, false, true, true, false);
+  // a phone joins after 4 min and stays: no idle close while it is there
+  uint32_t t = open + 4UL * 60 * 1000;
+  for (; t < open + NEW_WIFI_PORTAL_MAX_MS; t += 1000)
+    TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t, false, true, true, true));
+  // ... but never longer than NEW_WIFI_PORTAL_MAX_MS (a phone that rejoins the open network by itself cannot hold it)
+  TEST_ASSERT_EQUAL(NewWifiAction::ClosePortal, g.update(open + NEW_WIFI_PORTAL_MAX_MS, false, true, true, true));
+  // the phone leaves mid-way: the idle time counts from when it was last seen
+  NewWifiGuard h;
+  h.begin(false);
+  h.update(0, false, true, false, false);
+  h.update(NEW_WIFI_GIVEUP_MS, false, true, false, false);
+  const uint32_t o = NEW_WIFI_GIVEUP_MS + 5;
+  h.update(o, false, true, true, false);
+  h.update(o + 3UL * 60 * 1000, false, true, true, true);   // last seen 3 min in
+  TEST_ASSERT_EQUAL(NewWifiAction::None,
+                    h.update(o + 3UL * 60 * 1000 + NEW_WIFI_PORTAL_IDLE_MS - 1, false, true, true, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::ClosePortal,
+                    h.update(o + 3UL * 60 * 1000 + NEW_WIFI_PORTAL_IDLE_MS, false, true, true, false));
+}
+
+static void test_new_wifi_first_setup_portal() {
+  NewWifiGuard g;
+  g.begin(false);
+  // no saved network: the first-setup portal stays open, used or not (there is nothing to retry)
+  for (uint32_t t = 0; t <= 2UL * 3600 * 1000; t += 1000)
+    TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t, false, false, true, false));
+  TEST_ASSERT_FALSE(g.savedNetworkFailed());
+  // a network saved there that does not connect (WiFiManager keeps the portal open and the network saved): it is
+  // treated like the reopened portal, CHECK PASSWORD, closes when idle and the saved network is tried again
+  const uint32_t t1 = 2UL * 3600 * 1000 + 60000;
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t1, false, true, true, true));
+  TEST_ASSERT_TRUE(g.savedNetworkFailed());
+  TEST_ASSERT_EQUAL(NewWifiAction::ClosePortal, g.update(t1 + NEW_WIFI_PORTAL_IDLE_MS, false, true, true, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::OpenPortal,
+                    g.update(t1 + NEW_WIFI_PORTAL_IDLE_MS + NEW_WIFI_GIVEUP_MS, false, true, false, false));
+  // a network saved there that works: verified (net.cpp then restarts)
+  NewWifiGuard h;
+  h.begin(false);
+  h.update(0, false, false, true, false);
+  TEST_ASSERT_EQUAL(NewWifiAction::Verified, h.update(90000, true, true, true, true));
+}
+
+static void test_new_wifi_reopened_portal_closes_without_saved_flag() {
+  // In the portal the STA is switched off; if "saved network?" then reads false, the portal this unit opened must
+  // still close and retry, never strand the board in a portal nobody uses.
+  NewWifiGuard g;
+  g.begin(false);
+  g.update(0, false, true, false, false);
+  TEST_ASSERT_EQUAL(NewWifiAction::OpenPortal, g.update(NEW_WIFI_GIVEUP_MS, false, true, false, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(NEW_WIFI_GIVEUP_MS + 5, false, false, true, false));
+  TEST_ASSERT_TRUE(g.savedNetworkFailed());
+  TEST_ASSERT_EQUAL(NewWifiAction::ClosePortal,
+                    g.update(NEW_WIFI_GIVEUP_MS + 5 + NEW_WIFI_PORTAL_IDLE_MS, false, false, true, false));
+}
+
+static void test_new_wifi_millis_wrap() {
+  NewWifiGuard g;
+  g.begin(false);
+  const uint32_t t0 = 0xFFFFFFFFu - 30000;   // millis() wraps 30 s into the attempt
+  g.update(t0, false, true, false, false);
+  TEST_ASSERT_EQUAL(NewWifiAction::None, g.update(t0 + 60000, false, true, false, false));
+  TEST_ASSERT_EQUAL(NewWifiAction::OpenPortal, g.update(t0 + NEW_WIFI_GIVEUP_MS, false, true, false, false));
+  const uint32_t o = t0 + NEW_WIFI_GIVEUP_MS;
+  g.update(o, false, true, true, false);
+  TEST_ASSERT_EQUAL(NewWifiAction::ClosePortal, g.update(o + NEW_WIFI_PORTAL_IDLE_MS, false, true, true, false));
+}
+
+// Both units together, as net.cpp drives them: unverified credentials cycle attempt / portal and never restart the
+// board (WifiRecovery stands down while the portal is open); a verified network never sees the portal.
+static void simulateWifi(bool verifiedAtBoot, uint32_t hours, uint32_t &opens, uint32_t &restarts) {
+  NewWifiGuard g;
+  WifiRecovery r;
+  g.begin(verifiedAtBoot);
+  bool portal = false;
+  opens = restarts = 0;
+  for (uint32_t t = 1500; t < hours * 3600UL * 1000; t += 500) {
+    switch (g.update(t, false, true, portal, false)) {
+      case NewWifiAction::OpenPortal:
+        portal = true;
+        opens++;
+        break;
+      case NewWifiAction::ClosePortal: portal = false; break;
+      default: break;
+    }
+    if (r.update(t, false, !portal) == WifiAction::Restart) {
+      restarts++;
+      r = WifiRecovery();   // the board would restart here
+    }
+  }
+}
+
+static void test_new_wifi_with_recovery() {
+  uint32_t opens = 0, restarts = 0;
+  simulateWifi(false, 2, opens, restarts);
+  TEST_ASSERT_EQUAL_UINT32(0, restarts);
+  // attempt 2 min, portal 5 min (nobody joins), attempt 2 min, ...: 7 min a cycle
+  TEST_ASSERT_EQUAL_UINT32(1 + (2 * 3600UL * 1000 - 1500 - NEW_WIFI_GIVEUP_MS) / (NEW_WIFI_GIVEUP_MS + NEW_WIFI_PORTAL_IDLE_MS),
+                           opens);
+  simulateWifi(true, 2, opens, restarts);
+  TEST_ASSERT_EQUAL_UINT32(0, opens);
+  TEST_ASSERT_EQUAL_UINT32(7, restarts);   // the patient recovery, unchanged: a restart every 15 min down
 }
 
 static void test_rising_edge() {
@@ -2875,6 +3067,16 @@ int main() {
   RUN_TEST(test_wifi_recovery_reconnect_clears_the_outage);
   RUN_TEST(test_wifi_recovery_idle_while_portal_or_no_credentials);
   RUN_TEST(test_wifi_recovery_millis_wrap);
+  RUN_TEST(test_new_wifi_constants);
+  RUN_TEST(test_new_wifi_unverified_opens_portal_after_giveup);
+  RUN_TEST(test_new_wifi_verified_never_opens_portal);
+  RUN_TEST(test_new_wifi_connect_before_giveup_verifies);
+  RUN_TEST(test_new_wifi_idle_portal_closes_and_retries);
+  RUN_TEST(test_new_wifi_phone_keeps_portal_open_until_max);
+  RUN_TEST(test_new_wifi_first_setup_portal);
+  RUN_TEST(test_new_wifi_reopened_portal_closes_without_saved_flag);
+  RUN_TEST(test_new_wifi_millis_wrap);
+  RUN_TEST(test_new_wifi_with_recovery);
   RUN_TEST(test_rising_edge);
   RUN_TEST(test_ota_decide);
   RUN_TEST(test_ota_manifest_url);

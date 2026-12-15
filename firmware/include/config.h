@@ -56,8 +56,16 @@ constexpr uint32_t FEED_HTTP_TIMEOUT_MS = 8000;   // one relay GET (connect + re
 constexpr size_t FEED_MAX_BODY = 12288;           // relay replies: ~1 KB; pota / dx (20 spots) ~4 KB, ~8 KB worst case
 
 // ---- WiFi recovery (Bills rules) ----
-// Saved credentials that have never connected (wrong password): reopen the portal after this long.
-constexpr uint32_t UNVERIFIED_PORTAL_MS = 3UL * 60 * 1000;
+// New (unverified) credentials, core/new_wifi.h: a saved network that has never connected (a mistyped password, a
+// 5 GHz-only network) gets NEW_WIFI_GIVEUP_MS to connect, then the setup portal opens again. With nobody using it the
+// portal closes after NEW_WIFI_PORTAL_IDLE_MS without a phone joined (NEW_WIFI_PORTAL_MAX_MS at the latest) and the
+// saved network is tried again: attempt, portal, attempt, ... A network that has connected once never reopens it.
+constexpr uint32_t NEW_WIFI_GIVEUP_MS = 2UL * 60 * 1000;
+constexpr uint32_t NEW_WIFI_PORTAL_IDLE_MS = 5UL * 60 * 1000;
+constexpr uint32_t NEW_WIFI_PORTAL_MAX_MS = 15UL * 60 * 1000;
+// WiFiManager's wait for a network saved in the portal (it runs on the loop task inside wm.process(), after a 2 s
+// captive-portal delay). Its default is WiFi.waitForConnectResult()'s 60 s, longer than the 30 s task watchdog.
+constexpr uint32_t WIFI_SAVE_CONNECT_TIMEOUT_S = 20;
 // Saved network down (portal closed): disconnect + begin every 30 s, restart after 15 min continuously down.
 constexpr uint32_t WIFI_RECONNECT_AFTER_MS = 30UL * 1000;
 constexpr uint32_t WIFI_RECONNECT_EVERY_MS = 30UL * 1000;
@@ -80,6 +88,7 @@ constexpr int OTA_NOW_MAX_DL_FAILS = 3;
 // ---- Hardening (Bills) ----
 constexpr uint32_t WDT_TIMEOUT_S = 30;                    // task watchdog
 constexpr uint32_t WDT_BLOCKING_MAX_MS = 75UL * 1000;     // supervised limit for one blocking network/flash call
+static_assert(2 + WIFI_SAVE_CONNECT_TIMEOUT_S + 5 <= WDT_TIMEOUT_S, "a portal save must finish well inside the watchdog");
 constexpr int CRASH_LIMIT = 3;                            // abnormal resets ...
 constexpr uint32_t CRASH_WINDOW_S = 10 * 60;              // ... within this window = safe mode
 constexpr uint32_t SAFE_EXIT_S = 30 * 60;                 // safe mode ends after this long without a crash

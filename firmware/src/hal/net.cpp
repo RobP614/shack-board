@@ -8,6 +8,7 @@
 #include <esp_wifi.h>
 
 #include "config.h"
+#include "core/new_wifi.h"
 #include "core/wifi_recovery.h"
 
 static WiFiManager wm;
@@ -16,8 +17,7 @@ static char host[33] = "w2mxl-board";
 static volatile uint32_t connectCount = 0;
 static uint32_t connectedSince = 0;   // millis() when the current connection started, 0 = not connected
 static uint32_t portalSuccessAt = 0;  // millis() when the portal flow got a connection, 0 = no
-static uint32_t beginMs = 0;          // millis() at netBegin()
-static bool verified = false;         // saved network has connected at least once (wrong-password guard)
+static NewWifiGuard newWifi;          // unverified credentials: portal after NEW_WIFI_GIVEUP_MS, unused portal -> retry
 static WifiRecovery recovery;         // outage timers: reconnect kicks + last-resort restart
 
 bool netHasSavedCredentials() {
@@ -57,18 +57,44 @@ static void clearVerified() {
   p.end();
 }
 
-static void startPortal() {
-  Serial.printf("WiFi: no saved network, opening portal \"%s\" (open, no password)\n", WIFI_AP_SSID);
+// Shown above the "Configure WiFi" button when the portal opened because the saved network never connected.
+static const char FAILED_NOTE[] =
+    "<p>The saved Wi-Fi network did not connect. Check the password, and that the network is 2.4 GHz "
+    "(the board cannot use 5 GHz). Tap Configure WiFi, choose the network and type its password again.</p>";
+
+// savedFailed = the saved network has never connected (core/new_wifi.h); else first setup (no saved network). Either
+// way the saved network, the page password and all settings are kept.
+static void startPortal(bool savedFailed) {
+  if (savedFailed)
+    Serial.printf("WiFi: saved network \"%s\" has never connected (wrong password? 5 GHz?): opening portal \"%s\"\n",
+                  savedSsid().c_str(), WIFI_AP_SSID);
+  else
+    Serial.printf("WiFi: no saved network, opening portal \"%s\" (open, no password)\n", WIFI_AP_SSID);
   wm.setDebugOutput(false);
   wm.setConfigPortalBlocking(false);
-  wm.setConfigPortalTimeout(0);        // never time out: the board has nothing else to do
+  wm.setConfigPortalTimeout(0);        // no library timeout: newWifi closes an unused portal for a saved network
   wm.setCaptivePortalEnable(true);     // phones open the setup page by themselves
+  wm.setSaveConnectTimeout(WIFI_SAVE_CONNECT_TIMEOUT_S);   // a save blocks this (loop) task: stay inside the watchdog
   wm.setHostname(host);
   wm.setTitle("W2MXL Shack Board");
+  wm.setCustomMenuHTML(FAILED_NOTE);   // shown only when "custom" is in the menu
   std::vector<const char *> menu = {"wifi"};
+  if (savedFailed) menu.insert(menu.begin(), "custom");
   wm.setMenu(menu);
   wm.startConfigPortal(WIFI_AP_SSID);  // no password argument = open AP; returns at once (non-blocking)
   portalOpen = true;
+  portalSuccessAt = 0;
+}
+
+// Nobody used the portal (core/new_wifi.h): close it and try the saved network again.
+static void closePortalAndRetry() {
+  Serial.printf("WiFi: setup portal not used, closing it and trying \"%s\" again\n", savedSsid().c_str());
+  wm.stopConfigPortal();   // AP off, back to STA (WiFiManager waits ~1 s)
+  portalOpen = false;
+  portalSuccessAt = 0;
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect();       // keeps the stored network
+  WiFi.begin();            // the stored network
 }
 
 void netSetHostname(const char *hostname) {
@@ -82,17 +108,18 @@ void netBegin(const char *hostname) {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
 
-  beginMs = millis();
   if (netHasSavedCredentials()) {
-    verified = loadVerified();
-    Serial.printf("WiFi: connecting with saved credentials (background), verified=%d\n", (int)verified);
-    WiFi.begin();   // uses the stored network; never opens the portal on its own
+    newWifi.begin(loadVerified());
+    Serial.printf("WiFi: connecting with saved credentials (background), verified=%d\n", (int)newWifi.verified());
+    WiFi.begin();   // uses the stored network; the portal comes back only for a network that has never connected
   } else {
-    startPortal();
+    newWifi.begin(false);
+    startPortal(false);
   }
 }
 
 bool netPortalOpen() { return portalOpen; }
+bool netSavedNetworkFailed() { return portalOpen && newWifi.savedNetworkFailed(); }
 bool netConnected() { return WiFi.status() == WL_CONNECTED; }
 uint32_t netConnectedForMs() { return connectedSince ? millis() - connectedSince : 0; }
 uint32_t netConnectCount() { return connectCount; }
@@ -115,11 +142,6 @@ void netLoop() {
   if (up && !connectedSince) {
     connectedSince = now ? now : 1;
     connectCount = connectCount + 1;   // "WiFi returned": pollers reset backoff and poll at once
-    if (!verified) {
-      verified = true;   // first successful connect with these credentials
-      storeVerified(savedSsid());
-      Serial.println("WiFi: network verified (portal will not reopen on outages)");
-    }
     Serial.printf("WiFi: connected to \"%s\" ip=%s rssi=%d\n", WiFi.SSID().c_str(),
                   WiFi.localIP().toString().c_str(), WiFi.RSSI());
     if (recovery.downForMs(now))
@@ -130,18 +152,27 @@ void netLoop() {
     Serial.println("WiFi: connection lost (auto-reconnect is on; own reconnect after 30 s)");
   }
 
-  // ---- wrong-password recovery: saved credentials that have NEVER connected, 3 min after boot
-  if (!portalOpen && !verified && !up && now - beginMs >= UNVERIFIED_PORTAL_MS && netHasSavedCredentials()) {
-    Serial.println("WiFi: saved network never connected (wrong password?): reopening the setup portal");
-    startPortal();
+  // ---- new credentials (core/new_wifi.h): a saved network that has NEVER connected (wrong password, 5 GHz only)
+  // gets NEW_WIFI_GIVEUP_MS, then the portal opens; an unused portal closes again and the saved network is retried.
+  // Once the network has connected, never again: outages of a verified network are the recovery's below.
+  const bool saved = netHasSavedCredentials();
+  const bool phone = portalOpen && WiFi.softAPgetStationNum() > 0;
+  switch (newWifi.update(now, up, saved, portalOpen, phone)) {
+    case NewWifiAction::Verified:
+      storeVerified(savedSsid());
+      Serial.println("WiFi: network verified (the portal will not reopen on outages)");
+      break;
+    case NewWifiAction::OpenPortal: startPortal(true); break;
+    case NewWifiAction::ClosePortal: closePortalAndRetry(); break;
+    case NewWifiAction::None: break;
   }
 
   // ---- outage recovery: auto-reconnect can give up for good when the AP disappears (router reboot), so while the
   // saved network stays down: disconnect + begin every 30 s, restart after 15 min. Never while the portal is open
-  // (that includes the never-verified wrong-password portal above). Both calls return quickly (disconnect waits
+  // (that includes the portal for never-verified credentials above). Both calls return quickly (disconnect waits
   // <= 100 ms, begin <= 1 s for the STA to start), far inside the loop task's 30 s watchdog, so no WdtBlocking: that
   // is for the other tasks, which the loop task supervises.
-  const bool canAct = !up && !portalOpen && netHasSavedCredentials();
+  const bool canAct = !up && !portalOpen && saved;
   switch (recovery.update(now, up, canAct)) {
     case WifiAction::Reconnect:
       Serial.printf("WiFi: down %us, reconnect attempt %u (disconnect + begin)\n", (unsigned)(recovery.downForMs(now) / 1000),
@@ -177,8 +208,9 @@ void netLoop() {
 }
 
 void netDescribe(char *out, size_t size) {
-  snprintf(out, size, "wifi=%s%s ssid=\"%s\" ip=%s rssi=%d saved=%d verified=%d host=%s connects=%u",
-           netConnected() ? "up" : "down", portalOpen ? "+portal" : "", WiFi.SSID().c_str(),
-           WiFi.localIP().toString().c_str(), netConnected() ? WiFi.RSSI() : 0, (int)netHasSavedCredentials(),
-           (int)verified, host, (unsigned)connectCount);
+  snprintf(out, size, "wifi=%s%s ssid=\"%s\" ip=%s rssi=%d saved=%d verified=%d host=%s connects=%u reopens=%u",
+           netConnected() ? "up" : "down", portalOpen ? (netSavedNetworkFailed() ? "+portal(saved failed)" : "+portal") : "",
+           WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), netConnected() ? WiFi.RSSI() : 0,
+           (int)netHasSavedCredentials(), (int)newWifi.verified(), host, (unsigned)connectCount,
+           (unsigned)newWifi.reopens());
 }
