@@ -794,6 +794,30 @@ static void test_wsjtx_mockups() {
   assertFrameEquals(EXPECTED_wifi_setup, f, "wifi setup page 1");
   renderWifiSetup(f, 1, "W2MXL-BOARD");
   assertFrameEquals(EXPECTED_wifi_setup_p2, f, "wifi setup page 2");
+  renderWifiFailed(f);
+  assertFrameEquals(EXPECTED_wifi_failed, f, "wifi failed");
+  assertBold(f, "wifi failed");
+  assertEdges(f, "wifi failed", false);
+  {   // the overlay: first setup = the two setup pages; saved network never connected = WIFI FAILED first (3 pages)
+    App app;
+    app.begin(0, true);
+    app.setOverlay(Overlay::WifiSetup, 0);
+    const uint8_t *plain[] = {EXPECTED_wifi_setup, EXPECTED_wifi_setup_p2, EXPECTED_wifi_setup};
+    for (int i = 0; i < 3; i++) {
+      app.tick(i * SYSTEM_PAGE_MS + 10, clockAt(T_WX));
+      TEST_ASSERT_EQUAL_STRING("wifi-setup", app.screenId().c_str());
+      assertFrameEquals(plain[i], app.frame, "wifi setup overlay");
+    }
+    App b;
+    b.begin(0, true);
+    b.setOverlay(Overlay::WifiSetup, 1);
+    const uint8_t *failed[] = {EXPECTED_wifi_failed, EXPECTED_wifi_setup, EXPECTED_wifi_setup_p2, EXPECTED_wifi_failed};
+    for (int i = 0; i < 4; i++) {
+      b.tick(i * SYSTEM_PAGE_MS + 10, clockAt(T_WX));
+      TEST_ASSERT_EQUAL_STRING("wifi-setup", b.screenId().c_str());
+      assertFrameEquals(failed[i], b.frame, "wifi setup overlay, saved network failed");
+    }
+  }
   renderNoWifi(f, 5 * 60000 + 30000);
   assertFrameEquals(EXPECTED_no_wifi, f, "no wifi");
   renderNoWifi(f, 14 * 60000);

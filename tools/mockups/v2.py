@@ -457,6 +457,14 @@ def wifi_setup(ssid="W2MXL-BOARD"):
     else: ctext(cv2, parts[0], ROW[1], YEL); ctext(cv2, parts[1], ROW[2], YEL)
     return [('', cv, 4000), ('_p2', cv2, 4000)]
 
+def wifi_failed():
+    """The portal is open again because the saved network has never connected (a mistyped password, a 5 GHz-only
+    network): this page comes first, then the two wifi_setup pages, 4 s each, for as long as the portal is open.
+    Amber bar: a warning, as NO WIFI."""
+    cv = Canvas(); bar(cv, AMB35); ctext(cv, "WIFI FAILED", ROW[0], WHT)
+    ctext(cv, "CHECK THE", ROW[1], WHT); ctext(cv, "PASSWORD", ROW[2], YEL)
+    return [('', cv, 4000)]
+
 def no_wifi(down="DOWN 5 MIN"):
     """The saved network has been down a while: shown for 4 s once a minute between the screens (the clock and the
     last good data keep going), so an old forecast is explained. Amber bar: a warning, not an alarm."""
@@ -1075,6 +1083,8 @@ def all_screens():
         ('pinned', pin_notice(True), None, 'phase 5 system: BOOT pressed twice, the screen stays'),
         ('unpinned', pin_notice(False), None, 'phase 5 system: BOOT pressed twice again, the rotation carries on'),
         ('power_reset', power_reset(), None, 'phase 5 system: 3 quick power-cycles, Wi-Fi setup next'),
+        ('wifi_failed', wifi_failed(), None, 'system: setup portal again, the saved network never connected '
+         '(then the two wifi_setup pages)'),
     ]
 GIF_ORDER = {'boot': ['_f0', '_f1', '', '_end']}
 NO_BOLD_CHECK = {'decodes_compact', 'testcard'}

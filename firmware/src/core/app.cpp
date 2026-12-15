@@ -88,7 +88,7 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
     return;
   }
   if (overlay_ == Overlay::WifiSetup) {
-    renderWifiSetup(frame, (int)((nowMs - overlaySince_) / SYSTEM_PAGE_MS) % 2, WIFI_AP_SSID);
+    renderWifiSetupPage(frame, (int)((nowMs - overlaySince_) / SYSTEM_PAGE_MS), value_ != 0, WIFI_AP_SSID);
     screenId_ = "wifi-setup";
     return;
   }

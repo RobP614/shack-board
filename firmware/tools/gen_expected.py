@@ -50,7 +50,7 @@ MOCKUPS = {"clock": v2.clock, "clock_big": v2.clock_big, "boot": v2.boot, "weath
            # Phase 5
            "custom_text": v2.custom_text, "custom_scroll": v2.custom_scroll, "anniversary": v2.anniversary,
            "pinned": lambda: v2.pin_notice(True), "unpinned": lambda: v2.pin_notice(False),
-           "power_reset": v2.power_reset}
+           "power_reset": v2.power_reset, "wifi_failed": v2.wifi_failed}
 for name, fn in MOCKUPS.items():
     pages = fn()
     for suf, cv, _ in pages:

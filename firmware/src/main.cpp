@@ -482,7 +482,7 @@ static void drawFrame(uint32_t now) {
   else if (powerResetAtMs) app.setOverlay(Overlay::PowerReset);
   else if (bootButton.counting()) app.setOverlay(Overlay::BootHold, bootButton.heldMs());
   else if (otaUpdating(&otaPct)) app.setOverlay(Overlay::Updating, otaPct);
-  else if (netPortalOpen()) app.setOverlay(Overlay::WifiSetup);
+  else if (netPortalOpen()) app.setOverlay(Overlay::WifiSetup, netSavedNetworkFailed() ? 1 : 0);
   else if (healthSafeMode()) app.setOverlay(Overlay::SafeMode);
   else if (netDownForMs() >= NO_WIFI_AFTER_MS) app.setOverlay(Overlay::NoWifi, netDownForMs());
   else app.setOverlay(Overlay::None);

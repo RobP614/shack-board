@@ -11,7 +11,8 @@
 #include "rotation.h"
 #include "settings.h"
 
-// WifiSetup: the portal is open. NoWifi: the saved network is down (value = how long, ms); the notice takes the panel
+// WifiSetup: the portal is open (value 1 = because the saved network has never connected: the WIFI FAILED page comes
+// before the two setup pages). NoWifi: the saved network is down (value = how long, ms); the notice takes the panel
 // for 4 s a minute (screens/system.h), the rotation runs in between. SafeMode: crash guard. Updating: value = percent.
 // BootHold: BOOT is being held (value = ms held; the reset countdown). Resetting: BOOT was held long enough.
 enum class Overlay : uint8_t { None, WifiSetup, NoWifi, SafeMode, Updating, BootHold, Resetting, PowerReset };

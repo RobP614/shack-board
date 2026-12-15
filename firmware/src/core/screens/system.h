@@ -1,7 +1,7 @@
 #pragma once
 // Screens that are not in the registry (never in rotation): WiFi setup portal, no WiFi, safe mode, OTA progress, the
 // setup page address and the BOOT-button reset countdown.
-// v2 designs: tools/mockups/v2.py wifi_setup(), no_wifi(), safe_mode(), updating(), address(), boot_hold(), resetting().
+// v2 designs: tools/mockups/v2.py wifi_setup(), wifi_failed(), no_wifi(), safe_mode(), updating(), address(), boot_hold(), resetting().
 #include <stdint.h>
 
 #include "../frame.h"
@@ -18,6 +18,11 @@ constexpr uint32_t BOOT_SHORT_MAX_MS = 1000;       // BOOT released before this:
 constexpr uint32_t RESETTING_SHOW_MS = 1500;       // RESETTING stays up this long before the reset happens
 
 void renderWifiSetup(Frame &f, int page, const char *ssid);   // AP open; page 0 what to do, page 1 the network name
+// The portal is open because the saved network has never connected (core/new_wifi.h; v2.py wifi_failed):
+// "WIFI FAILED / CHECK THE / PASSWORD", shown before the two renderWifiSetup pages.
+void renderWifiFailed(Frame &f);
+// Page `p` of the WiFi setup overlay (SYSTEM_PAGE_MS each): savedFailed = WIFI FAILED, then the two setup pages.
+void renderWifiSetupPage(Frame &f, int p, bool savedFailed, const char *ssid);
 void renderNoWifi(Frame &f, uint32_t downMs);                 // "DOWN 5 MIN"
 void renderSafeMode(Frame &f, const Settings &s);             // crash guard active
 void renderUpdating(Frame &f, int pct);                       // OTA download 0..100

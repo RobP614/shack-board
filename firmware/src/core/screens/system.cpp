@@ -48,6 +48,22 @@ void renderWifiSetup(Frame &f, int page, const char *ssid) {
   }
 }
 
+void renderWifiFailed(Frame &f) {
+  f.clear();
+  drawBar(f, COLOR_AMBER35);
+  drawTextCentered(f, "WIFI FAILED", ROW0, COLOR_WHITE);
+  drawTextCentered(f, "CHECK THE", ROW1, COLOR_WHITE);
+  drawTextCentered(f, "PASSWORD", ROW2, COLOR_YELLOW);
+}
+
+void renderWifiSetupPage(Frame &f, int p, bool savedFailed, const char *ssid) {
+  if (p < 0) p = 0;
+  if (!savedFailed) return renderWifiSetup(f, p % 2, ssid);
+  p %= 3;
+  if (p == 0) renderWifiFailed(f);
+  else renderWifiSetup(f, p - 1, ssid);
+}
+
 void renderNoWifi(Frame &f, uint32_t downMs) {
   f.clear();
   drawBar(f, COLOR_AMBER35);
