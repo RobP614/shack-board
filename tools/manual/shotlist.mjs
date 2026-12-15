@@ -48,7 +48,7 @@ export const SHOTS = [
   { name: 'main-desktop', w: 1000, h: 762, scale: 1.5, seed: SAMPLE, status: RUNNING },
   // ---- page password
   {
-    name: 'password-set', w: P, h: 672, status: FRESH, tab: 'system',
+    name: 'password-set', w: P, h: 722, status: FRESH, tab: 'system',
     steps: [NOSTICK, `$q('#pwSet').click();`, `$type('#pwInput', 'sample-only');`, `$q('#pwInput').blur();`],
     scrollTo: `$text('h2', 'Page password')`,
     callouts: [
@@ -242,7 +242,7 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'system-reset', w: P, h: 690, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
+    name: 'system-reset', w: P, h: 1090, seed: SAMPLE, status: RUNNING, tab: 'system', steps: [NOSTICK],
     scrollTo: `$text('.lbl', 'Factory reset').closest('.field')`,
     callouts: [
       { n: 1, el: `$q('input[placeholder="Type RESET"]')`, side: 'left' },

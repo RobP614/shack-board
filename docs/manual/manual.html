@@ -196,7 +196,7 @@
 
   <h2 id="sec-wifi-req">Wi-Fi requirements</h2>
   <ul>
-    <li><b>2.4 GHz.</b> The board's radio does not work on 5 GHz. Most home routers offer both bands under one network name. The board can join such a network. A network that is 5 GHz only does not appear in the board's list.</li>
+    <li><b>2.4 GHz.</b> The board's radio does not work on 5 GHz. Most home routers offer both bands under one network name. The board can join such a network. A network that is 5 GHz only does not appear in the board's list. If the board is given such a network, it cannot join it, and Wi-Fi setup reopens after 2 minutes (<a class="xref" href="#sec-t-portal"></a>).</li>
     <li><b>A network name and a password.</b> The board cannot join a network that makes you sign in on a web page or asks for a user name, as hotel and office networks do.</li>
     <li><b>The same network as your phone and the shack computer.</b> A guest network usually prevents devices from communicating with each other. On a guest network the board would still show weather and spots, but you could not open the setup page and WSJT-X could not reach the board.</li>
   </ul>
@@ -257,7 +257,7 @@
   <p>The board has no keyboard, so it cannot ask for your Wi-Fi password directly. Until it has a home network, it provides a Wi-Fi network of its own, named <b>W2MXL-BOARD</b>. You join that network from a phone and tell the board which home network to use.</p>
   <div class="prereq">
     <h4>Before you begin</h4>
-    <p>Stand within a few feet of the board with your phone. Know the name and password of your home Wi-Fi network. Passwords are case-sensitive.</p>
+    <p>Stand within a few feet of the board with your phone. Know the name and password of your home Wi-Fi network. Passwords are case-sensitive. The network must be 2.4 GHz (<a class="xref" href="#sec-wifi-req"></a>).</p>
   </div>
 
   <div class="with-fig narrow">
@@ -283,12 +283,12 @@
       <ol class="steps cont">
         <li>Tap the name of your home network <span class="c">1</span>.
           <p class="result">The name appears in the <span class="ui">SSID</span> box.</p>
-          <p class="ifnot">Tap <span class="ui">Refresh</span> to scan again. If your network never appears, it is out of range or 5 GHz only. See <a class="xref" href="#sec-wifi-req"></a>.</p>
+          <p class="ifnot">Tap <span class="ui">Refresh</span> to scan again. If your network never appears, it is out of range or 5 GHz only. The board uses 2.4 GHz. See <a class="xref" href="#sec-wifi-req"></a>.</p>
         </li>
         <li>Type your Wi-Fi password in the <span class="ui">Password</span> box <span class="c">2</span>. To check your typing, tick <span class="ui">Show Password</span>.</li>
         <li>Tap <span class="ui">Save</span> <span class="c">3</span>.
           <p class="result">The phone shows <span class="ui wrap">Saving Credentials</span>. Within about 30 seconds the board joins your network, restarts, plays its power-on greeting (<a class="xref near" href="#fig-greeting"></a>), shows the address of the setup page for 10 seconds (<a class="xref" href="#scr-address"></a>) and then shows the Clock screen.</p>
-          <p class="ifnot">If the panel still shows the Wi-Fi setup screen a minute after you tapped <span class="ui">Save</span>, the board could not join. The most likely cause is a mistyped password. Start again from step 1.</p>
+          <p class="ifnot">If the panel still shows the Wi-Fi setup screen a minute after you tapped <span class="ui">Save</span>, the board could not join. The most likely causes are a mistyped password and a network that is 5 GHz only. The board keeps the network saved and Wi-Fi setup stays open. Check the password and the network band, then start again from step 1. The panel and the phone then show the messages described in the note below the steps.</p>
         </li>
         <li>Check that the phone has gone back to your home Wi-Fi. The <b>W2MXL-BOARD</b> network disappears once the board has joined yours.</li>
       </ol>
@@ -297,6 +297,13 @@
       <img src="img/shots/portal-wifi.png" alt="Wi-Fi setup page: network list, SSID, Password, Save">
       <figcaption><span class="fignum"></span> Choosing the home network. The bars show signal strength. The network names here are examples.</figcaption>
     </figure>
+  </div>
+
+  <div class="note">
+    <p><span class="kicker">If the board cannot join the network</span></p>
+    <p>A network that was chosen in Wi-Fi setup and has never connected (a mistyped password, or a 5 GHz-only network) stays saved, and Wi-Fi setup stays open after the failed attempt. After a restart, the board tries that network again, and Wi-Fi setup reopens if the board has not connected 2 minutes after the start. In both cases the panel shows <span class="led">WIFI FAILED</span>, <span class="led">CHECK THE</span>, <span class="led">PASSWORD</span> before the usual Wi-Fi setup views (<a class="xref near" href="#scr-wifi-failed"></a>), and the Wi-Fi setup page on the phone shows a note to check the password and the 2.4 GHz network.</p>
+    <p>To correct the network, join <b>W2MXL-BOARD</b> from the phone while the panel shows the Wi-Fi setup screen and repeat the steps above with the correct password or a 2.4 GHz network. If no phone or computer has been joined to <b>W2MXL-BOARD</b> for 5 minutes, or 15 minutes after Wi-Fi setup opened, the board closes Wi-Fi setup, tries the saved network for 2 minutes, and opens Wi-Fi setup again. It repeats this until the network connects.</p>
+    <p>A network that has connected once never reopens Wi-Fi setup. If it drops, for example after a router restart, the board keeps trying it. See <a class="xref" href="#sec-t-nowifi"></a>.</p>
   </div>
 
   <figure id="fig-greeting">
@@ -923,10 +930,18 @@
   <p>These screens are not part of the rotation. The board shows each one in the condition described below.</p>
 
   <div class="scr">
+    <div class="panel-row"><figure><img src="img/board/v2_wifi_failed.png" alt="WIFI FAILED / CHECK THE / PASSWORD"><div class="cap">First view, before the two Wi-Fi setup views</div></figure></div>
+    <div>
+      <h3 id="scr-wifi-failed" data-label="WIFI FAILED">WIFI FAILED</h3>
+      <p>The board has a saved Wi-Fi network that has never connected, for example because the password was mistyped or the network is 5 GHz only, and Wi-Fi setup is open. The panel shows this view first, then the two views of the Wi-Fi setup screen (<a class="xref" href="#fig-wifi-setup"></a>), 4 seconds each. For the steps to correct the network, and for when Wi-Fi setup closes and reopens, see <a class="xref" href="#sec-t-portal"></a>.</p>
+    </div>
+  </div>
+
+  <div class="scr">
     <div class="panel-row"><figure><img src="img/board/sys_no_wifi.png" alt=""><div class="cap">No Wi-Fi</div></figure><figure><img src="img/board/sys_safe_mode.png" alt=""><div class="cap">Safe mode</div></figure></div>
     <div>
       <h3>NO WIFI</h3>
-      <p>The board has lost its Wi-Fi connection for more than a minute. This notice appears for 4 seconds once a minute, with the length of the outage. The rotation continues between notices, and screens leave it as their data ages.</p>
+      <p>The board has lost the Wi-Fi connection of a network that it had connected to before, for more than a minute. This notice appears for 4 seconds once a minute, with the length of the outage. The rotation continues between notices, and screens leave it as their data ages.</p>
       <p>The board tries to reconnect every 30 seconds and restarts itself after 15 minutes without Wi-Fi. If the router was off or restarting, no action is needed. For other causes, see <a class="xref" href="#sec-t-nowifi"></a>.</p>
       <h3>SAFE MODE</h3>
       <p>The board's software stopped unexpectedly three times within 10 minutes, so the board shows only this screen while it recovers. It stays on your Wi-Fi and can still receive a software fix. It returns to normal by itself after 30 minutes without another stop. If this screen appears more than once, contact the builder.</p>
@@ -972,7 +987,7 @@
       <h3>UPDATING</h3>
       <p>The board is installing new software. <b>Do not unplug it.</b> The bar shows progress. When the bar is full the board restarts and plays its greeting.</p>
       <h3>Wi-Fi setup, power-on greeting and test card</h3>
-      <p>The Wi-Fi setup screen (<a class="xref" href="#fig-wifi-setup"></a>) shows until the board has a home network. The power-on greeting (<a class="xref" href="#fig-greeting"></a>) plays at every start. The test pattern, described in <a class="xref" href="#sec-ref-system"></a>, shows while <span class="ui wrap">Test pattern</span> is on. It is one picture: shapes, sample lettering and color bars. The Test card screen on the <span class="ui">Screens</span> tab holds that picture and three more, and <span class="ui wrap">Show on board now</span> plays all four views.</p>
+      <p>The Wi-Fi setup screen (<a class="xref" href="#fig-wifi-setup"></a>) shows until the board has a home network. When the saved network has never connected, it is preceded by the screen described under <a class="xref" href="#scr-wifi-failed"></a>. The power-on greeting (<a class="xref" href="#fig-greeting"></a>) plays at every start. The test pattern, described in <a class="xref" href="#sec-ref-system"></a>, shows while <span class="ui wrap">Test pattern</span> is on. It is one picture: shapes, sample lettering and color bars. The Test card screen on the <span class="ui">Screens</span> tab holds that picture and three more, and <span class="ui wrap">Show on board now</span> plays all four views.</p>
     </div>
   </div>
 </section>
@@ -1572,8 +1587,8 @@
   </ul>
 
   <h2 id="sec-task-wifi">Move the board to a different Wi-Fi network</h2>
-  <p>Follow this section after you replace the router, change the Wi-Fi name or change the Wi-Fi password. If a new router uses the same network name and the same password as the old one, the board joins it without any action.</p>
-  <p>The board does not offer its Wi-Fi setup network while it remembers a network that has worked before. It shows <span class="led">NO WIFI</span> and keeps trying the old network. Make it forget the old network first.</p>
+  <p>Follow this section after you replace the router, change the Wi-Fi name or change the Wi-Fi password. The new network must be 2.4 GHz (<a class="xref" href="#sec-wifi-req"></a>). If a new router uses the same network name and the same password as the old one, the board joins it without any action.</p>
+  <p>The board does not offer its Wi-Fi setup network while it remembers a network that has worked before. It shows <span class="led">NO WIFI</span> and keeps trying the old network. Make it forget the old network first. A network that has never connected is different: the board keeps it saved and reopens Wi-Fi setup by itself. For that case, follow <a class="xref" href="#sec-t-portal"></a> instead.</p>
   <ol class="steps">
     <li>Make the board forget the old network by one of two methods:
       <ul>
@@ -1582,7 +1597,7 @@
       </ul>
       <p class="result">The board restarts and shows the Wi-Fi setup screen.</p>
     </li>
-    <li>Join the board to the new network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
+    <li>Join the board to the new 2.4 GHz network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
     <li>If you held <b>BOOT</b>, open the setup page and set the page password again. Follow <a class="xref" href="#sec-password"></a>. With the other method the page password is kept.</li>
     <li>If WSJT-X is set to send straight to the board's numeric address, check <span class="ui wrap">This board's address</span> on the <span class="ui">WSJT-X</span> tab. A new router can give the board a new address.</li>
   </ol>
@@ -1596,7 +1611,7 @@
       <p class="result">The panel shows <span class="led">RESETTING</span>, <span class="led">WIFI AND</span>, <span class="led">PASSWORD</span> for about 1.5 seconds. The board then restarts and shows the Wi-Fi setup screen.</p>
       <p class="ifnot">If you let go before the panel shows <span class="led">RESETTING</span>, the countdown stops and nothing is cleared. Press and hold again. If no countdown appears, check that the button is <b>BOOT</b> and not <b>RESET</b>. A press of <b>RESET</b> restarts the board without forgetting anything. A single press of <b>BOOT</b> shorter than 1 second shows the setup page address, and two such presses in quick succession pin the screen (<a class="xref" href="#sec-task-pin"></a>).</p>
     </li>
-    <li>Join the board to your Wi-Fi network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
+    <li>Join the board to your 2.4 GHz Wi-Fi network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
     <li>Set a page password again, if you use one. Follow <a class="xref" href="#sec-password"></a>.</li>
   </ol>
 
@@ -1610,7 +1625,7 @@
       <p class="result">The panel shows <span class="led">WIFI RESET</span>, <span class="led">POWERED ON</span> and <span class="led">3 TIMES</span> for 3 seconds (<a class="xref near" href="#scr-power-reset"></a>). The board then restarts and shows the Wi-Fi setup screen.</p>
       <p class="ifnot">If the panel shows the greeting and the Clock, the count did not reach three. A press of <b>RESET</b>, a restart for a software update, a restart that the board makes by itself, and a power-on that lasts 10 seconds or longer each start the count again from zero. Begin again at step 1.</p>
     </li>
-    <li>Join the board to your Wi-Fi network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
+    <li>Join the board to your 2.4 GHz Wi-Fi network. Follow <a class="xref" href="#sec-join-wifi"></a>.</li>
   </ol>
   <p>The board does not measure how long it stays off between power-ons.</p>
 
@@ -1661,15 +1676,16 @@
     <thead><tr><th>When it appears</th><th>Cause</th><th>What to do</th></tr></thead>
     <tbody>
       <tr><td>At first power-on</td><td>The board has no network yet.</td><td>Follow <a class="xref" href="#sec-join-wifi"></a>.</td></tr>
-      <tr><td>Still showing a minute after you tapped <span class="ui">Save</span> on the Wi-Fi setup page</td><td>The board could not join the network: the password was mistyped, the signal is too weak, or the network is 5 GHz only.</td><td>Repeat <a class="xref" href="#sec-join-wifi"></a>. Use <span class="ui wrap">Show Password</span> to check the password. Check the requirements in <a class="xref" href="#sec-wifi-req"></a>.</td></tr>
-      <tr><td>About 3 minutes after power-on, following a failed attempt</td><td>The board saved a network that it has never managed to join, and has reopened Wi-Fi setup.</td><td>Repeat <a class="xref" href="#sec-join-wifi"></a>.</td></tr>
+      <tr><td>Still showing a minute after you tapped <span class="ui">Save</span> on the Wi-Fi setup page</td><td>The board could not join the network: the password was mistyped, the signal is too weak, or the network is 5 GHz only. The board keeps the network saved.</td><td>Repeat <a class="xref" href="#sec-join-wifi"></a>. Use <span class="ui wrap">Show Password</span> to check the password. Check the requirements in <a class="xref" href="#sec-wifi-req"></a>.</td></tr>
+      <tr><td>After a failed <span class="ui">Save</span>, or 2 minutes after a start, with <span class="led">WIFI FAILED</span>, <span class="led">CHECK THE</span>, <span class="led">PASSWORD</span> shown first (<a class="xref near" href="#scr-wifi-failed"></a>)</td><td>The saved network has never connected: the password was mistyped, or the network is 5 GHz only. The board reopened Wi-Fi setup and keeps the network saved. The Wi-Fi setup page on the phone shows a note to check the password and the 2.4 GHz network.</td><td>Join <b>W2MXL-BOARD</b> and repeat <a class="xref" href="#sec-join-wifi"></a> with the correct password, or choose a 2.4 GHz network.</td></tr>
       <tr><td>After the board had been working</td><td>The <b>BOOT</b> button was held for 5 seconds, the board was turned off and on three times in a row, or a factory reset was carried out.</td><td>Follow <a class="xref" href="#sec-join-wifi"></a>.</td></tr>
     </tbody>
   </table>
   <p>If the phone does not list the network <b>W2MXL-BOARD</b>, move the phone within a few feet of the board, turn the phone's Wi-Fi off and on, and look again.</p>
+  <p>If no phone or computer has been joined to <b>W2MXL-BOARD</b> for 5 minutes, or 15 minutes after Wi-Fi setup opened, the board closes Wi-Fi setup, tries the saved network for 2 minutes, and opens Wi-Fi setup again. It repeats this until the network connects. During the 2 minutes of each attempt, the network <b>W2MXL-BOARD</b> is not available. Wait until the panel shows the Wi-Fi setup screen again. A network that has connected once never reopens Wi-Fi setup.</p>
 
   <h2 id="sec-t-nowifi">The panel shows NO WIFI</h2>
-  <p>The board has been without its Wi-Fi connection for more than a minute. It tries to reconnect every 30 seconds and restarts itself after 15 minutes without a connection. Screens leave the rotation as their data ages (<a class="xref" href="#tab-fresh"></a>).</p>
+  <p>The board has been without the Wi-Fi connection of a network that it had connected to before, for more than a minute. It does not open Wi-Fi setup for that network. For a network that has never connected, see <a class="xref" href="#sec-t-portal"></a>. The board tries to reconnect every 30 seconds and restarts itself after 15 minutes without a connection. Screens leave the rotation as their data ages (<a class="xref" href="#tab-fresh"></a>).</p>
   <ol class="steps">
     <li>Check that the router is on and that other devices can use the Wi-Fi network. If the router was off or restarting, wait. The board reconnects within a minute of the network returning.</li>
     <li>Check the distance between the board and the router. If the board was moved, move it back or move it closer.</li>
@@ -1858,7 +1874,7 @@
     <tr><td>Power</td><td>5 V DC through the USB-C port marked POWER. The panel is rated at 2.5 A (12 W) maximum. Use a supply rated 3 A or more.</td></tr>
     <tr><td>Brightness</td><td>Limited by the software to 90 on a scale of 255, about 35% of the panel's maximum</td></tr>
     <tr><td>Wi-Fi</td><td>2.4 GHz, 802.11 b/g/n. 5 GHz is not supported.</td></tr>
-    <tr><td>Setup network</td><td>Name W2MXL-BOARD, no password, address <kbd>http://192.168.4.1</kbd>. Active only while the board has no home network.</td></tr>
+    <tr><td>Setup network</td><td>Name W2MXL-BOARD, no password, address <kbd>http://192.168.4.1</kbd>. Active while the board has no home network, and while Wi-Fi setup is open for a saved network that has never connected.</td></tr>
     <tr><td>Setup page</td><td><kbd>http://w2mxl.local</kbd>, or the board's numeric address. Unencrypted HTTP on the home network.</td></tr>
     <tr><td>WSJT-X link</td><td>Receives the WSJT-X UDP reports. As supplied: multicast address 224.0.0.1, port 2237. The board sends nothing to WSJT-X.</td></tr>
     <tr><td>Clock</td><td>Set from internet time servers (pool.ntp.org and time.nist.gov), with a clock chip on the controller</td></tr>
@@ -2023,7 +2039,7 @@
 
       <h3>Messages from the board</h3>
       <table>
-        <tr><td>WIFI SETUP</td><td>No home network. See “Wi-Fi setup”.</td></tr>
+        <tr><td>WIFI SETUP</td><td>No home network. With WIFI FAILED first: check the password and 2.4 GHz.</td></tr>
         <tr><td>NO WIFI</td><td>Connection lost. The board retries every 30 seconds. Check the router.</td></tr>
         <tr><td>--:--</td><td>Time not set. Check the internet connection.</td></tr>
         <tr><td>UPDATING</td><td>Installing software. Do not unplug.</td></tr>
