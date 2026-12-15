@@ -110,8 +110,9 @@ table), and as a last resort drops whole glyphs; it never overflows or clips mid
 (default) or `clock_big`. `wsjtx.compactDecodes` swaps the decodes callsign view for the v1 four-line view in S5
 (opt-in, exempt from the bold and edge checks).
 
-The system screens are v2 designs too (v2.py `wifi_setup`, `no_wifi`, `safe_mode`, `updating`): WiFi setup pages
-between "ON A PHONE / JOIN WIFI" and the AP name split over two rows, every 4 s; after 60 s without WiFi a 4 s
+The system screens are v2 designs too (v2.py `wifi_setup`, `wifi_failed`, `no_wifi`, `safe_mode`, `updating`): WiFi
+setup pages between "ON A PHONE / JOIN WIFI" and the AP name split over two rows, every 4 s (with "WIFI FAILED /
+CHECK THE / PASSWORD" first when the saved network has never connected); after 60 s without WiFi a 4 s
 "NO WIFI / RETRYING / DOWN 5 MIN" notice replaces the rotation once a minute.
 
 ## Flash over USB
@@ -153,9 +154,19 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 
 ## How it behaves
 
-- **WiFi**: no saved network = open AP **W2MXL-BOARD** with a captive portal. A saved network that never connected
-  reopens the portal after 3 min (wrong password). Outages: reconnect every 30 s, restart after 15 min down; when
-  WiFi returns, `netConnectCount()` changes so pollers reset backoff and poll at once. **BOOT held 5 s** forgets WiFi and clears the page password (every other setting stays):
+- **WiFi**: no saved network = open AP **W2MXL-BOARD** with a captive portal; it stays open until it is used.
+  **New networks** (`core/new_wifi.*`): a saved network is "verified" once it has connected (NVS `sb`/`okssid`, the
+  `verified=` field of serial `s`). An unverified one (mistyped password, 5 GHz-only network) gets 2 min from boot
+  (`NEW_WIFI_GIVEUP_MS`), then the portal opens again with the network still saved, the page password and every
+  setting kept; the portal page then starts with a note (check the password, 2.4 GHz only) and the panel adds a first
+  page WIFI FAILED / CHECK THE / PASSWORD (amber bar) before the two WIFI SETUP pages, 4 s each. A network saved in
+  the portal that fails to connect also keeps the portal open with that page. The portal for a saved network closes
+  after 5 min with no device joined to W2MXL-BOARD (`NEW_WIFI_PORTAL_IDLE_MS`), or 15 min after it opened
+  (`NEW_WIFI_PORTAL_MAX_MS`), and the saved network is tried again for 2 min: attempt, portal, attempt, ... until it
+  connects. A verified network never reopens the portal. WiFiManager's wait after a portal save is capped at 20 s
+  (`WIFI_SAVE_CONNECT_TIMEOUT_S`; it runs on the loop task, under the 30 s watchdog). Outages of a verified network:
+  reconnect every 30 s, restart after 15 min down; when WiFi returns, `netConnectCount()` changes so pollers reset
+  backoff and poll at once. **BOOT held 5 s** forgets WiFi and clears the page password (every other setting stays):
   from 1 s the panel counts down (HOLD TO / RESET WIFI / N SECONDS), then shows RESETTING for 1.5 s; letting go early
   cancels. **BOOT pressed briefly** (under 1 s) shows the setup page address again, 400 ms after the release (the
   double-press window). **BOOT pressed twice** (the second press starting less than 400 ms after the first is let go)
@@ -307,7 +318,9 @@ Copied and adapted (no cross-repo imports):
 - **Display**: `display.*` unchanged in substance (FM6126A, double buffer, cap 90, ROTATE_180), pin map from the
   same Waveshare demo. Night level 38.
 - **WiFi**: `net.*` portal flow, verified-SSID guard, BOOT 5 s reset and `WifiRecovery` rules unchanged; SSID
-  W2MXL-BOARD, NVS namespace `sb`, hostname from settings. NTP moved into `timekeeper.*` (with the RTC).
+  W2MXL-BOARD, NVS namespace `sb`, hostname from settings. NTP moved into `timekeeper.*` (with the RTC). Changed:
+  the portal for a never-verified network opens after 2 min (Bills: 3 min) and, unlike Bills, closes again when
+  nobody uses it so the saved network is retried (`core/new_wifi.*`).
 - **Watchdog, block guard, crash guard / safe mode, semver, OTA policy and `ota.*`**: same logic and constants.
 - **Frame + fonts pipeline** and golden-frame tests generated from the Python mockups, as in Bills.
 - **Serial commands** and the `serial_cmd.py` close-the-port rule.

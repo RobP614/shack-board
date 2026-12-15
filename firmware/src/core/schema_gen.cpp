@@ -324,6 +324,7 @@ const char SCHEMA_JSON[] =
   "emove it to turn the check off. If you forget it, hold down the button labelled BOOT on the controll"
   "er board for 5 seconds. The panel counts down while you hold it and shows RESETTING at the end. The "
   "board then clears this password and its saved Wi-Fi network and restarts in Wi-Fi setup (set up Wi-F"
-  "i again from your phone). All other settings are kept. Letting go before the countdown ends cancels "
-  "it. Turning the board off and on 3 times (see Factory reset below) clears the saved Wi-Fi but keeps "
-  "this password.\"}}}";
+  "i again from your phone). If the network chosen there does not connect, Wi-Fi setup opens again (see"
+  " Factory reset below). All other settings are kept. Letting go before the countdown ends cancels it."
+  " Turning the board off and on 3 times (see Factory reset below) clears the saved Wi-Fi but keeps thi"
+  "s password.\"}}}";
