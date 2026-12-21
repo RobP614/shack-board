@@ -895,7 +895,7 @@ static void test_p4_defaults() {
   TEST_ASSERT_EQUAL(40, s.spotBands[0]);
   TEST_ASSERT_EQUAL(10, s.spotBands[6]);
   TEST_ASSERT_TRUE(s.spotModeCw && s.spotModeSsb && s.spotModeData);
-  TEST_ASSERT_TRUE(s.potaWatch.empty() && s.dxWatchCalls.empty() && s.dxWatchDxcc.empty());
+  TEST_ASSERT_TRUE(s.potaWatch.empty() && s.watchCalls.empty() && s.dxWatchDxcc.empty());
   TEST_ASSERT_EQUAL(15, s.maxSpotAgeMin);
   TEST_ASSERT_TRUE(s.nets.empty());
   TEST_ASSERT_EQUAL(5, s.netAlertMin);
@@ -970,6 +970,48 @@ static void test_p4_qrz_key_is_a_secret() {
   TEST_ASSERT_EQUAL_STRING("", parse(st.toJson(SettingsJson::Masked))["logbook"]["qrzKey"]);
 }
 
+// v4 -> v5: one call list. DX and POTA call lists join wsjtx.watchCalls (no duplicates, at most 30); parks stay.
+static void test_settings_migrate_watch_lists() {
+  SettingsStore st;
+  const char *v4 = "{\"v\":4,\"wsjtx\":{\"watchCalls\":[\"K1ABC\",\"VP8PJ\"]},\"spots\":{\"potaWatch\":[\"US-0660\",\"n1abc\","
+                   "\"K-0001\"],\"dxWatchCalls\":[\"vp8pj\",\"3Y0K\"],\"dxWatchDxcc\":[\"JA\"]}}";
+  const SettingsStore::LoadResult r = loadS(st, v4);
+  TEST_ASSERT_TRUE(r.migrated && r.needsSave && r.errors.empty());
+  const Settings &s = st.get();
+  const char *want[] = {"K1ABC", "VP8PJ", "3Y0K", "N1ABC"};
+  TEST_ASSERT_EQUAL(4, (int)s.watchCalls.size());
+  for (int i = 0; i < 4; i++) TEST_ASSERT_EQUAL_STRING(want[i], s.watchCalls[i].c_str());
+  TEST_ASSERT_EQUAL(2, (int)s.potaWatch.size());
+  TEST_ASSERT_EQUAL_STRING("US-0660", s.potaWatch[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("K-0001", s.potaWatch[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("JA", s.dxWatchDxcc[0].c_str());
+  JsonDocument f = parse(st.toJson(SettingsJson::File));
+  TEST_ASSERT_EQUAL(5, f["v"].as<int>());
+  TEST_ASSERT_TRUE(f["spots"]["dxWatchCalls"].isNull());
+  // 20 + 20 + 20 calls: the first 30 are kept (WSJT-X, then DX, then POTA)
+  std::string many = "{\"v\":4,\"wsjtx\":{\"watchCalls\":[";
+  for (int i = 0; i < 20; i++) many += (i ? ",\"W" : "\"W") + std::to_string(i) + "AA\"";
+  many += "]},\"spots\":{\"dxWatchCalls\":[";
+  for (int i = 0; i < 20; i++) many += (i ? ",\"K" : "\"K") + std::to_string(i) + "BB\"";
+  many += "],\"potaWatch\":[";
+  for (int i = 0; i < 20; i++) many += (i ? ",\"N" : "\"N") + std::to_string(i) + "CC\"";
+  many += "]}}";
+  SettingsStore m;
+  TEST_ASSERT_TRUE(loadS(m, many.c_str()).errors.empty());
+  TEST_ASSERT_EQUAL(30, (int)m.get().watchCalls.size());
+  TEST_ASSERT_EQUAL_STRING("K9BB", m.get().watchCalls[29].c_str());
+  TEST_ASSERT_TRUE(m.get().potaWatch.empty());
+  // an old page posting the DX list adds to the current list
+  SettingsStore p;
+  TEST_ASSERT_TRUE(postS(p, "{\"wsjtx\":{\"watchCalls\":[\"K1ABC\"]}}").ok);
+  TEST_ASSERT_TRUE(postS(p, "{\"spots\":{\"dxWatchCalls\":[\"3Y0K\"]}}").ok);
+  TEST_ASSERT_EQUAL(2, (int)p.get().watchCalls.size());
+  TEST_ASSERT_EQUAL_STRING("3Y0K", p.get().watchCalls[1].c_str());
+  // a call in the parks list is refused now (the page only takes parks)
+  SettingsStore q;
+  TEST_ASSERT_FALSE(loadS(q, "{\"v\":5,\"spots\":{\"potaWatch\":[\"N1ABC\"]}}").errors.empty());
+}
+
 static void test_p4_spots() {
   const Settings s = settingsWith(
       "{\"spots\":{\"potaEnabled\":false,\"dxEnabled\":false,\"bands\":[\"20\",\"6\",\"160\",\"20\"],\"modes\":[\"CW\"],"
@@ -983,11 +1025,13 @@ static void test_p4_spots() {
   TEST_ASSERT_EQUAL(160, s.spotBands[2]);
   TEST_ASSERT_TRUE(s.spotModeCw);
   TEST_ASSERT_FALSE(s.spotModeSsb || s.spotModeData);
-  TEST_ASSERT_EQUAL(3, (int)s.potaWatch.size());
+  // an old page's call lists join Stations to watch (v5): DX calls, then the POTA calls; parks stay
+  TEST_ASSERT_EQUAL(2, (int)s.potaWatch.size());
   TEST_ASSERT_EQUAL_STRING("US-1234", s.potaWatch[0].c_str());   // upper-cased
-  TEST_ASSERT_EQUAL_STRING("W1AW", s.potaWatch[1].c_str());
-  TEST_ASSERT_EQUAL_STRING("K-0001", s.potaWatch[2].c_str());
-  TEST_ASSERT_EQUAL_STRING("VP8DX", s.dxWatchCalls[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("K-0001", s.potaWatch[1].c_str());
+  TEST_ASSERT_EQUAL(2, (int)s.watchCalls.size());
+  TEST_ASSERT_EQUAL_STRING("VP8DX", s.watchCalls[0].c_str());
+  TEST_ASSERT_EQUAL_STRING("W1AW", s.watchCalls[1].c_str());
   TEST_ASSERT_EQUAL_STRING("JA", s.dxWatchDxcc[0].c_str());
   TEST_ASSERT_EQUAL(60, s.maxSpotAgeMin);
   TEST_ASSERT_TRUE(s.hideRbn);
@@ -995,7 +1039,7 @@ static void test_p4_spots() {
   TEST_ASSERT_TRUE(settingsWith("{\"spots\":{\"bands\":[],\"modes\":[]}}").spotBands.empty());   // none selected is allowed
   for (const char *bad : {"{\"spots\":{\"bands\":[\"25\"]}}", "{\"spots\":{\"bands\":[40]}}", "{\"spots\":{\"bands\":\"40\"}}",
                           "{\"spots\":{\"modes\":[\"FM\"]}}", "{\"spots\":{\"potaWatch\":[\"US 1234\"]}}", "{\"spots\":{\"potaWatch\":[\"US-12\"]}}",
-                          "{\"spots\":{\"potaWatch\":[\"AB\"]}}", "{\"spots\":{\"dxWatchCalls\":[\"X\"]}}", "{\"spots\":{\"dxWatchDxcc\":[\"TOOLONG\"]}}",
+                          "{\"spots\":{\"potaWatch\":[\"US-1\"]}}", "{\"wsjtx\":{\"watchCalls\":[\"X\"]}}", "{\"spots\":{\"dxWatchDxcc\":[\"TOOLONG\"]}}",
                           "{\"spots\":{\"dxWatchDxcc\":[\"J-A\"]}}", "{\"spots\":{\"maxSpotAgeMin\":4}}", "{\"spots\":{\"maxSpotAgeMin\":61}}",
                           "{\"spots\":{\"hideRbn\":\"no\"}}", "{\"spots\":{\"potaEnabled\":0}}"}) {
     SettingsStore st;
@@ -1005,7 +1049,7 @@ static void test_p4_spots() {
     const Settings &d = ld.get();   // the bad key is back at its default
     TEST_ASSERT_EQUAL_MESSAGE(7, (int)d.spotBands.size(), bad);
     TEST_ASSERT_TRUE_MESSAGE(d.spotModeCw && d.spotModeSsb && d.spotModeData, bad);
-    TEST_ASSERT_TRUE_MESSAGE(d.potaWatch.empty() && d.dxWatchCalls.empty() && d.dxWatchDxcc.empty(), bad);
+    TEST_ASSERT_TRUE_MESSAGE(d.potaWatch.empty() && d.watchCalls.empty() && d.dxWatchDxcc.empty(), bad);
     TEST_ASSERT_EQUAL_MESSAGE(15, d.maxSpotAgeMin, bad);
     TEST_ASSERT_TRUE_MESSAGE(!d.potaEnabled && !d.hideRbn, bad);
   }
@@ -3103,6 +3147,7 @@ int main() {
   RUN_TEST(test_p4_logbook);
   RUN_TEST(test_p4_qrz_key_is_a_secret);
   RUN_TEST(test_p4_spots);
+  RUN_TEST(test_settings_migrate_watch_lists);
   RUN_TEST(test_p4_nets);
   RUN_TEST(test_p4_contests);
   RUN_TEST(test_p4_chimes);

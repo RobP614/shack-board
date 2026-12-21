@@ -40,8 +40,9 @@ uint32_t spotKey(const Spot &s);
 // Spotted at most spots.maxSpotAgeMin ago (and not from the future by more than 5 min). False without a clock.
 bool spotFresh(const Spot &s, int64_t now, int maxAgeMin);
 
-// Watch lists. POTA: spots.potaWatch (calls, compared by home call, or park references); `park` says which matched.
-// DX: spots.dxWatchCalls + wsjtx.watchCalls (home call), or a spots.dxWatchDxcc prefix of the DX part. Both also
+// Watch lists (settings v5). POTA: a spots.potaWatch park reference, or a wsjtx.watchCalls call (compared by home
+// call); `park` says which matched. DX: a wsjtx.watchCalls call (home call), or a spots.dxWatchDxcc prefix of the DX
+// part. Both also
 // accept the relay's flag.
 bool potaWatched(const Spot &s, const Settings &st, bool *park = nullptr);
 bool dxWatched(const Spot &s, const Settings &st);

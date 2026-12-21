@@ -39,7 +39,7 @@ var SCREENS = [
 
 /* ----- settings, with defaults for every SPEC section 7 key ----- */
 var settings = {
-  v: 4,
+  v: 5,
   station: { call: 'W2MXL', prevCalls: ['WN2MXL', 'WA2MXL'], licensedDate: '1969-01-01', name: '', grid: '', tz: 'America/New_York', clock24: false, bigTime: 'utc', hostname: 'w2mxl' },
   location: { lat: '', lon: '', units: 'us', nwsAlerts: true, nwsLevel: 'all', imagingCloudMax: 15 },
   screens: [
@@ -48,7 +48,7 @@ var settings = {
   ],
   wsjtx: { enabled: true, mode: 'multicast', addr: '224.0.0.1', port: 2237, highlightCall: '', watchCalls: [], watchDxcc: [], watchGrids: [], compactDecodes: false },
   logbook: { source: 'manual', startTotal: 0, startConfirmed: 0, milestone: 10000, showConfirmed: true, countWsjtx: true, qrzKey: '' },
-  spots: { potaEnabled: false, dxEnabled: false, bands: ['40', '30', '20', '17', '15', '12', '10'], modes: ['CW', 'SSB', 'DATA'], potaWatch: [], dxWatchCalls: [], dxWatchDxcc: [], maxSpotAgeMin: 15, hideRbn: false },
+  spots: { potaEnabled: false, dxEnabled: false, bands: ['40', '30', '20', '17', '15', '12', '10'], modes: ['CW', 'SSB', 'DATA'], potaWatch: [], dxWatchDxcc: [], maxSpotAgeMin: 15, hideRbn: false },
   nets: { list: [
     { name: 'Club net', day: 'wed', time: '20:00', freq: '146.940', offset: '-', tone: '100.0' },
     { name: 'Sunday 80 m net', day: 'sun', time: '08:00', freq: '3.950', offset: 'none', tone: '' }

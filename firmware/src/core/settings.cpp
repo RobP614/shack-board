@@ -1,5 +1,6 @@
 #include "settings.h"
 
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -356,7 +357,45 @@ static void foldQuietHours(JsonObject root, JsonObjectConst cur) {
   dp.remove("quietAlerts");
 }
 static void migrateV3(JsonObject root) { foldQuietHours(root, root); }
-static const SettingsMigration MIGRATIONS[] = {{0, migrateV0}, {1, migrateV1}, {2, migrateV2}, {3, migrateV3}};
+// v4 -> v5: one call list. spots.dxWatchCalls and the call entries of spots.potaWatch join wsjtx.watchCalls
+// ("Stations to watch": decodes, DX spots and POTA activators), in that order, without duplicates, at most 30 (the
+// relay's limit); spots.potaWatch keeps the park references. Also run on every POST / restore (an old backup or
+// page), with `cur` = the settings in use when the input has no wsjtx.watchCalls.
+static void foldWatchLists(JsonObject root, JsonObjectConst cur) {
+  JsonObject sp = root["spots"];
+  if (sp.isNull()) return;
+  const bool haveDx = hasKey(sp, "dxWatchCalls");
+  bool potaCalls = false;
+  for (JsonVariantConst e : sp["potaWatch"].as<JsonArrayConst>())
+    potaCalls |= e.is<const char *>() && !strchr(e.as<const char *>(), '-');
+  if (!haveDx && !potaCalls) return;
+  std::vector<std::string> calls;
+  auto add = [&](JsonVariantConst e) {
+    if (!e.is<const char *>()) return;
+    std::string c = e.as<const char *>();
+    for (char &ch : c) ch = (char)toupper((unsigned char)ch);
+    if (c.empty() || std::find(calls.begin(), calls.end(), c) != calls.end() || calls.size() >= 30) return;
+    calls.push_back(c);
+  };
+  JsonVariantConst base = root["wsjtx"]["watchCalls"];
+  if (base.isNull()) base = cur["wsjtx"]["watchCalls"];
+  for (JsonVariantConst e : base.as<JsonArrayConst>()) add(e);
+  for (JsonVariantConst e : sp["dxWatchCalls"].as<JsonArrayConst>()) add(e);
+  JsonDocument keep;
+  JsonArray kept = keep.to<JsonArray>();
+  for (JsonVariantConst e : sp["potaWatch"].as<JsonArrayConst>()) {
+    if (e.is<const char *>() && !strchr(e.as<const char *>(), '-')) add(e);
+    else kept.add(e);
+  }
+  if (potaCalls) sp["potaWatch"].set(kept);
+  sp.remove("dxWatchCalls");
+  if (!root["wsjtx"].is<JsonObject>()) root["wsjtx"].to<JsonObject>();
+  JsonArray out = root["wsjtx"]["watchCalls"].to<JsonArray>();
+  for (const std::string &c : calls) out.add(c);
+}
+static void migrateV4(JsonObject root) { foldWatchLists(root, root); }
+static const SettingsMigration MIGRATIONS[] = {{0, migrateV0}, {1, migrateV1}, {2, migrateV2}, {3, migrateV3},
+                                               {4, migrateV4}};
 
 bool migrateSettings(JsonDocument &doc, const SettingsMigration *steps, size_t n, int current) {
   JsonObject root = doc.as<JsonObject>();
@@ -622,6 +661,7 @@ SettingsStore::ApplyResult SettingsStore::apply(const char *json, size_t len, bo
   }
   foldChimeNightMute(in.as<JsonObject>());   // a v1 backup or page
   foldQuietHours(in.as<JsonObject>(), doc_.as<JsonObjectConst>());   // a v1-v3 backup or page
+  foldWatchLists(in.as<JsonObject>(), doc_.as<JsonObjectConst>());   // a v1-v4 backup or page
   JsonDocument cand(jsonAllocator());
   cand.set(doc_);
   JsonObject root = cand.as<JsonObject>();
@@ -746,7 +786,6 @@ void SettingsStore::rebuild() {
     else if (!strcmp(ms, "DATA")) s.spotModeData = true;
   }
   for (JsonVariantConst c : sp["potaWatch"].as<JsonArrayConst>()) s.potaWatch.push_back(c.as<const char *>());
-  for (JsonVariantConst c : sp["dxWatchCalls"].as<JsonArrayConst>()) s.dxWatchCalls.push_back(c.as<const char *>());
   for (JsonVariantConst c : sp["dxWatchDxcc"].as<JsonArrayConst>()) s.dxWatchDxcc.push_back(c.as<const char *>());
   s.maxSpotAgeMin = sp["maxSpotAgeMin"] | 15;
   s.hideRbn = sp["hideRbn"] | false;

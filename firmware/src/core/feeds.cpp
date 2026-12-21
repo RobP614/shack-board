@@ -176,9 +176,9 @@ static void spotPath(FeedId id, const Settings &s, std::string &q) {
     }
   if (id == FEED_POTA) {
     q += s.hideRbn ? "&rbn=0" : "&rbn=1";
-    appendList(q, "calls", {&s.potaWatch}, 30);
+    appendList(q, "calls", {&s.potaWatch, &s.watchCalls}, 30);   // parks, then the stations; the relay takes 30
   } else {
-    appendList(q, "calls", {&s.dxWatchCalls, &s.watchCalls}, 30);   // the relay takes at most 30
+    appendList(q, "calls", {&s.watchCalls}, 30);
     appendList(q, "pfx", {&s.dxWatchDxcc}, 30);
   }
 }

@@ -4,7 +4,7 @@
 //                          under 15 min old). One spot per turn: watched spots first, then newest, no repeats until
 //                          every fresh spot has had a turn (core/events.h SpotCycle). Page 1 the station, page 2 the
 //                          park (POTA) or the country and spot age (DX).
-//   pota_watch, dx_watch   tier 1, a watched spot (spots.potaWatch; spots.dxWatchCalls / wsjtx.watchCalls /
+//   pota_watch, dx_watch   tier 1, a watched spot (spots.potaWatch parks / wsjtx.watchCalls; wsjtx.watchCalls /
 //                          spots.dxWatchDxcc prefixes) raised once per spot by core/events.cpp. The same layout under
 //                          the magenta watch bar with the star; the bar pulses on both pages for the first 10 s; the
 //                          watched item is magenta. They do not preempt ON AIR: one that arrives during a QSO waits and

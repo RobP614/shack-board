@@ -410,14 +410,14 @@ static void test_spot_paths() {
   TEST_ASSERT_EQUAL_STRING("/v1/pota?bands=40,30,20,17,15,12,10&modes=CW,SSB,DATA&rbn=1", p);
   TEST_ASSERT_TRUE(feedPath(FEED_DX, def, p, sizeof p));
   TEST_ASSERT_EQUAL_STRING("/v1/dx?bands=40,30,20,17,15,12,10&modes=CW,SSB,DATA", p);
-  // watch lists: POTA calls + parks; DX calls (spots + WSJT-X watch calls, no duplicates) and prefixes (pfx=)
+  // watch lists (v5): POTA calls= parks then Stations to watch; DX calls= Stations to watch, pfx= the prefixes
   const Settings w = settingsWith(
-      "{\"spots\":{\"potaEnabled\":true,\"dxEnabled\":true,\"bands\":[\"20\",\"160\"],\"modes\":[\"CW\"],\"hideRbn\":true,\"potaWatch\":[\"K3CBK\",\"US-0660\"],"
-      "\"dxWatchCalls\":[\"VP8PJ\",\"ZL4TT\"],\"dxWatchDxcc\":[\"JA\",\"VK9\"]},\"wsjtx\":{\"watchCalls\":[\"ZL4TT\",\"3Y0K\"]}}");
+      "{\"spots\":{\"potaEnabled\":true,\"dxEnabled\":true,\"bands\":[\"20\",\"160\"],\"modes\":[\"CW\"],\"hideRbn\":true,\"potaWatch\":[\"US-0660\"],"
+      "\"dxWatchDxcc\":[\"JA\",\"VK9\"]},\"wsjtx\":{\"watchCalls\":[\"K3CBK\",\"ZL4TT\",\"3Y0K\"]}}");
   TEST_ASSERT_TRUE(feedPath(FEED_POTA, w, p, sizeof p));
-  TEST_ASSERT_EQUAL_STRING("/v1/pota?bands=20,160&modes=CW&rbn=0&calls=K3CBK,US-0660", p);
+  TEST_ASSERT_EQUAL_STRING("/v1/pota?bands=20,160&modes=CW&rbn=0&calls=US-0660,K3CBK,ZL4TT,3Y0K", p);
   TEST_ASSERT_TRUE(feedPath(FEED_DX, w, p, sizeof p));
-  TEST_ASSERT_EQUAL_STRING("/v1/dx?bands=20,160&modes=CW&calls=VP8PJ,ZL4TT,3Y0K&pfx=JA,VK9", p);
+  TEST_ASSERT_EQUAL_STRING("/v1/dx?bands=20,160&modes=CW&calls=K3CBK,ZL4TT,3Y0K&pfx=JA,VK9", p);
   // off, or nothing picked: no feed
   const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false,\"dxEnabled\":true}}");
   TEST_ASSERT_FALSE(feedPath(FEED_POTA, off, p, sizeof p));
@@ -425,14 +425,12 @@ static void test_spot_paths() {
   const Settings none = settingsWith("{\"spots\":{\"bands\":[]}}");
   TEST_ASSERT_FALSE(feedPath(FEED_POTA, none, p, sizeof p));
   TEST_ASSERT_FALSE(feedPath(FEED_DX, none, p, sizeof p));
-  // the longest possible path fits: 20 + 20 calls (30 sent), 20 prefixes, every band
+  // the longest possible path fits: 30 calls of 10 characters, 20 prefixes, every band
   std::string big = "{\"spots\":{\"dxEnabled\":true,\"bands\":[\"160\",\"80\",\"60\",\"40\",\"30\",\"20\",\"17\",\"15\",\"12\",\"10\",\"6\"],"
-                    "\"dxWatchCalls\":[";
-  for (int i = 0; i < 20; i++) big += (i ? ",\"" : "\"") + std::string("VP2V/K") + std::to_string(i) + "AB\"";
-  big += "],\"dxWatchDxcc\":[";
+                    "\"dxWatchDxcc\":[";
   for (int i = 0; i < 20; i++) big += (i ? ",\"" : "\"") + std::string("AB") + std::to_string(100 + i) + "\"";
   big += "]},\"wsjtx\":{\"watchCalls\":[";
-  for (int i = 0; i < 20; i++) big += (i ? ",\"" : "\"") + std::string("KH6/W") + std::to_string(i) + "X\"";
+  for (int i = 0; i < 30; i++) big += (i ? ",\"" : "\"") + std::string("VP2V/K") + std::to_string(10 + i) + "A\"";
   big += "]}}";
   const Settings b = settingsWith(big.c_str());
   TEST_ASSERT_TRUE(feedPath(FEED_DX, b, p, sizeof p));
@@ -494,7 +492,7 @@ static Spot mkSpot(const char *call, const char *ref = "", bool relay = false) {
 
 static void test_spot_watch_matching() {
   bool park = false;
-  const Settings p = settingsWith("{\"spots\":{\"potaWatch\":[\"N1ABC\",\"US-0660\"]}}");
+  const Settings p = settingsWith("{\"spots\":{\"potaWatch\":[\"US-0660\"]},\"wsjtx\":{\"watchCalls\":[\"N1ABC\"]}}");
   TEST_ASSERT_TRUE(potaWatched(mkSpot("N1ABC/P", "US-1234"), p, &park));   // home call
   TEST_ASSERT_FALSE(park);
   TEST_ASSERT_TRUE(potaWatched(mkSpot("WC1D", "US-0660"), p, &park));
@@ -503,9 +501,12 @@ static void test_spot_watch_matching() {
   TEST_ASSERT_TRUE(potaWatched(mkSpot("KG7PRD", "US-4398", true), p, &park));   // the relay: another park of a 3-fer
   TEST_ASSERT_TRUE(park);
   TEST_ASSERT_FALSE(potaWatched(mkSpot("KG7PRD", "US-4398", true), settingsWith(nullptr)));   // no list: flag ignored
-  // DX: calls (spots + WSJT-X), prefixes on the DX part of the call
-  const Settings d = settingsWith("{\"spots\":{\"dxWatchCalls\":[\"VP8PJ\"],\"dxWatchDxcc\":[\"JA\",\"VP8\"]},"
-                                  "\"wsjtx\":{\"watchCalls\":[\"3Y0K\"]}}");
+  const Settings callsOnly = settingsWith("{\"wsjtx\":{\"watchCalls\":[\"N1ABC\"]}}");
+  TEST_ASSERT_TRUE(potaWatched(mkSpot("N1ABC/P", "US-4398", true), callsOnly, &park));   // no parks: a call match
+  TEST_ASSERT_FALSE(park);
+  // DX: Stations to watch, prefixes on the DX part of the call
+  const Settings d = settingsWith("{\"spots\":{\"dxWatchDxcc\":[\"JA\",\"VP8\"]},"
+                                  "\"wsjtx\":{\"watchCalls\":[\"VP8PJ\",\"3Y0K\"]}}");
   TEST_ASSERT_TRUE(dxWatched(mkSpot("VP8PJ"), d));
   TEST_ASSERT_TRUE(dxWatched(mkSpot("3Y0K/P"), d));
   TEST_ASSERT_TRUE(dxWatched(mkSpot("JA1XYZ"), d));

@@ -35,17 +35,14 @@ static bool isParkRef(const char *s) { return s && strchr(s, '-') != nullptr; } 
 
 bool potaWatched(const Spot &s, const Settings &st, bool *park) {
   bool call = false, ref = false;
-  for (const std::string &w : st.potaWatch) {
+  for (const std::string &w : st.potaWatch)
     if (isParkRef(w.c_str())) ref |= s.ref[0] && !strcmp(w.c_str(), s.ref);
-    else call |= sameStation(s.call, w.c_str());
-  }
+  for (const std::string &w : st.watchCalls) call |= sameStation(s.call, w.c_str());
   // The relay matched: another park of a multi-park activation, or a call form. Trusted only while there is a watch
   // list (a list just emptied on the setup page must not alert from the last reply's flags).
-  if (!call && !ref && s.relayWatch && !st.potaWatch.empty()) {
-    bool anyPark = false;
-    for (const std::string &w : st.potaWatch) anyPark |= isParkRef(w.c_str());
-    ref = anyPark;
-    call = !anyPark;
+  if (!call && !ref && s.relayWatch && !(st.potaWatch.empty() && st.watchCalls.empty())) {
+    ref = !st.potaWatch.empty();
+    call = !ref;
   }
   if (park) *park = ref && !call;
   return call || ref;
@@ -54,10 +51,9 @@ bool potaWatched(const Spot &s, const Settings &st, bool *park) {
 static bool startsWith(const char *s, const std::string &p) { return !p.empty() && !strncmp(s, p.c_str(), p.size()); }
 
 bool dxWatched(const Spot &s, const Settings &st) {
-  if (s.relayWatch && !(st.dxWatchCalls.empty() && st.watchCalls.empty() && st.dxWatchDxcc.empty())) return true;
-  for (const std::vector<std::string> *l : {&st.dxWatchCalls, &st.watchCalls})
-    for (const std::string &w : *l)
-      if (sameStation(s.call, w.c_str())) return true;
+  if (s.relayWatch && !(st.watchCalls.empty() && st.dxWatchDxcc.empty())) return true;
+  for (const std::string &w : st.watchCalls)
+    if (sameStation(s.call, w.c_str())) return true;
   char part[16];
   dxccPart(s.call, part, sizeof part);
   for (const std::string &p : st.dxWatchDxcc)

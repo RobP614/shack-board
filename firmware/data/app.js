@@ -646,7 +646,7 @@ function systemLayout(L) {
     h('div', { class: 'field' }, h('dl', { class: 'kv' }, h('dt', null, 'Name'), addrName, h('dt', null, 'IP address'), addrIp),
       h('p', { class: 'help' }, 'Either address opens this page from a phone or computer on the same Wi-Fi network as the board. The panel shows both for 10 seconds after the board connects to Wi-Fi at power-on. To show them again, press the button labelled BOOT on the controller board once and let go within 1 second. They come up 0.4 seconds after you let go (a second press in that time pins the screen instead; see the Screens tab). The name is set on the Station tab (Board name on my network).')),
     h('h2', null, 'Where the data comes from'),
-    h('div', { class: 'field' }, h('p', { class: 'help' }, 'Weather, severe weather alerts, band conditions, space weather, and POTA and DX spots come through the relay: a small internet service run for this board. It collects the public feeds and sends the board a short summary. The board sends the relay only what those feeds need: its location rounded to two decimal places (about 1 km), the units, the spot bands and modes, whether to hide skimmer spots, the parks, call signs and country prefixes to watch for on the Spots tab, and the Stations to watch for on the WSJT-X tab. To check for software updates it also sends the update type and its software version; the update file itself comes from GitHub. It does not send your call sign, your QSO total or the page password. WSJT-X decodes and logged contacts are not sent anywhere.')),
+    h('div', { class: 'field' }, h('p', { class: 'help' }, 'Weather, severe weather alerts, band conditions, space weather, and POTA and DX spots come through the relay: a small internet service run for this board. It collects the public feeds and sends the board a short summary. The board sends the relay only what those feeds need: its location rounded to two decimal places (about 1 km), the units, the spot bands and modes, whether to hide skimmer spots, the parks and country prefixes to watch for on the Spots tab, and the Stations to watch on the WSJT-X tab. To check for software updates it also sends the update type and its software version; the update file itself comes from GitHub. It does not send your call sign, your QSO total or the page password. WSJT-X decodes and logged contacts are not sent anywhere.')),
     h('h2', null, 'Software'),
     h('div', { class: 'field' }, h('dl', { class: 'kv' }, h('dt', null, 'Version'), fw, h('dt', null, 'Update type'), ch),
       h('p', { class: 'help' }, 'Check for update now looks at once for a newer version of the type chosen under Software updates. If there is one, the board downloads it, shows UPDATING on the panel, and restarts with the new version. If the new version does not show a screen and reach the relay within 20 minutes, the board goes back to the version before it.'),
@@ -762,7 +762,8 @@ function spotsLayout(L) {
     h('h2', null, 'What to show'),
     L.field('potaEnabled'), L.field('dxEnabled'), L.field('bands'), L.field('modes'), L.field('maxSpotAgeMin'), L.field('hideRbn'),
     h('h2', null, 'What to point out'),
-    L.field('potaWatch'), L.field('dxWatchCalls'), L.field('dxWatchDxcc'),
+    L.field('potaWatch'), L.field('dxWatchDxcc'),
+    h('p', { class: 'help' }, 'Call signs to watch for, in spots and in WSJT-X decodes, are one list: Stations to watch on the WSJT-X tab.'),
     L.general, L.bar
   ];
 }

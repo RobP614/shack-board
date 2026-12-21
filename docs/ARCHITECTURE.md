@@ -192,8 +192,8 @@ feed. ESP32: one fetch task on core 0, one feed at a time, each HTTPS call under
 over `FEED_MAX_BODY` (12 KB) is a failed poll.
 
 POTA and DX (Phase 4): polled at the relay's `poll` (60 s, never faster). The path is built from the `spots`
-settings: `bands`, `modes`, `rbn=0` when `hideRbn`; POTA `calls=` = `potaWatch` (calls and park refs); DX
-`calls=` = `dxWatchCalls` + `wsjtx.watchCalls` (no duplicates, at most 30) and `pfx=` = `dxWatchDxcc`
+settings: `bands`, `modes`, `rbn=0` when `hideRbn`; POTA `calls=` = `potaWatch` (park refs) then `wsjtx.watchCalls`
+(no duplicates, at most 30); DX `calls=` = `wsjtx.watchCalls` (at most 30) and `pfx=` = `dxWatchDxcc`
 (`FEED_PATH_MAX` 640 bytes holds the longest settings allow). A feed with `potaEnabled` / `dxEnabled` off, or no
 band or no mode picked, is not polled and its list is cleared. The schedule notices a settings change by a hash of
 the path and polls at once. Replies go through an ArduinoJson filter straight into `SpotList` (20 fixed `Spot`
@@ -294,10 +294,13 @@ fallback in `test/test_phase4`, and the text helpers are checked against v2.py's
 (`SpotCycle`, keyed by `spotKey` = call + whole kHz + park); when every fresh spot has had a turn a new round
 starts. A screen resumed after an interrupt keeps its turn and so its spot.
 
-**Watch matching.** POTA: a `potaWatch` entry is a park when it has a `-` (US-1234), else a call compared as
-`sameStation` (base call, ignoring /P /M /QRP and prefixes); the relay's `watch:true` (another park of a multi-park
-activation) counts too while the list is not empty. DX: the relay's flag, a `dxWatchCalls` or `wsjtx.watchCalls`
-call, or a `dxWatchDxcc` entry that is a prefix of the DX part of the call. `dxWatchDxcc` holds prefixes as the
+**Watch matching** (settings v5, owner decision 2026-12-20: one call list). `wsjtx.watchCalls` ("Stations to
+watch", up to 30) serves WSJT-X decodes, DX spots and POTA activators; calls compare as `sameStation` (base call,
+ignoring /P /M /QRP and prefixes) everywhere. POTA: a `potaWatch` park ref (parks only since v5), or a watched call;
+the relay's `watch:true` (another park of a multi-park activation) counts too while either list is not empty (a park
+when there are parks). Migration v4 -> v5 (also on POST / restore of old backups): `spots.dxWatchCalls` and the call
+entries of `potaWatch` are appended to `wsjtx.watchCalls`, duplicates dropped, the first 30 kept. DX: the relay's
+flag, a watched call, or a `dxWatchDxcc` entry that is a prefix of the DX part of the call. `dxWatchDxcc` holds prefixes as the
 setup page asks for them (VP8, 3Y, JA), the same rule as WSJT-X's `watchDxcc`; the board sends them as `pfx=` so the
 relay ranks those spots first and the 20-spot cap never hides one. It does not send `dxcc=` numbers: a prefix list
 cannot be turned into entity numbers without a cty.dat table on the board, and the prefix rule is what Bob already

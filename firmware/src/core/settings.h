@@ -22,7 +22,7 @@
 // 2: alerts.chimeNightMute folded into display.quietAlerts. 3: display.scrollSpeed 1-10 became 1-5 (halved, rounded
 // up); display.customText keeps its first 5 lines. 4: quiet hours (display.quietStart / quietEnd / quietAlerts) became
 // the silent hours for chimes only (alerts.silentStart / silentEnd; quietAlerts "chime" = silent hours off).
-constexpr int SETTINGS_VERSION = 4;
+constexpr int SETTINGS_VERSION = 5;
 
 enum class Theme : uint8_t { Amber, Green, White };
 enum class BigTime : uint8_t { Utc, Local };
@@ -93,7 +93,7 @@ struct Settings {
   bool potaEnabled = false, dxEnabled = false, hideRbn = false;   // off when new (owner decision 2026-12-20)
   std::vector<int> spotBands = {40, 30, 20, 17, 15, 12, 10};   // meters
   bool spotModeCw = true, spotModeSsb = true, spotModeData = true;
-  std::vector<std::string> potaWatch, dxWatchCalls, dxWatchDxcc;
+  std::vector<std::string> potaWatch, dxWatchDxcc;   // park refs; call prefixes (calls: wsjtx.watchCalls)
   int maxSpotAgeMin = 15;
   // nets and contests
   std::vector<NetCfg> nets;
