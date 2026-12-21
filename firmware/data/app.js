@@ -523,22 +523,27 @@ function ScreensView() {
     var saved = clone(S.settings.screens || []), meta = S.screens || [];
     var rows = saved.map(function (s) { return Object.assign({ options: {} }, s); });
     meta.forEach(function (m) { if (!rows.some(function (r) { return r.id === m.id; })) rows.push({ id: m.id, enabled: true, order: rows.length, dwell: m.defaultDwell || 8, options: {} }); });
-    rows.sort(function (a, b) { return a.order - b.order; });
+    rows.sort(function (a, b) { return (grp(a.id) - grp(b.id)) || (a.order - b.order); });
     rows.forEach(function (r, i) { r.order = i; });
     return rows;
   }
+  // the board's group for a screen (it goes through the groups in this order); unknown ids last
+  function grp(id) { var m = (S.screens || []).filter(function (x) { return x.id === id; })[0]; return m && typeof m.group === 'number' ? m.group : 99; }
   var base = merge(), rows = clone(base);
   var root = h('div'), list = h('div'), saveBtn, note;
   self.root = root;
   self.dirty = function () { return !same(rows, base); };
   function meta(id) { return (S.screens || []).filter(function (m) { return m.id === id; })[0]; }
   function mark() { note.textContent = self.dirty() ? 'You have changes that are not saved yet.' : ''; updateDot(); }
-  function move(i, d) { var j = i + d; if (j < 0 || j >= rows.length) return; var t = rows[i]; rows[i] = rows[j]; rows[j] = t; rows.forEach(function (r, k) { r.order = k; }); draw(); mark(); }
+  function move(i, d) { var j = i + d; if (j < 0 || j >= rows.length || grp(rows[j].id) !== grp(rows[i].id)) return; var t = rows[i]; rows[i] = rows[j]; rows[j] = t; rows.forEach(function (r, k) { r.order = k; }); draw(); mark(); }
   function draw() {
     list.textContent = '';
+    var lastGroup = null;
     rows.forEach(function (r, i) {
       var m = meta(r.id);
       if (!m) return; // unknown ids are kept in the file but not shown
+      if (m.group !== lastGroup) { lastGroup = m.group; list.appendChild(h('h2', { class: 'group' }, m.groupTitle || 'Other')); }
+      var first = i === 0 || grp(rows[i - 1].id) !== grp(r.id), last = i === rows.length - 1 || grp(rows[i + 1].id) !== grp(r.id);
       var cb = h('input', { type: 'checkbox', id: 'en_' + r.id }); cb.checked = r.enabled;
       var onTxt = h('span', { class: 'on', text: r.enabled ? 'In rotation' : 'Skipped' });
       var card = h('div', { class: 'screen' + (r.enabled ? '' : ' off') });
@@ -547,9 +552,9 @@ function ScreensView() {
       function setDwell(v) { v = Math.max(sd.dwell ? sd.dwell.min : 3, Math.min(sd.dwell ? sd.dwell.max : 120, v)); r.dwell = v; dw.value = v; mark(); }
       dw.addEventListener('change', function () { var v = parseInt(dw.value, 10); setDwell(isNaN(v) ? r.dwell : v); });
       card.appendChild(h('div', { class: 'row nowrap' },
-        h('div', { class: 'grow' }, h('h3', null, m.title), h('div', { class: 'meta' }, m.available === false ? 'No fresh data right now, so it is skipped' : (m.tier === 3 ? 'Regular screen' : m.tier === 1 ? 'Alert screen' : 'Live screen'))),
-        h('button', { class: 'btn small', type: 'button', 'aria-label': 'Move ' + m.title + ' up', disabled: i === 0, onclick: function () { move(i, -1); } }, '▲'),
-        h('button', { class: 'btn small', type: 'button', 'aria-label': 'Move ' + m.title + ' down', disabled: i === rows.length - 1, onclick: function () { move(i, 1); } }, '▼')));
+        h('div', { class: 'grow' }, h('h3', null, m.title), h('div', { class: 'meta' }, m.available === false ? 'No fresh data right now, so it is skipped' : (m.tier === 1 ? 'Alert screen' : m.tier === 2 ? 'Live screen' : m.interrupts ? 'Regular screen; comes up at once when there is something new' : 'Regular screen'))),
+        h('button', { class: 'btn small', type: 'button', 'aria-label': 'Move ' + m.title + ' up', disabled: first, onclick: function () { move(i, -1); } }, '▲'),
+        h('button', { class: 'btn small', type: 'button', 'aria-label': 'Move ' + m.title + ' down', disabled: last, onclick: function () { move(i, 1); } }, '▼')));
       card.appendChild(h('div', { class: 'row', style: 'margin-top:10px;justify-content:space-between' },
         h('label', { class: 'switch' }, cb, h('span', { class: 'track' }), onTxt),
         h('div', { class: 'stepper' }, h('span', { class: 'note' }, 'Seconds'),
@@ -578,7 +583,7 @@ function ScreensView() {
   }
   saveBtn = h('button', { class: 'btn primary', type: 'button', onclick: save }, 'Save');
   note = h('span', { class: 'dirtynote' });
-  root.appendChild(h('p', { class: 'help' }, 'These are the screens the board goes through, in this order. Use the arrows to move one up or down. Switch a screen off to skip it. "Show on board now" lets you look at one right away. To keep the screen that is on the panel, press the button labelled BOOT on the controller board twice quickly (the second press within 0.4 seconds of letting go of the first). The panel shows PINNED for 2 seconds and then keeps that screen for up to 1 hour. Alerts still come up over it, and the pinned screen comes back after them. Press BOOT twice quickly again to go back to the rotation (the panel shows UNPINNED). The pin also ends when the screen has nothing left to show.'));
+  root.appendChild(h('p', { class: 'help' }, 'These are the screens the board goes through, in this order: the Station screens first, then Weather and sky, Radio conditions, On the air (WSJT-X), and Spots and events. Use the arrows to move a screen up or down within its group. Switch a screen off to skip it. Alert screens come up over the others when something happens; they are in the list so that you can switch them off or change their seconds. "Show on board now" lets you look at one right away. To keep the screen that is on the panel, press the button labelled BOOT on the controller board twice quickly (the second press within 0.4 seconds of letting go of the first). The panel shows PINNED for 2 seconds and then keeps that screen for up to 1 hour. Alerts still come up over it, and the pinned screen comes back after them. Press BOOT twice quickly again to go back to the rotation (the panel shows UNPINNED). The pin also ends when the screen has nothing left to show.'));
   root.appendChild(list);
   root.appendChild(h('div', { class: 'savebar' }, saveBtn, note));
   draw();

@@ -1422,6 +1422,32 @@ static void test_rotation_quiet_hours() {
   TEST_ASSERT_EQUAL_STRING("onair", g.at(t + 20000).def->id);
 }
 
+// Screen groups (2026-12-20): the rotation goes through the setup page's groups in order, each group by `order`.
+static void test_rotation_follows_groups() {
+  Rig g;
+  // orders put the weather first and the clock last; the clock is in the first group (Station), so it still leads
+  const char *j = "{\"screens\":[{\"id\":\"weather_now\",\"order\":0,\"dwell\":3},{\"id\":\"bands\",\"order\":1,\"dwell\":3},"
+                  "{\"id\":\"forecast\",\"order\":2,\"dwell\":3},{\"id\":\"clock\",\"order\":3,\"dwell\":3}]}";
+  TEST_ASSERT_TRUE(g.st.post(j, strlen(j)).ok);
+  std::vector<std::string> seen;
+  for (uint32_t t = 0; t < 120000 && seen.size() < 12; t += 500) {
+    const char *id = g.at(t).def->id;
+    if (seen.empty() || seen.back() != id) seen.push_back(id);
+  }
+  std::vector<std::string> mine;
+  for (const std::string &id : seen)
+    if (id == "clock" || id == "weather_now" || id == "forecast" || id == "bands") mine.push_back(id);
+  const char *want[] = {"clock", "weather_now", "forecast", "bands"};
+  TEST_ASSERT_TRUE(mine.size() >= 4);
+  for (int i = 0; i < 4; i++) TEST_ASSERT_EQUAL_STRING(want[i], mine[i].c_str());
+  // every registered screen has a group
+  size_t n;
+  const ScreenDef *const *all = allScreens(n);
+  for (size_t i = 0; i < n; i++) TEST_ASSERT_LESS_THAN_MESSAGE(SCREEN_GROUPS, screenGroup(all[i]->id), all[i]->id);
+  TEST_ASSERT_EQUAL(SCREEN_GROUPS, screenGroup("nonsense"));
+  TEST_ASSERT_EQUAL_STRING("On the air (WSJT-X)", screenGroupTitle(screenGroup("today")));
+  TEST_ASSERT_EQUAL_STRING("", screenGroupTitle(SCREEN_GROUPS));
+}
 
 // BOOT pressed twice: the screen on the panel stays for an hour; alerts still interrupt and it comes back.
 static void test_rotation_pin() {
@@ -1913,6 +1939,7 @@ int main() {
   RUN_TEST(test_boot_button);
   RUN_TEST(test_boot_button_double_press);
   RUN_TEST(test_rotation_pin);
+  RUN_TEST(test_rotation_follows_groups);
   RUN_TEST(test_app_pin_notice);
   RUN_TEST(test_app_address_and_boot_hold);
   RUN_TEST(test_screen_registry_and_demo);

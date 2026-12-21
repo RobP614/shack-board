@@ -542,6 +542,7 @@ static int dumpFrames(const std::string &out) {
   static const TimeSource N = TimeSource::Ntp;
   static const DumpCase cases[] = {
       {"clock", "clock", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"clock_p2", "clock", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
       {"clock_big", "clock", "{\"display\":{\"clockStyle\":\"big\"}}", T, N, 0, 0, VARIANT, nullptr, 0},
       {"clock_24h", "clock", "{\"station\":{\"clock24\":true}}", T, N, 0, 0, VARIANT, nullptr, 0},
       {"clock_local", "clock", "{\"station\":{\"bigTime\":\"local\"}}", T, N, 0, 0, VARIANT, nullptr, 0},
@@ -586,6 +587,7 @@ static int dumpFrames(const std::string &out) {
        },
        0},
       {"forecast", "forecast", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"forecast_p2", "forecast", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
       {"forecast_kinds", "forecast", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) {
          d.wx.daily[0].code = 71;
@@ -671,6 +673,8 @@ static int dumpFrames(const std::string &out) {
       {"decode_call_long", "decode_call", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) { snprintf(d.wsjtx.callingCall, sizeof d.wsjtx.callingCall, "VE3/K9ABC"); }, 0},
       {"logged", "logged", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"today", "today", nullptr, T, N, 0, 0, PAGE, nullptr, 0},
+      {"today_p2", "today", nullptr, T, N, 0, 1, PAGE, nullptr, 0},
       {"logged_long", "logged", nullptr, T, N, 0, 0, VARIANT,
        [](DataStore &d) { snprintf(d.wsjtx.logged.call, sizeof d.wsjtx.logged.call, "KH6/W9XYZ/P"); }, 0},
       // Phase 4 (demo: N1ABC at US-1234, JA1XYZ, watched N1ABC and VP8PJ, ARES NET, CQ WW CW, 1,234 QSOs)
@@ -852,6 +856,9 @@ static int dumpFrames(const std::string &out) {
       o["optionsSchema"] = all[i]->optionsSchema;
       o["available"] = all[i]->available(ctx);
       o["enabledByDefault"] = screenEnabledByDefault(all[i]->id);
+      o["group"] = screenGroup(all[i]->id);
+      o["groupTitle"] = screenGroupTitle(screenGroup(all[i]->id));
+      o["interrupts"] = all[i]->alertNow != nullptr;
       o["pages"] = screenPages(all[i], ctx);
     }
   }

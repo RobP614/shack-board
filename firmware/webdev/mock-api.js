@@ -24,7 +24,7 @@ var framesReady = framesP.then(function (f) {
   }) : null;
   // The registered screens come from the firmware itself (sb-sim --dump-frames), so the mock never drifts.
   if (f && f.screens && f.screens.length) {
-    SCREENS = f.screens.map(function (m) { return { id: m.id, title: m.title, tier: m.tier, defaultDwell: m.defaultDwell, optionsSchema: m.optionsSchema, available: m.available }; });
+    SCREENS = f.screens.map(function (m) { return { id: m.id, title: m.title, tier: m.tier, defaultDwell: m.defaultDwell, optionsSchema: m.optionsSchema, available: m.available, group: m.group, groupTitle: m.groupTitle, interrupts: !!m.interrupts }; });
     settings.screens = f.screens.map(function (m, i) { return { id: m.id, enabled: m.enabledByDefault !== false, order: i, dwell: m.defaultDwell, options: {} }; });
   }
 });
@@ -33,8 +33,8 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 /* ----- registered screens (replaced by frames.json "screens" when it loads) ----- */
 var SCREENS = [
-  { id: 'clock', title: 'Clock', tier: 3, defaultDwell: 20, optionsSchema: '[]', available: true },
-  { id: 'boot', title: 'Power-on greeting', tier: 3, defaultDwell: 8, optionsSchema: '[]', available: true }
+  { id: 'clock', title: 'Clock', tier: 3, defaultDwell: 20, optionsSchema: '[]', available: true, group: 0, groupTitle: 'Station', interrupts: false },
+  { id: 'boot', title: 'Power-on greeting', tier: 3, defaultDwell: 8, optionsSchema: '[]', available: true, group: 0, groupTitle: 'Station', interrupts: false }
 ];
 
 /* ----- settings, with defaults for every SPEC section 7 key ----- */

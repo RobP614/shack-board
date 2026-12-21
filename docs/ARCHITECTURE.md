@@ -56,12 +56,20 @@ Pages (docs/LEGIBILITY.md): a screen's pages split its dwell evenly, at least 4 
 `max(dwell, pages x 4 s)`; a one-page screen keeps its dwell. "Show now" and every new turn start at page 1.
 
 Registry order (`screens/registry.cpp`; at most 32, the rotation keeps one bit per screen): clock, boot, test,
-weather_now, forecast, sun_moon, night_sky, bands, severe, space, onair, decodes, decode_call, logged, net_soon,
-dx_watch, pota_watch, milestone, pota, dx_spot, net, contest, logbook. Alerts that come up together queue in this
-order. Boot is shown once at power-up and is selectable for "show now"; boot, test and contest are off in the default
+weather_now, forecast, sun_moon, night_sky, bands, severe, space, onair, decodes, decode_call, logged, today,
+net_soon, dx_watch, pota_watch, milestone, pota, dx_spot, net, contest, logbook, custom_text, anniversary. Alerts that
+come up together queue in this order. Boot is shown once at power-up and is selectable for "show now"; boot, test and contest are off in the default
 playlist. A settings file saved before a screen existed keeps its own order and switches; the new screens are appended
 after it with their defaults (`normalizeScreens`), never a reset. The setup page's Screens tab and demo mode are built
 from `GET /api/screens`.
+
+**Screen groups** (owner decision 2026-12-20; `screenGroup` / `screenGroupTitle` in `screens/registry.cpp`). The
+Screens tab shows five sections, and the rotation goes through them in this order, each section by `order` (alert
+screens still first): **Station** (clock, logbook, milestone, custom_text, anniversary, boot, test), **Weather and
+sky** (weather_now, forecast, sun_moon, night_sky, severe), **Radio conditions** (bands, space), **On the air
+(WSJT-X)** (onair, decodes, today, decode_call, logged), **Spots and events** (pota, dx_spot, pota_watch, dx_watch,
+net, net_soon, contest). The arrows move a screen within its section only. `order` stays one number per screen
+across the list (the page renumbers it in section order on save), so older pages and backups still load.
 
 `ScreenPick::turn` changes whenever a screen starts a new turn (playlist step, alert, show now); a screen resumed after
 an interrupt keeps its turn. The tier-2 spot screens move to their next spot on a new turn (section 10).
@@ -115,7 +123,7 @@ Keys for later phases exist with their defaults now so the file never needs a br
 | GET | /api/settings | settings JSON, secrets masked |
 | POST | /api/settings | full or partial settings JSON (deep-merged); reply `{ok, errors:[{key,msg}], settings}`; applied live |
 | GET | /api/schema | `{section:{key:{label,type,default,help,...}}}` (shape below): the setup page builds forms from this |
-| GET | /api/screens | `[{id,title,tier,defaultDwell,optionsSchema,available}]` |
+| GET | /api/screens | `[{id,title,tier,defaultDwell,optionsSchema,available,group,groupTitle,interrupts}]` (`interrupts`: an ambient screen with `alertNow`, i.e. severe, space, anniversary) |
 | GET | /api/status | `{fw, channel, uptimeS, wifi:{ssid,rssi,ip}, time:{source:"ntp"/"rtc"/"none", epoch}, screen, demo, safeMode, feeds:{}, wsjtx:{}, heapFree, heap:{internalFree, internalLargest, internalMinFree, psramFree, psramLargest, tlsInPsram}, selfHealRestarts}` (heapFree = heap.internalFree, kept for older pages) (wsjtx: section 9) |
 | GET | /api/frame | 4096 bytes: 64x32 RGB565 little-endian, row-major |
 | POST | /api/screen/:id/show | shows that screen now for its dwell, then resumes rotation |

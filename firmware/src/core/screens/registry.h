@@ -71,6 +71,12 @@ const ScreenDef *findScreen(const char *id);
 // on demand) and for the contest screen (owner decision, docs/PHASE4_PLAN.md), true for everything else. A saved
 // playlist that predates a screen gets it appended with these defaults (settings.cpp).
 bool screenEnabledByDefault(const char *id);
+// Screen groups (owner decision 2026-12-20): the setup page's sections on the Screens tab, in this order. The rotation
+// goes through the groups in this order and through each group by `order`, so the board follows the page.
+// 0 Station, 1 Weather and sky, 2 Radio conditions, 3 On the air (WSJT-X), 4 Spots and events.
+constexpr int SCREEN_GROUPS = 5;
+int screenGroup(const char *id);           // 0..SCREEN_GROUPS-1; SCREEN_GROUPS for an id not in the table
+const char *screenGroupTitle(int group);   // "" when out of range
 
 // Screens defined in their own files.
 extern const ScreenDef SCREEN_CLOCK;

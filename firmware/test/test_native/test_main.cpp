@@ -1696,6 +1696,11 @@ static void test_api_status_frame_screens_and_actions() {
   TEST_ASSERT_EQUAL(20, d[0]["defaultDwell"].as<int>());
   TEST_ASSERT_EQUAL_STRING("[]", d[0]["optionsSchema"]);
   TEST_ASSERT_TRUE(d[0]["available"].as<bool>());
+  TEST_ASSERT_EQUAL(0, d[0]["group"].as<int>());   // setup page sections (2026-12-20)
+  TEST_ASSERT_EQUAL_STRING("Station", d[0]["groupTitle"]);
+  TEST_ASSERT_FALSE(d[0]["interrupts"].as<bool>());
+  for (JsonVariantConst e : d.as<JsonArrayConst>())
+    if (!strcmp(e["id"] | "", "severe")) TEST_ASSERT_TRUE(e["interrupts"].as<bool>() && e["group"].as<int>() == 1);
   // show now, test pattern, demo
   TEST_ASSERT_EQUAL(200, call(app, pf, "POST", "/api/screen/boot/show", "{}").status);   // at millis 1000
   app.tick(1010, pf.st.clock);

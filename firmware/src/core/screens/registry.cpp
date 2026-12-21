@@ -31,6 +31,27 @@ bool screenEnabledByDefault(const char *id) {
   return id && strcmp(id, "boot") != 0 && strcmp(id, "test") != 0 && strcmp(id, "contest") != 0;
 }
 
+static const char *const GROUP_TITLES[SCREEN_GROUPS] = {"Station", "Weather and sky", "Radio conditions",
+                                                        "On the air (WSJT-X)", "Spots and events"};
+static const struct {
+  const char *id;
+  int group;
+} GROUP_OF[] = {{"clock", 0},       {"logbook", 0},    {"milestone", 0},  {"custom_text", 0}, {"anniversary", 0},
+                {"boot", 0},        {"test", 0},       {"weather_now", 1}, {"forecast", 1},   {"sun_moon", 1},
+                {"night_sky", 1},   {"severe", 1},     {"bands", 2},      {"space", 2},       {"onair", 3},
+                {"decodes", 3},     {"today", 3},      {"decode_call", 3}, {"logged", 3},     {"pota", 4},
+                {"dx_spot", 4},     {"pota_watch", 4}, {"dx_watch", 4},   {"net", 4},         {"net_soon", 4},
+                {"contest", 4}};
+
+int screenGroup(const char *id) {
+  if (id)
+    for (const auto &g : GROUP_OF)
+      if (!strcmp(g.id, id)) return g.group;
+  return SCREEN_GROUPS;
+}
+
+const char *screenGroupTitle(int group) { return group >= 0 && group < SCREEN_GROUPS ? GROUP_TITLES[group] : ""; }
+
 const char *timeSourceName(TimeSource s) {
   switch (s) {
     case TimeSource::Ntp: return "ntp";

@@ -200,6 +200,9 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   warning raised in severity, a higher whole Kp or flare class) and are otherwise ordinary rotation screens while the
   notice lasts. NWS advisories and statements never interrupt; `location.nwsLevel` limits what the screen shows.
   An alert present when the greeting ends interrupts right after it; the setup page address waits for any interrupt.
+- **Rotation order** (2026-12-20): the playlist goes through the Screens tab's five groups in order (Station, Weather
+  and sky, Radio conditions, On the air (WSJT-X), Spots and events), each group in Dad's order; the arrows on the
+  page move a screen within its group (`screenGroup`, `docs/ARCHITECTURE.md` "Screen groups").
 - **Brightness** (`core/brightness.*`, `App::brightnessTarget`): follows the sun at the station (`display.brightDay`
   / `brightNight`, never above the cap): the day level while the sun is above -0.833 deg (sunrise / sunset), the night
   level once it is 6 deg below (end of civil twilight), linear in the sun's altitude in between (about 30 min at mid

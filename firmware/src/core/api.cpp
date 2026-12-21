@@ -122,6 +122,9 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
       o["defaultDwell"] = all[i]->defaultDwellS;
       o["optionsSchema"] = all[i]->optionsSchema;
       o["available"] = all[i]->available(ctx);
+      o["group"] = screenGroup(all[i]->id);
+      o["groupTitle"] = screenGroupTitle(screenGroup(all[i]->id));
+      o["interrupts"] = all[i]->alertNow != nullptr;   // ambient, but comes up at once for something new
     }
     return jsonReply(d);
   }

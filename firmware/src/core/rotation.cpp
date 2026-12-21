@@ -52,13 +52,19 @@ const ScreenDef *Rotation::holding(const ScreenCtx &probe) const {
   return nullptr;
 }
 
+// Where a screen comes in the playlist: its setup page group (registry.h screenGroup), then its `order`.
+static bool playlistBefore(const ScreenCfg *a, const ScreenCfg *b) {
+  const int ga = screenGroup(a->id.c_str()), gb = screenGroup(b->id.c_str());
+  return ga != gb ? ga < gb : a->order < b->order;
+}
+
 // Playlist = settings.screens entries that are enabled, registered and available: alert screens first (holding ones
-// excluded: they only ever show as an interrupt), then live and ambient screens, each group by `order`.
+// excluded: they only ever show as an interrupt), then live and ambient screens, each by group, then `order`.
 // Empty playlist -> the clock (the board never goes blank).
 const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) const {
   std::vector<const ScreenCfg *> cfgs;
   for (const ScreenCfg &c : probe.s.screens) cfgs.push_back(&c);
-  std::stable_sort(cfgs.begin(), cfgs.end(), [](const ScreenCfg *a, const ScreenCfg *b) { return a->order < b->order; });
+  std::stable_sort(cfgs.begin(), cfgs.end(), playlistBefore);
   std::vector<const ScreenDef *> list;
   for (int pass = 0; pass < 2; pass++)
     for (const ScreenCfg *c : cfgs) {
@@ -73,7 +79,7 @@ const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) 
     const ScreenCfg *ac = probe.s.screen(after->id);
     if (ac)
       for (const ScreenDef *d : list)
-        if (probe.s.screen(d->id)->order > ac->order) return d;
+        if (playlistBefore(ac, probe.s.screen(d->id))) return d;
   }
   return list[0];
 }
