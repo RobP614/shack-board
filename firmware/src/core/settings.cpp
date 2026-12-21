@@ -771,7 +771,7 @@ void SettingsStore::rebuild() {
   }
   s.chime = al["chime"] | true;
   s.volume = al["volume"] | 50;
-  s.chimeCalling = al["chimeCalling"] | true;
+  s.chimeCalling = al["chimeCalling"] | false;
   s.chimeWatch = al["chimeWatch"] | true;
   s.chimeNet = al["chimeNet"] | true;
   s.chimeSevere = al["chimeSevere"] | true;

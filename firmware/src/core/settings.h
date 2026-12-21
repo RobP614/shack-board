@@ -77,7 +77,7 @@ struct Settings {
   // alerts: chimes (the speaker work is a later step; these are read when it exists)
   bool chime = true;
   int volume = 50;   // 0-100
-  bool chimeCalling = true, chimeWatch = true, chimeNet = true, chimeSevere = true, chimeMilestone = true;
+  bool chimeCalling = false, chimeWatch = true, chimeNet = true, chimeSevere = true, chimeMilestone = true;
   // alerts.silentStart..silentEnd (local, may cross midnight; start == end = never): no chimes. Screens are not affected.
   int silentStartMin = 22 * 60, silentEndMin = 7 * 60;
   // logbook: the board counts on its own (source "manual"); WSJT-X-logged QSOs are added on top of startTotal

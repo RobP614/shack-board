@@ -238,7 +238,10 @@ time it had already had (same page).
   Enable TX goes off. Frequency + mode word, pages FT8 / 20M every 4 s. Banner full red while transmitting, steady
   35 % red while receiving between transmissions (both pages); while transmitting, page 1's banner pulses for the
   first 10 s of a transmit session (a new session after 60 s without transmitting).
-- `decode_call` (CALLING YOU): available for 10 s (its dwell) after a calling event. `logged`: 6 s after QSO Logged.
+- `decode_call` (CALLING YOU): available for 10 s (its dwell) after a calling event. A decode addressed to him raises
+  no calling event while any WSJT-X is transmitting or one stopped less than 3 min ago (`WSJTX_CALLING_QUIET_MS`,
+  owner decision 2026-12-20: he is at the radio and sees the caller in WSJT-X); the decode is still listed.
+  `logged`: 6 s after QSO Logged.
   Both have `preemptsHold = true`: when one becomes available while ON AIR holds, it runs over ON AIR for its dwell,
   then ON AIR comes back if still on the air (rotation step 1). `severe` also has `preemptsHold` (a warning never
   waits behind a long CQ run); space weather and the Phase 4 alerts (`pota_watch`, `dx_watch`, `net_soon`,

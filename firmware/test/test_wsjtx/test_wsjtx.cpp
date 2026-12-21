@@ -596,6 +596,31 @@ static void test_state_activity_and_tx() {
   TEST_ASSERT_EQUAL(WSJTX_CLIENTS, used);
 }
 
+// CALLING YOU stays away while he operates: any WSJT-X transmitting, or one that stopped less than 3 min ago.
+static void test_calling_quiet_after_transmit() {
+  const Settings s = settingsWith(nullptr);
+  WsjtxState st;
+  feed(st, statusPkt("WSJT-X", 14074000, "FT8", false), 1000, s);
+  feed(st, statusPkt("WSJT-X", 14074000, "FT8", true), 15000, s);   // calls CQ
+  feed(st, decodePkt("W2MXL K9ABC EN52", -7), 16000, s);             // a decode while transmitting
+  TEST_ASSERT_EQUAL_UINT32(0, st.callingSeq);
+  feed(st, statusPkt("WSJT-X", 14074000, "FT8", false, "", false), 27600, s);   // stops, Enable TX off
+  feed(st, decodePkt("W2MXL N4ABC EM73", -9), 29500, s);
+  feed(st, decodePkt("W2MXL VE3XYZ FN03", -9), 27600 + WSJTX_CALLING_QUIET_MS - 1, s);
+  TEST_ASSERT_EQUAL_UINT32(0, st.callingSeq);
+  TEST_ASSERT_EQUAL(DecodeClass::Me, st.decode(st.decodeCount() - 1).cls);   // still listed (yellow) in decodes
+  feed(st, decodePkt("W2MXL W9XYZ EN61", -9), 27600 + WSJTX_CALLING_QUIET_MS, s);   // 3 min after: alerts
+  TEST_ASSERT_EQUAL_UINT32(1, st.callingSeq);
+  TEST_ASSERT_EQUAL_STRING("W9XYZ", st.callingCall);
+  // a second rig transmitting blocks it too, whichever rig decoded the call
+  feed(st, statusPkt("RIG2", 7074000, "FT8", true), 300000, s);
+  feed(st, decodePkt("W2MXL K1ABC FN42", -9), 301000, s);
+  TEST_ASSERT_EQUAL_UINT32(1, st.callingSeq);
+  // a rig that went silent mid-transmit (no Close) counts as stopped at its last packet
+  feed(st, decodePkt("W2MXL K1ABC FN42", -9), 300000 + WSJTX_CALLING_QUIET_MS, s);
+  TEST_ASSERT_EQUAL_UINT32(2, st.callingSeq);
+}
+
 static void test_state_decodes_and_events() {
   const Settings s = settingsWith(nullptr);
   WsjtxState st;
@@ -746,6 +771,7 @@ int main() {
   RUN_TEST(test_bands_and_mhz);
   RUN_TEST(test_state_activity_and_tx);
   RUN_TEST(test_state_decodes_and_events);
+  RUN_TEST(test_calling_quiet_after_transmit);
   RUN_TEST(test_status_json);
   RUN_TEST(test_wsjtx_settings);
   return UNITY_END();

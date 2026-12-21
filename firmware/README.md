@@ -57,7 +57,7 @@ python3 firmware/tools/wsjtx_capture.py --show --read FILE   # decode a capture
 ```
 
 The fake sends Heartbeat / Status / Decode / QSO Logged / Close as WSJT-X 2.7 does: RX, a CQ (ON AIR), K9ABC answers
-(CALLING YOU), report, RR73, 73 + QSO Logged (LOGGED), then Close. The setup page's WSJT-X tab shows what the board
+(no CALLING YOU: he transmitted in the last 3 min), report, RR73, 73 + QSO Logged (LOGGED), then Close. The setup page's WSJT-X tab shows what the board
 hears. Captures go in `firmware/test/captures/*.jsonl`; `python3 firmware/tools/gen_wsjtx_captures.py` turns them
 into `test/gen/wsjtx_captures.h` and `test_wsjtx` then requires each one to parse (`--construct` rewrites
 `constructed.jsonl`, the datagrams built from NetworkMessage.hpp). **Still needed: a real capture from Rob's PC.**
@@ -288,8 +288,9 @@ datagrams built from it.
 3. **JTAlert / GridTracker** keep working when they listen on 224.0.0.1:2237 too.
 4. **On the air**: ON AIR comes up with the first transmission (frequency, FT8 / band pages), the banner pulses for
    10 s, and it holds for the whole QSO: bright red while transmitting, 35 % red while receiving between
-   transmissions. A station answering shows CALLING YOU for 10 s; logging the QSO shows LOGGED for 6 s; both
-   interrupt ON AIR, which comes back while Enable TX stays on. After Halt Tx (or Enable TX off) the rotation
+   transmissions. A station answering does not bring up CALLING YOU (he transmitted in the last 3 min); logging the
+   QSO shows LOGGED for 6 s over ON AIR, which comes back while Enable TX stays on. A station calling him when no
+   WSJT-X has transmitted for 3 min shows CALLING YOU for 10 s (chime off by default, `alerts.chimeCalling`). After Halt Tx (or Enable TX off) the rotation
    resumes within 35 s (at once for Enable TX off). The decodes screen joins the rotation while WSJT-X runs.
    **Ask Dad whether the hold feels right**: the 35 % receive banner readable but clearly "not transmitting", and
    ON AIR not lingering too long after a QSO (`WSJTX_ONAIR_HOLD_MS` = 35 s in `core/wsjtx.h`).

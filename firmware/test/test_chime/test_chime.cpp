@@ -104,7 +104,9 @@ static Settings settingsFrom(const char *json) {
 
 static void test_allowed_flags() {
   SettingsStore st;
-  for (ChimeKind k : kAll) TEST_ASSERT_TRUE(chimeAllowed(k, st.get()));   // all on by default
+  for (ChimeKind k : kAll) TEST_ASSERT_EQUAL(k != ChimeKind::Calling, chimeAllowed(k, st.get()));   // on by default
+  TEST_ASSERT_TRUE(st.post("{\"alerts\":{\"chimeCalling\":true}}", 34).ok);                      // but CALLING YOU
+  for (ChimeKind k : kAll) TEST_ASSERT_TRUE(chimeAllowed(k, st.get()));
   const Settings off = settingsFrom("{\"alerts\":{\"chime\":false}}");
   for (ChimeKind k : kAll) TEST_ASSERT_EQUAL(k == ChimeKind::Test, chimeAllowed(k, off));
   struct { const char *key; ChimeKind k; } flags[] = {{"chimeCalling", ChimeKind::Calling},
@@ -114,7 +116,7 @@ static void test_allowed_flags() {
                                                       {"chimeMilestone", ChimeKind::Milestone}};
   for (auto &f : flags) {
     char json[80];
-    snprintf(json, sizeof json, "{\"alerts\":{\"%s\":false}}", f.key);
+    snprintf(json, sizeof json, "{\"alerts\":{\"chimeCalling\":true,\"%s\":false}}", f.key);
     const Settings s = settingsFrom(json);
     for (ChimeKind k : kAll) TEST_ASSERT_EQUAL_MESSAGE(k != f.k, chimeAllowed(k, s), f.key);
   }
@@ -157,6 +159,7 @@ static void test_request() {
   playedVol.clear();
   playerBusy = false;
   SettingsStore st;
+  TEST_ASSERT_TRUE(st.post("{\"alerts\":{\"chimeCalling\":true}}", 34).ok);   // off when new
   TEST_ASSERT_FALSE(chimeRequest(ChimeKind::Calling, 1000));   // unbound: no-op
   chimeBind(&st, fakePlayer);
   TEST_ASSERT_TRUE(chimeRequest(ChimeKind::Calling, 1000));

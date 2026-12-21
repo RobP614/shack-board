@@ -628,8 +628,10 @@ void WsjtxState::onDecode(int ci, const WsjtxDecode &d, uint32_t nowMs, const Se
   r.lowConfidence = d.lowConfidence;
   addDecodeRow(r);
   // CALLING YOU: a decode addressed to him, from a station he is not already working (WSJT-X's DX call), not a
-  // doubtful or played-back decode, and not the same station again within 2 minutes.
+  // doubtful or played-back decode, not the same station again within 2 minutes, and not while he is operating (any
+  // WSJT-X transmitting now or within the last 3 minutes; the decode list in WSJT-X shows the caller).
   if (!addressed || d.lowConfidence || d.offAir || !*r.msg.from || sameStation(r.msg.from, c.st.dxCall)) return;
+  if (transmittedWithin(nowMs, WSJTX_CALLING_QUIET_MS)) return;
   for (const Alerted &a : alerted_)
     if (a.call[0] && nowMs - a.ms < WSJTX_REALERT_MS && sameStation(a.call, r.msg.from)) return;
   Alerted &a = alerted_[nextAlert_];
@@ -683,6 +685,12 @@ const WsjtxClient *WsjtxState::current(uint32_t nowMs) const {
     }
   }
   return best;
+}
+
+bool WsjtxState::transmittedWithin(uint32_t nowMs, uint32_t ms) const {
+  for (const WsjtxClient &o : clients)   // a client that went silent mid-transmit counts as stopped at its last packet
+    if (o.used && o.haveStatus && o.st.transmitting && nowMs - o.lastMs < ms) return true;
+  return anyTx_ && nowMs - lastTxEndMs_ < ms;
 }
 
 bool WsjtxState::transmitting(uint32_t nowMs) const {

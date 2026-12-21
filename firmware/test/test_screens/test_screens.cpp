@@ -1162,7 +1162,8 @@ static void test_rotation_onair_holds_and_resumes() {
   TEST_ASSERT_TRUE(strcmp(g.at(100000).def->id, "onair") != 0);
 }
 
-// LOGGED and CALLING YOU interrupt a holding ON AIR for their dwell; ON AIR comes back while the QSO goes on.
+// LOGGED interrupts a holding ON AIR for its dwell; ON AIR comes back while the QSO goes on. A station calling him
+// while he operates brings no CALLING YOU (he transmitted in the last 3 min).
 static void test_rotation_alerts_preempt_onair_hold() {
   Rig g;
   g.at(0);
@@ -1172,15 +1173,13 @@ static void test_rotation_alerts_preempt_onair_hold() {
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false), 17600);   // receive slot, Enable TX on: holds
   TEST_ASSERT_EQUAL_STRING("onair", g.at(17600).def->id);
   TEST_ASSERT_EQUAL_STRING("onair", g.at(29000).def->id);
-  // K9ABC answers: CALLING YOU for its 10 s, over the hold and over his next transmission
+  // K9ABC answers his CQ: no CALLING YOU, ON AIR stays
   g.wsjtx(decodePkt("W2MXL K9ABC EN52", -7), 29500);
-  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(29500).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(29500).def->id);
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true, "K9ABC"), 30000);
-  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(30000).def->id);
-  TEST_ASSERT_EQUAL_STRING("decode_call", g.at(39499).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(30000).def->id);
   ScreenPick p = g.at(39500);
   TEST_ASSERT_EQUAL_STRING("onair", p.def->id);
-  TEST_ASSERT_EQUAL(0, p.page);   // back from page 1
   // the QSO completes: LOGGED for its 6 s during the receive slot, then ON AIR again (Enable TX still on)
   g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "K9ABC"), 42600);
   g.wsjtx(loggedPkt("K9ABC"), 44000);

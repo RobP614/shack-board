@@ -876,7 +876,8 @@ static void test_p4_defaults() {
   TEST_ASSERT_TRUE(s.ownContests.empty());
   TEST_ASSERT_TRUE(s.chime);
   TEST_ASSERT_EQUAL(50, s.volume);
-  TEST_ASSERT_TRUE(s.chimeCalling && s.chimeWatch && s.chimeNet && s.chimeSevere && s.chimeMilestone);
+  TEST_ASSERT_FALSE(s.chimeCalling);   // off when new (2026-12-20)
+  TEST_ASSERT_TRUE(s.chimeWatch && s.chimeNet && s.chimeSevere && s.chimeMilestone);
   JsonDocument d = parse(SettingsStore().toJson(SettingsJson::File));
   for (const char *p : {"logbook", "spots", "nets", "contests"}) TEST_ASSERT_TRUE_MESSAGE(d[p].is<JsonObject>(), p);
   TEST_ASSERT_TRUE(d["nets"]["list"].is<JsonArray>());

@@ -34,6 +34,9 @@ constexpr uint32_t WSJTX_ONAIR_HOLD_MS = 35000;       // ON AIR holds through re
                                                       // the last transmit ended less than this ago (one FT8 RX slot
                                                       // plus a skipped one; 2026-12-08 owner decision)
 constexpr uint32_t WSJTX_REALERT_MS = 120000;         // the same station calling again within this: no new alert
+constexpr uint32_t WSJTX_CALLING_QUIET_MS = 180000;   // no CALLING YOU while any WSJT-X is transmitting or one
+                                                      // transmitted less than this ago: he is at the radio and sees
+                                                      // the caller there (2026-12-20 owner decision)
 constexpr int WSJTX_DECODES = 40;                     // decode ring buffer
 constexpr int WSJTX_CLIENTS = 4;                      // WSJT-X instances tracked at once (one per rig)
 
@@ -219,6 +222,8 @@ class WsjtxState {
   // else the most recent Status. nullptr = none active.
   const WsjtxClient *current(uint32_t nowMs) const;
   bool transmitting(uint32_t nowMs) const;
+  // Any client transmitting now, or one stopped transmitting less than `ms` ago (blocks CALLING YOU).
+  bool transmittedWithin(uint32_t nowMs, uint32_t ms) const;
   // In a QSO (what holds ON AIR): the current client is transmitting (even with Enable TX off, e.g. Tune), or it has
   // Enable TX on and its last transmission ended less than WSJTX_ONAIR_HOLD_MS ago (receiving between its slots).
   bool onAir(uint32_t nowMs) const;
