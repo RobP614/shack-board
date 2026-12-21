@@ -82,9 +82,9 @@
     <caption><span class="tabnum"></span> The screens, by kind</caption>
     <thead><tr><th style="width:1.25in">Kind</th><th style="width:2.1in">When it shows</th><th>Screens</th></tr></thead>
     <tbody>
-      <tr><td><b>Regular screens</b></td><td>Always in the rotation, in the order you choose.</td><td>Clock · Weather now · Forecast · Sun and moon · Night sky · Band conditions · Next net · Next contest (off until you turn it on) · Logbook total · My own messages (while you have entered some) · License anniversary (on the anniversary only)</td></tr>
-      <tr><td><b>Live screens</b></td><td>Join the rotation only while they have current data to show.</td><td>FT8 decodes (while WSJT-X runs) · Parks on the Air spots · DX cluster spots</td></tr>
-      <tr><td><b>Alert screens</b></td><td>Interrupt the rotation when an event occurs. During quiet hours the clock is shown alone (<a class="xref" href="#sec-quiet"></a>).</td><td>ON AIR · Calling you · QSO logged · Severe weather alert · Space weather alert · Watched DX station or country · Watched POTA park or station · Net starting soon · Logbook milestone</td></tr>
+      <tr><td><b>Regular screens</b></td><td>In the rotation, in the order you choose, whenever they have something to show. Severe weather alert, Space weather alert and License anniversary also interrupt once when there is something new.</td><td>Clock · Weather now · Forecast · Sun and moon · Night sky · Severe weather alert · Band conditions · Space weather alert · My station today (while WSJT-X has something to show) · Next net · Next contest (off until you turn it on) · Logbook total · My own messages (while you have entered some) · License anniversary (on the anniversary only)</td></tr>
+      <tr><td><b>Live screens</b></td><td>Join the rotation only while they have current data to show.</td><td>FT8 decodes (while WSJT-X runs) · Parks on the Air spots (off when the board is new) · DX cluster spots (off when the board is new)</td></tr>
+      <tr><td><b>Alert screens</b></td><td>Interrupt the rotation when an event occurs, at any hour.</td><td>ON AIR · Calling you · QSO logged · Watched DX station or country · Watched POTA park or station · Net starting soon · Logbook milestone</td></tr>
     </tbody>
   </table>
   <p>Every regular and live screen is described in <a class="xref" href="#ch-reading"></a>. The alerts and chimes are described in <a class="xref" href="#ch-alerts"></a>.</p>
@@ -471,14 +471,14 @@
   <div class="with-fig">
     <div>
       <ol class="steps cont">
-        <li>Leave <span class="ui wrap">Severe weather alerts</span> <span class="c">1</span> On to see National Weather Service warnings, watches and advisories for your location. They cover the United States only.</li>
-        <li>Set <span class="ui wrap">Clear enough for astrophotography</span> <span class="c">2</span>. The Night sky screen shows <span class="led">IMAGING GO</span> when tonight's forecast cloud cover, during full darkness, is at or below this percentage. The supplied value is 30. Lower it to require clearer skies.</li>
+        <li>Leave <span class="ui wrap">Severe weather alerts</span> On to see National Weather Service notices for your location. They cover the United States only. Under <span class="ui wrap">Weather notices to show</span> <span class="c">1</span>, choose <span class="ui wrap">Warnings only</span>, <span class="ui wrap">Warnings and watches</span> or <span class="ui wrap">All notices</span> (as supplied). Only warnings and watches interrupt the other screens (<a class="xref near" href="#scr-severe"></a>).</li>
+        <li>Set <span class="ui wrap">Clear enough for astrophotography</span> <span class="c">2</span>. An hour counts as clear when its forecast cloud cover is at or below this percentage. The Night sky screen shows <span class="led">IMAGING GO</span>, and the longest run of clear hours in tonight's full darkness, such as <span class="led">CLEAR 23-03</span>, when at least one hour is clear. The supplied value is 15. Lower it to require clearer skies.</li>
         <li>Tap <span class="ui">Save</span> <span class="c">3</span>.</li>
       </ol>
     </div>
     <figure id="fig-location-wx" class="shot">
-      <img src="img/shots/location-weather.png" alt="Location tab: severe weather alerts and the imaging threshold">
-      <figcaption><span class="fignum"></span> The foot of the <span class="ui">Location</span> tab.</figcaption>
+      <img src="img/shots/location-weather.png" alt="Location tab: weather notices and the imaging threshold">
+      <figcaption><span class="fignum"></span> The foot of the <span class="ui">Location</span> tab, from <span class="ui wrap">Weather notices to show</span>.</figcaption>
     </figure>
   </div>
 
@@ -555,14 +555,14 @@
     </figure>
   </div>
 
-  <h3>Choose what the board points out</h3>
+  <h3 id="sec-watch-calls" data-label="Choose what the board points out">Choose what the board points out</h3>
   <p>The FT8 decodes screen always shows stations calling CQ, in green, and stations calling you, in yellow. It can also show stations on your watch lists, in purple. Under <span class="ui wrap">What to point out</span> on the <span class="ui">WSJT-X</span> tab:</p>
   <div class="with-fig">
     <div>
       <ol class="legend">
         <li><span class="ui wrap">Also alert me for this call</span>. A second call sign that the board treats as yours, such as a club or special-event call you operate. A message to it raises the Calling you alert, as your own call does. Leave it empty otherwise.</li>
-        <li><span class="ui wrap">Stations to watch for</span>. Up to 20 call signs. Tap <span class="ui wrap">+ Add a call sign</span> for each. The same list also raises the Watched DX alert when one of these stations is spotted on the DX cluster.</li>
-        <li><span class="ui wrap">Countries to watch for (call prefixes)</span>. Up to 20 prefixes, such as JA or VP8. Any decode from a call that begins this way is shown in purple.</li>
+        <li><span class="ui wrap">Stations to watch</span>. Up to 30 call signs. Tap <span class="ui wrap">+ Add a call sign</span> for each. This one list serves three purposes. Decodes from these stations are shown in purple on the FT8 decodes screen. With DX spots on, a DX cluster spot of one of them raises the Watched DX alert. With Parks on the Air spots on, a POTA spot of one of them raises the Watched POTA alert. A call sign matches with or without a suffix such as /P and with or without a prefix such as VE3/.</li>
+        <li><span class="ui wrap">Countries to watch for (call prefixes)</span>. Up to 20 prefixes, such as JA or VP8. Any decode from a call that begins this way is shown in purple. This list applies to decodes only. Spots use <span class="ui wrap">DX countries to watch for (call prefixes)</span> on the <span class="ui">Spots</span> tab.</li>
       </ol>
       <p>Below these, <span class="ui wrap">Grid squares to watch for</span> takes up to 20 grid fields (two letters, such as IL) or squares (four characters, such as IL18).</p>
       <p>Tap <span class="ui">Save</span> after you change the lists.</p>
@@ -597,14 +597,14 @@
 
   <!-- ............................................................ 3.10 -->
   <h2 id="sec-spots">Choose spots and watch lists</h2>
-  <p>As supplied, POTA and DX cluster spots are on for 40 through 10 meters, in every mode. On the <span class="ui">Spots</span> tab you limit spots to the bands and modes you use, and you list the parks, stations and countries that should raise an alert.</p>
+  <p>As supplied, POTA and DX cluster spots are off. On the <span class="ui">Spots</span> tab you turn them on, limit them to the bands and modes you use, and list the parks and countries that should raise an alert. The call signs to watch for are entered on the <span class="ui">WSJT-X</span> tab (<a class="xref near" href="#sec-watch-calls"></a>).</p>
   <div class="with-fig">
     <div>
       <h4>What to show</h4>
       <ol class="legend">
-        <li><span class="ui wrap">Parks on the Air spots</span>. Off removes the POTA screens.</li>
-        <li><span class="ui wrap">DX spots</span>. Off removes the DX screens.</li>
-        <li><span class="ui wrap">Bands to show</span>. Tap a band to turn it on (amber) or off (black). Turn off the bands your antenna does not cover. The choice applies to POTA and DX spots alike.</li>
+        <li><span class="ui wrap">Parks on the Air spots</span>. Off as supplied. On requests POTA spots and adds the Parks on the Air spots screen.</li>
+        <li><span class="ui wrap">DX spots</span>. Off as supplied. On requests the newest spots posted to the DX cluster and adds the DX cluster spots screen. The screen shows the most recent spots, whoever the station and the spotter are. The board does not choose rare or distant stations.</li>
+        <li><span class="ui wrap">Bands to show</span>. The bands as supplied are 40 through 10 meters. Tap a band to turn it on (amber) or off (black). Turn off the bands your antenna does not cover. The choice applies to POTA and DX spots alike.</li>
       </ol>
       <p>Below the bands, <span class="ui wrap">Modes to show</span> works the same way with <span class="ui">CW</span>, <span class="ui wrap">Voice (SSB)</span> and <span class="ui wrap">Digital (FT8 and others)</span>. If you turn off every band or every mode, no spots are shown.</p>
       <p><span class="ui wrap">Forget spots after (minutes)</span> sets how long a spot stays on the board: 15 minutes unless you change it. <span class="ui wrap">Hide automatic (skimmer) POTA spots</span> leaves out POTA spots made by automatic receivers.</p>
@@ -617,14 +617,14 @@
   <div class="with-fig">
     <div>
       <h4>What to point out</h4>
-      <p>A spot that matches one of these lists interrupts the rotation with an alert screen marked with a star, and sounds a chime. See <a class="xref" href="#ch-alerts"></a>.</p>
+      <p>A spot that matches one of these lists, or a call sign on the <span class="ui wrap">Stations to watch</span> list on the <span class="ui">WSJT-X</span> tab, interrupts the rotation with an alert screen marked with a star, and sounds a chime. See <a class="xref" href="#ch-alerts"></a>.</p>
       <ol class="legend">
-        <li><span class="ui wrap">Parks and stations to watch (POTA)</span>. An activator's call sign, or a park number written like US-1234.</li>
-        <li><span class="ui wrap">DX stations to watch for</span>. Call signs. The stations on the <span class="ui">WSJT-X</span> tab's watch list are watched here too. They do not need to be entered again.</li>
-        <li><span class="ui wrap">DX countries to watch for (call prefixes)</span>. The start of a call sign, such as JA or VP8.</li>
+        <li><span class="ui wrap">Parks to watch (POTA)</span>. Park numbers written like US-1234. A spot from one of these parks raises the Watched POTA alert.</li>
+        <li><span class="ui wrap">DX countries to watch for (call prefixes)</span>. The start of a call sign, such as JA or VP8. A DX cluster spot from a call that begins this way raises the Watched DX alert.</li>
+        <li>The note under the lists. Call signs to watch for, in spots and in WSJT-X decodes, are one list: <span class="ui wrap">Stations to watch</span> on the <span class="ui">WSJT-X</span> tab.</li>
         <li><span class="ui">Save</span>.</li>
       </ol>
-      <p>Each list holds up to 20 entries. Tap the amber <span class="ui">+ Add</span> button under a list for a new box, and <span class="ui">Remove</span> to delete an entry.</p>
+      <p>Each of these lists holds up to 20 entries. Tap the amber <span class="ui">+ Add</span> button under a list for a new box, and <span class="ui">Remove</span> to delete an entry.</p>
     </div>
     <figure id="fig-spots-watch" class="shot">
       <img src="img/shots/spots-watch.png" alt="Spots tab: what to point out">
@@ -690,12 +690,12 @@
 
   <h2 id="sec-rotation">How the rotation works</h2>
   <ul>
-    <li><b>Order.</b> The board shows its screens in the order listed on the <span class="ui">Screens</span> tab of the setup page, then starts again. To change the order, follow <a class="xref" href="#sec-task-screens"></a>.</li>
+    <li><b>Order.</b> The board shows its screens in the order listed on the <span class="ui">Screens</span> tab, then starts again. The tab lists the screens in five groups, and the rotation goes through the groups in the order shown (<a class="xref near" href="#tab-screens"></a>). To change the order within a group, follow <a class="xref" href="#sec-task-screens"></a>.</li>
     <li><b>Time on screen.</b> Each screen stays for its own number of seconds: 20 for the Clock and 8 for the others, unless you change them.</li>
     <li><b>Views.</b> A screen with two views shows each for half of its time, and never for less than 4 seconds. A screen set to 8 seconds shows view one for 4 seconds and view two for 4 seconds.</li>
     <li><b>Skipping.</b> A screen leaves the rotation when it has nothing current to show, and returns without action from you when it does. The board does not show data that is older than the limits in <a class="xref near" href="#tab-fresh"></a>.</li>
-    <li><b>Alerts.</b> An alert screen interrupts the screen that is showing. The interrupted screen then resumes with the time it had left.</li>
-    <li><b>Quiet hours.</b> Between the two times set on the <span class="ui">Display</span> tab, the board shows the Clock alone, at night brightness. See <a class="xref" href="#sec-quiet"></a>.</li>
+    <li><b>Alerts.</b> An alert screen interrupts the screen that is showing. The interrupted screen then resumes with the time it had left. Severe weather alert, Space weather alert and License anniversary are regular screens that interrupt in the same way, once, when there is something new (<a class="xref" href="#sec-alert-rules"></a>).</li>
+    <li><b>Day and night.</b> The rotation is the same all night as by day. The panel dims after sunset (<a class="xref" href="#sec-bright"></a>), and the chimes stop during the silent hours (<a class="xref" href="#sec-silent"></a>).</li>
     <li><b>Pinning.</b> Pressing the <b>BOOT</b> button twice quickly keeps the screen that is showing on the panel for up to 1 hour. See <a class="xref" href="#sec-task-pin"></a>.</li>
     <li><b>If every screen is skipped,</b> the board shows the Clock.</li>
   </ul>
@@ -714,25 +714,23 @@
   </table>
   <p>The panel does not mark data as old. To see the age of each kind of data, read the status line on the setup page. See <a class="xref" href="#sec-tour"></a>.</p>
 
-  <h2 id="sec-quiet">Quiet hours</h2>
-  <p>Quiet hours are the period from <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, in the time zone set on the <span class="ui">Station</span> tab. As supplied they run from 10:00 PM to 7:00 AM. The period may cross midnight. If the two times are the same, there are no quiet hours. The board has no quiet hours while its clock is not set. During quiet hours:</p>
+  <h2 id="sec-bright">Brightness at night</h2>
+  <p>The panel's brightness follows the sun at the board's location. The location is the one on the <span class="ui">Location</span> tab or, when that is empty, the middle of the grid square on the <span class="ui">Station</span> tab.</p>
   <ul>
-    <li>The panel is at <span class="ui wrap">Night brightness</span>.</li>
-    <li>The panel shows the Clock screen alone, even when the Clock is switched off on the <span class="ui">Screens</span> tab. The regular and live screens are not shown.</li>
-    <li>Alert screens follow <span class="ui wrap">Alerts during quiet hours</span>, as set out in <a class="xref near" href="#tab-quiet"></a>. An alert screen that is shown during quiet hours appears when its event starts. It does not return in later passes, as it does by day (<a class="xref" href="#sec-alert-rules"></a>).</li>
-    <li>The License anniversary screen waits until quiet hours end (<a class="xref short" href="#scr-anniv"></a>).</li>
-    <li>A screen that was pinned with the <b>BOOT</b> button is released when quiet hours start, unless it is the Clock (<a class="xref short" href="#sec-task-pin"></a>).</li>
+    <li>While the sun is up, the panel is at <span class="ui wrap">Daytime brightness</span>.</li>
+    <li>After sunset the panel fades down to <span class="ui wrap">Night brightness</span>. It reaches that level at the end of civil twilight, when the sun is 6 degrees below the horizon, which is about 30 minutes after sunset.</li>
+    <li>In the morning the panel fades back up, from the start of civil twilight to sunrise.</li>
+    <li>When no location is set (no grid square on the <span class="ui">Station</span> tab and no latitude and longitude on the <span class="ui">Location</span> tab), the panel is at night brightness from 6:00 PM to 6:00 AM, in the time zone set on the <span class="ui">Station</span> tab.</li>
   </ul>
-  <table id="tab-quiet">
-    <caption><span class="tabnum"></span> <span class="ui wrap">Alerts during quiet hours</span></caption>
-    <thead><tr><th style="width:1.7in">Choice</th><th>Alert screens</th><th style="width:1.9in">Chimes</th></tr></thead>
-    <tbody>
-      <tr><td><span class="ui wrap">Show them, no chime</span> (as supplied)</td><td>An alert screen comes up when the alert starts, at night brightness, and then the Clock returns. ON AIR stays up while you transmit, as by day.</td><td>None.</td></tr>
-      <tr><td><span class="ui wrap">Show them with a chime</span></td><td>The same.</td><td>The chimes that are switched on in the <span class="ui">Alerts</span> tab sound as by day.</td></tr>
-      <tr><td><span class="ui wrap">Do not show them</span></td><td>No alert screens, ON AIR included. Only the Clock is shown.</td><td>None.</td></tr>
-    </tbody>
-  </table>
-  <p>The <span class="ui wrap">Play chimes</span> switch on the <span class="ui">Alerts</span> tab still silences every chime. To change these settings, follow <a class="xref" href="#sec-task-bright"></a>.</p>
+  <p>All the screens that are switched on stay in the rotation at night. Night brightness cannot be set higher than daytime brightness. To change the two levels, follow <a class="xref" href="#sec-task-bright"></a>.</p>
+
+  <h2 id="sec-silent">Silent hours</h2>
+  <p>Silent hours are the period from <span class="ui wrap">Silent hours start</span> to <span class="ui wrap">Silent hours end</span> on the <span class="ui">Alerts</span> tab, in the time zone set on the <span class="ui">Station</span> tab. As supplied they run from 10:00 PM to 7:00 AM. The period may cross midnight. If the two times are the same, there are no silent hours and chimes can sound at any hour. The board has no silent hours while its clock is not set. During silent hours:</p>
+  <ul>
+    <li>No chime sounds, whichever chime switches are on. <span class="ui wrap">Test chime</span> and the <span class="ui">Test</span> button in the <span class="ui wrap">Chime volume</span> row still play.</li>
+    <li>Nothing else changes. The rotation continues, and alert screens come up as by day, at the brightness the board has at that hour.</li>
+  </ul>
+  <p>To change the times, follow <a class="xref" href="#sec-task-silent"></a>.</p>
 
   <h2 id="sec-colors">What the colors mean</h2>
   <table class="plain" id="tab-colors">
@@ -770,14 +768,15 @@
 
   <!-- ............................................................ regular screens -->
   <h2 id="sec-regular">Regular screens</h2>
-  <p>The headings below are the names used on the <span class="ui">Screens</span> tab. The screens appear here in the order the board shows them when new.</p>
+  <p>The headings below are the names used on the <span class="ui">Screens</span> tab. The screens are described here by kind. The order in which the board shows them is in <a class="xref near" href="#tab-screens"></a>.</p>
 
   <div class="scr" id="scr-clock" data-label="Clock">
-    <div class="panel-row"><figure><img src="img/board/clock.png" alt=""><div class="cap">Call sign on top (as supplied)</div></figure><figure><img src="img/board/clock_big.png" alt=""><div class="cap">Giant time</div></figure></div>
+    <div class="panel-row"><figure><img src="img/board/clock.png" alt=""><div class="cap">View 1: call sign on top (as supplied)</div></figure><figure><img src="img/board/clock_big.png" alt=""><div class="cap">View 1: giant time</div></figure><figure><img src="img/board/clock_p2.png" alt=""><div class="cap">View 2: the date</div></figure></div>
     <div>
       <h3>Clock</h3>
       <p>Your call sign, the time in large digits, and the other time below it. As supplied, the large digits are UTC and the smaller line is local time with its zone, <span class="led">EST</span> or <span class="led">EDT</span>.</p>
-      <p>Before the board has the time, the digits read <span class="led">--:--</span>.</p>
+      <p>View 2 shows the date. The top bar gives the local date, for example <span class="led">MON DEC 7</span>. Below it are the time and, in the bottom row, the other time. When the date in UTC differs from the local date, the bottom row gives the UTC date instead, for example <span class="led">DEC 8 UTC</span>. Each view is on the panel for half of the screen's <span class="ui">Seconds</span>.</p>
+      <p>Before the board has the time, the digits read <span class="led">--:--</span> and the screen has one view.</p>
       <p class="when"><b>Change it:</b> which time is large and 12- or 24-hour local time, on the <span class="ui">Station</span> tab; the layout and the <span class="ui wrap">Text color</span>, on the <span class="ui">Display</span> tab.</p>
     </div>
   </div>
@@ -787,16 +786,18 @@
     <div>
       <h3>Weather now</h3>
       <p>A picture of the present weather, the temperature, and one line below: the wind direction and speed in view 1, the relative humidity in view 2.</p>
+      <p>When the wind gusts at least 5 mph (or 5 km/h) above the steady wind, view 1 adds the gust speed, for example <span class="led">WNW 12 G20</span>. When the temperature the weather feels like differs from the temperature by 3 degrees or more, view 2 gives it in place of the humidity, for example <span class="led">FEELS 27</span>.</p>
       <p>The picture shows clear sky (a sun by day, a moon at night), partly cloudy, cloudy, fog, drizzle, rain, snow or thunderstorm.</p>
       <p class="when"><b>Needs:</b> a location. <b>Change it:</b> units, on the <span class="ui">Location</span> tab.</p>
     </div>
   </div>
 
   <div class="scr" id="scr-forecast" data-label="Forecast">
-    <div class="panel-row"><figure><img src="img/board/forecast.png" alt=""><div class="cap">Three days</div></figure></div>
+    <div class="panel-row"><figure><img src="img/board/forecast.png" alt=""><div class="cap">View 1: three days</div></figure><figure><img src="img/board/forecast_p2.png" alt=""><div class="cap">View 2: chance of rain</div></figure></div>
     <div>
       <h3>Forecast</h3>
-      <p>Today and the next two days, one row each: the day, a weather picture, the high in white and the low in blue-green.</p>
+      <p>View 1: today and the next two days, one row each: the day, a weather picture, the high in white and the low in blue-green.</p>
+      <p>View 2: the same three days, each with a rain picture (a snow picture on a day with snow) and the chance of precipitation as a percentage. The screen has this view only when the weather data includes the chance of precipitation.</p>
       <p class="when"><b>Needs:</b> a location.</p>
     </div>
   </div>
@@ -812,12 +813,12 @@
   </div>
 
   <div class="scr" id="scr-night" data-label="Night sky">
-    <div class="panel-row"><figure><img src="img/board/night_sky.png" alt=""><div class="cap">View 1: cloud and darkness</div></figure><figure><img src="img/board/night_sky_p2.png" alt=""><div class="cap">View 2: moon and aurora</div></figure></div>
+    <div class="panel-row"><figure><img src="img/board/night_sky.png" alt=""><div class="cap">View 1: clear hours and darkness</div></figure><figure><img src="img/board/night_sky_p2.png" alt=""><div class="cap">View 2: moon and aurora</div></figure></div>
     <div>
       <h3>Night sky</h3>
-      <p>The top bar states whether tonight is suitable for astrophotography: <span class="led">IMAGING GO</span> in green when the forecast cloud during full darkness is at or below your limit, <span class="led">NO IMAGING</span> in red when it is above, and <span class="led">IMAGING ?</span> in grey when the board has no cloud forecast.</p>
-      <p>View 1: <span class="led">CLOUD</span> is the forecast cloud cover averaged over the hours of full darkness. <span class="led">DARK</span> is the time full (astronomical) darkness begins. During the night that row reads <span class="led">DARK TIL</span> or <span class="led">UNTIL</span> and the time darkness ends.</p>
-      <p>View 2: how much of the moon is lit, and the chance of aurora estimated from the Kp index: <span class="led">NO AURORA</span>, <span class="led">AURORA LOW</span>, <span class="led">AURORA MED</span> or <span class="led">AURORA HI</span>.</p>
+      <p>The top bar of view 1 states whether tonight is suitable for astrophotography. An hour counts as clear when its forecast cloud cover is at or below your limit, <span class="ui wrap">Clear enough for astrophotography</span>. The bar reads <span class="led">IMAGING GO</span> in green when at least one hour of the full darkness still to come is clear, <span class="led">NO IMAGING</span> in red when none is, and <span class="led">IMAGING ?</span> in grey when the board has no cloud forecast.</p>
+      <p>View 1, middle row: the longest run of clear hours tonight, as local times on the 24-hour clock, for example <span class="led">CLEAR 23-03</span> for 11:00 PM to 3:00 AM. When no hour is clear, the row reads <span class="led">TOO CLOUDY</span>. If the forecast has no hourly values for the dark hours, the row gives the average cloud instead, such as <span class="led">CLOUD 13%</span>. The bottom row, <span class="led">DARK</span>, is the time full (astronomical) darkness begins. During the night it reads <span class="led">DARK TIL</span> or <span class="led">UNTIL</span> and the time darkness ends.</p>
+      <p>View 2: the top bar gives how much of the moon is lit, for example <span class="led">MOON 27%</span>. The middle row gives the moonrise or moonset in the dark hours still to come: <span class="led">SETS 9:14P</span> or <span class="led">RISE 10:28P</span>. When the moon neither rises nor sets in that time, the row reads <span class="led">STAYS UP</span> or <span class="led">STAYS DOWN</span>. After the darkness is over, or when there is none, the row covers the next 12 hours. The bottom row gives the chance of aurora, estimated from the Kp index: <span class="led">NO AURORA</span>, <span class="led">AURORA LOW</span>, <span class="led">AURORA MED</span> or <span class="led">AURORA HI</span>.</p>
       <p class="when"><b>Needs:</b> a location, and the clock set. <b>Change it:</b> the cloud limit, <span class="ui wrap">Clear enough for astrophotography</span>, on the <span class="ui">Location</span> tab.</p>
     </div>
   </div>
@@ -882,8 +883,22 @@
       <h3>License anniversary</h3>
       <p>The top bar gives <span class="led">SINCE</span> and the year you were first licensed. Below it are the number of years, with <span class="led">YEARS</span>, and the word <span class="led">LICENSED</span>.</p>
       <p>The screen is shown on the anniversary of the date set under <span class="ui wrap">Licensed since</span> on the <span class="ui">Station</span> tab, in a year when the number of years is a multiple of 5 and at least 50: 50, 55, 60 and so on. For a license first issued in 1969, the 60th anniversary is in 2029. A license date of 29 February is counted as 28 February in years that are not leap years.</p>
-      <p>On that day the screen first interrupts the rotation like an alert. It stays for its <span class="ui">Seconds</span> on the <span class="ui">Screens</span> tab, the bar pulses, and the chime for a logbook goal sounds if that chime is on. It then stays in the rotation, with a steady bar, until midnight. A restart of the board does not show it as an alert a second time. During quiet hours it waits until they end (<a class="xref" href="#sec-quiet"></a>).</p>
+      <p>On that day the screen first interrupts the rotation like an alert. It stays for its <span class="ui">Seconds</span> on the <span class="ui">Screens</span> tab, the bar pulses, and the chime for a logbook goal sounds if that chime is on. It then stays in the rotation, with a steady bar, until midnight. A restart of the board does not show it as an alert a second time.</p>
       <p class="when"><b>Change it:</b> <span class="ui wrap">Licensed since</span>, on the <span class="ui">Station</span> tab. <b>Turn it off:</b> set it to <span class="ui">Skipped</span> on the <span class="ui">Screens</span> tab.</p>
+    </div>
+  </div>
+
+  <div class="scr" id="scr-today" data-label="My station today">
+    <div class="panel-row"><figure><img src="img/board/today.png" alt=""><div class="cap">View 1: today</div></figure><figure><img src="img/board/today_p2.png" alt=""><div class="cap">View 2: the last 15 minutes</div></figure></div>
+    <div>
+      <h3>My station today</h3>
+      <p>Two views of figures that the board takes from WSJT-X. Nothing is sent off the board.</p>
+      <ul>
+        <li><b>View 1, <span class="led">TODAY</span>.</b> The number of contacts WSJT-X has logged since midnight, local time, followed by <span class="led">QSOS</span>, and the call sign of the last one, for example <span class="led">LAST K9ABC</span>. The count includes contacts that WSJT-X logs even when <span class="ui wrap">Add contacts WSJT-X logs</span> on the <span class="ui">Logbook</span> tab is off.</li>
+        <li><b>View 2, <span class="led">LAST 15 MIN</span>.</b> The number of different stations heard on the band WSJT-X is using in the last 15 minutes, followed by <span class="led">HEARD</span>, and the farthest of them that sent a grid square, for example <span class="led">FAR 6,759MI</span>. The distance is from your location to the center of that station's grid square, in miles or in kilometers (<span class="led">KM</span>) according to <span class="ui">Units</span> on the <span class="ui">Location</span> tab. When no station sent a grid square, or no location is set, the row gives the band, such as <span class="led">ON 20M</span>. A station is counted once however often it is heard. Your own call sign and doubtful decodes are not counted.</li>
+      </ul>
+      <p>A view that has nothing to show is left out. When neither view has anything, the screen is out of the rotation.</p>
+      <p class="when"><b>Needs:</b> WSJT-X running and heard by the board, with <span class="ui wrap">Show WSJT-X on the board</span> on. The list of stations heard starts empty each time the board restarts.</p>
     </div>
   </div>
 
@@ -898,7 +913,7 @@
       <p>Up to three stations heard in the last 90 seconds on the band WSJT-X is tuned to, each with its signal report:</p>
       <ul>
         <li><b>Yellow, with a pointer and a bar:</b> calling you.</li>
-        <li><b>Purple:</b> on one of your WSJT-X watch lists.</li>
+        <li><b>Purple:</b> on one of your WSJT-X watch lists: <span class="ui wrap">Stations to watch</span>, <span class="ui wrap">Countries to watch for (call prefixes)</span> or <span class="ui wrap">Grid squares to watch for</span>.</li>
         <li><b>Green:</b> calling CQ.</li>
       </ul>
       <p>Other stations are not listed. With <span class="ui wrap">Small-print decodes</span> on, the screen shows the last four messages in full, in very small letters, under a line giving the mode and band.</p>
@@ -912,7 +927,7 @@
       <h3>Parks on the Air spots</h3>
       <p>One recent POTA spot each time the screen appears. The top bar gives the state or province. View 1 gives the activator's call sign; view 2 gives the park number in green. Both give the frequency and mode.</p>
       <p>Each turn shows a different spot: watched spots first, then the newest. No spot repeats until every current spot has been shown.</p>
-      <p class="when"><b>Shows when:</b> there is a spot on your chosen bands and modes that is newer than <span class="ui wrap">Forget spots after (minutes)</span>.</p>
+      <p class="when"><b>Shows when:</b> <span class="ui wrap">Parks on the Air spots</span> is on (it is off when the board is new) and there is a spot on your chosen bands and modes that is newer than <span class="ui wrap">Forget spots after (minutes)</span>.</p>
     </div>
   </div>
 
@@ -920,8 +935,8 @@
     <div class="panel-row"><figure><img src="img/board/dx_spot.png" alt=""><div class="cap">View 1: who and where on the dial</div></figure><figure><img src="img/board/dx_spot_p2.png" alt=""><div class="cap">View 2: country and age</div></figure></div>
     <div>
       <h3>DX cluster spots</h3>
-      <p>One recent DX cluster spot. The top bar gives the band. View 1 gives the call sign, frequency and mode. View 2 gives the country and how long ago the station was spotted.</p>
-      <p class="when"><b>Shows when:</b> as for POTA spots.</p>
+      <p>One of the newest spots posted to the DX cluster, whoever the station and the spotter are. The board does not choose rare or distant stations. The top bar gives the band. View 1 gives the call sign, frequency and mode. View 2 gives the country and how long ago the station was spotted.</p>
+      <p class="when"><b>Shows when:</b> as for POTA spots, with <span class="ui wrap">DX spots</span> on.</p>
     </div>
   </div>
 
@@ -1000,22 +1015,23 @@
   <h2 id="sec-alert-rules">How alerts behave</h2>
   <ul>
     <li><b>An alert shows at once,</b> in place of the screen that was showing. When it ends, the interrupted screen resumes.</li>
-    <li><b>An alert returns while its cause lasts.</b> Until the cause ends, the alert screen takes the first place in each pass through the rotation. A weather warning, for example, returns once a cycle until it expires.</li>
+    <li><b>Net starting soon returns while its cause lasts.</b> Until the net has started, that alert screen takes the first place in each pass through the rotation. The other alert screens show once for their time.</li>
     <li><b>Two alerts at once</b> show one after the other, in the order of <a class="xref near" href="#tab-alerts"></a>.</li>
-    <li><b>ON AIR holds the panel</b> for the whole of a QSO. Calling you, QSO logged and severe weather alerts still interrupt it. The other alerts wait until the QSO ends, and show then if they are still current.</li>
-    <li><b>During quiet hours</b> an alert screen is shown when its event starts and does not return in later passes. The <span class="ui wrap">Alerts during quiet hours</span> setting decides whether alert screens and chimes occur at all (<a class="xref" href="#sec-quiet"></a>).</li>
+    <li><b>ON AIR holds the panel</b> for the whole of a QSO. Calling you, QSO logged and a new severe weather warning or watch still interrupt it. The other alerts, space weather included, wait until the QSO ends, and show then if they are still current.</li>
+    <li><b>Severe weather and space weather interrupt once.</b> The Severe weather alert and Space weather alert screens are regular screens. Each interrupts the rotation once, when a notice is new or has risen in severity or level. It then takes its place in the rotation, in its group on the <span class="ui">Screens</span> tab, for as long as the notice is in effect. Advisories and statements from the National Weather Service never interrupt; they only join the rotation. Only warnings sound a chime.</li>
+    <li><b>Silent hours stop chimes only.</b> During the silent hours an alert screen comes up as by day. No chime sounds (<a class="xref" href="#sec-silent"></a>).</li>
     <li><b>Each alert can be turned off</b> on the <span class="ui">Screens</span> tab, like any other screen. An alert screen that is set to <span class="ui">Skipped</span> does not show and does not chime.</li>
   </ul>
 
-  <table class="keep" id="tab-alerts">
+  <table id="tab-alerts">
     <caption><span class="tabnum"></span> The alert screens</caption>
     <thead><tr><th style="width:1.6in">Alert (name on the Screens tab)</th><th>Cause</th><th style="width:0.85in">Stays for</th><th style="width:1.45in">Chime</th></tr></thead>
     <tbody>
-      <tr><td><b>Severe weather alert</b></td><td>The National Weather Service has an alert in force for your location.</td><td>10 s, each cycle</td><td>Three low-high pairs, once per new warning. None for watches, advisories or statements.</td></tr>
-      <tr><td><b>Space weather alert</b></td><td>The Kp index or the solar X-ray flux has reached the level you set on the <span class="ui">Alerts</span> tab.</td><td>10 s, each cycle</td><td>None</td></tr>
-      <tr><td><b>Calling you (WSJT-X)</b></td><td>WSJT-X decodes a message addressed to your call sign.</td><td>10 s</td><td>Two rising notes</td></tr>
+      <tr><td><b>Severe weather alert</b></td><td>The National Weather Service has a notice in effect for your location, and the notice is new or has been raised to a higher severity. Advisories and statements do not interrupt.</td><td>10 s when it interrupts; then in the rotation</td><td>Three low-high pairs, once per new or raised warning. None for watches, advisories or statements.</td></tr>
+      <tr><td><b>Space weather alert</b></td><td>The Kp index or the solar X-ray flux has first reached the level you set on the <span class="ui">Alerts</span> tab, or has risen to a higher whole Kp number or a higher flare class.</td><td>10 s when it interrupts; then in the rotation</td><td>A falling three-note pattern, once per interrupt. Off when the board is new.</td></tr>
+      <tr><td><b>Calling you (WSJT-X)</b></td><td>WSJT-X decodes a message addressed to your call sign, and WSJT-X has not transmitted for 3 minutes.</td><td>10 s</td><td>Two rising notes. Off when the board is new.</td></tr>
       <tr><td><b>QSO logged (WSJT-X)</b></td><td>WSJT-X logs a contact.</td><td>6 s</td><td>None</td></tr>
-      <tr><td><b>Net starting soon</b></td><td>A net on your list starts within the warning time you set.</td><td>10 s, each cycle</td><td>Falling two-tone, once per net</td></tr>
+      <tr><td><b>Net starting soon</b></td><td>A net on your list starts within the warning time you set.</td><td>10 s, each pass</td><td>Falling two-tone, once per net</td></tr>
       <tr><td><b>Watched DX station or country</b></td><td>A DX cluster spot matches one of your watch lists.</td><td>10 s</td><td>Three quick notes, once per spot</td></tr>
       <tr><td><b>Watched POTA park or station</b></td><td>A POTA spot matches your watch list.</td><td>10 s</td><td>Three quick notes, once per spot</td></tr>
       <tr><td><b>Logbook milestone</b></td><td>A contact logged by WSJT-X brings your total to a multiple of your goal, or past one.</td><td>10 s</td><td>A short fanfare</td></tr>
@@ -1039,7 +1055,7 @@
     <div class="panel-row"><figure><img src="img/board/decode_call.png" alt=""><div class="cap">A station is calling you</div></figure><figure><img src="img/board/logged.png" alt=""><div class="cap">The contact is in the log</div></figure></div>
     <div>
       <h3>Calling you (WSJT-X)</h3>
-      <p>WSJT-X has decoded a message addressed to you, or to the call on <span class="ui wrap">Also alert me for this call</span>. The caller's call sign is shown large, under a pulsing bar. The alert does not repeat for the same station within 2 minutes, and it does not appear for the station you are already working (the one in the WSJT-X <span class="ui">DX Call</span> box).</p>
+      <p>WSJT-X has decoded a message addressed to you, or to the call on <span class="ui wrap">Also alert me for this call</span>. The caller's call sign is shown large, under a pulsing bar. The alert does not repeat for the same station within 2 minutes, and it does not appear for the station you are already working (the one in the WSJT-X <span class="ui">DX Call</span> box). It does not appear while WSJT-X is transmitting, or within 3 minutes after WSJT-X last transmitted, because the caller is already visible in WSJT-X. The call is still listed on the FT8 decodes screen. The chime for this screen is off when the board is new.</p>
       <h3>QSO logged (WSJT-X)</h3>
       <p>WSJT-X has logged a contact. The screen shows the call sign that was logged. The screen is steady green and has no chime. If <span class="ui wrap">Add contacts WSJT-X logs</span> is on, the logbook total increases by one.</p>
     </div>
@@ -1049,8 +1065,9 @@
     <div class="panel-row"><figure><img src="img/board/severe.png" alt=""><div class="cap">View 1: the alert</div></figure><figure><img src="img/board/severe_p2.png" alt=""><div class="cap">View 2: when it ends</div></figure></div>
     <div>
       <h3>Severe weather alert</h3>
-      <p>The name of a National Weather Service alert in force for your location, between two pulsing rails. View 2 gives the time it ends, or <span class="led">UNTIL FURTHER NOTICE</span>.</p>
-      <p>Red rails and red lettering mark an alert the Weather Service rates Severe or Extreme. Amber marks one rated Moderate or Minor, such as most advisories. Every kind of alert is shown: warnings, watches, advisories and statements. If several are in force, the board shows up to three, one after another. The chime sounds only when a new warning, such as a Tornado Warning, first comes up. Watches, advisories and statements are shown without a chime.</p>
+      <p>The name of a National Weather Service notice in force for your location, between two rails. View 2 gives the time it ends, or <span class="led">UNTIL FURTHER NOTICE</span>.</p>
+      <p>Red rails and red lettering mark a notice the Weather Service rates Severe or Extreme. Amber marks one rated Moderate or Minor, such as most advisories. The notices shown depend on <span class="ui wrap">Weather notices to show</span> on the <span class="ui">Location</span> tab: warnings only; warnings and watches; or all notices, which adds advisories and statements (as supplied). If several are in force, the board shows up to three, one after another.</p>
+      <p>A new warning or watch, or one raised to a higher severity, interrupts the rotation once. The rails pulse for the first 10 seconds. After that the screen comes round in the rotation, with steady rails, for as long as a notice is in effect. Advisories and statements never interrupt. The chime sounds only when a new or raised warning, such as a Tornado Warning, interrupts.</p>
       <p class="when"><b>Needs:</b> a location in the United States. <b>Turn it off:</b> <span class="ui wrap">Severe weather alerts</span>, on the <span class="ui">Location</span> tab.</p>
     </div>
   </div>
@@ -1060,7 +1077,8 @@
     <div>
       <h3>Space weather alert</h3>
       <p>View 1: the planetary Kp index, the NOAA storm level (G1 to G5) and a word for it, from <span class="led">QUIET</span> to <span class="led">EXTREME</span>. View 2: the class of the current solar X-ray flare, and the chance of aurora. The bar is amber, and turns red at G3 and above.</p>
-      <p class="when"><b>Shows when:</b> Kp reaches <span class="ui wrap">Geomagnetic storm alert at Kp</span>, or the X-ray flux reaches <span class="ui wrap">Solar flare alert at class</span>. Both are on the <span class="ui">Alerts</span> tab. This alert is silent.</p>
+      <p>The screen interrupts the rotation once when the Kp index first reaches <span class="ui wrap">Geomagnetic storm alert at Kp</span>, and again only if Kp reaches a higher whole number. It does the same when the solar X-ray flux first reaches <span class="ui wrap">Solar flare alert at class</span>, and again for a higher class, such as M to X. The bar pulses while it interrupts. After that the screen comes round in the rotation for as long as either level is reached. When Kp has been below the alert level for 6 hours, the next storm counts as new.</p>
+      <p class="when"><b>Shows when:</b> Kp reaches <span class="ui wrap">Geomagnetic storm alert at Kp</span>, or the X-ray flux reaches <span class="ui wrap">Solar flare alert at class</span>. Both are on the <span class="ui">Alerts</span> tab. <b>Chime:</b> <span class="ui wrap">Chime for space weather</span> on the <span class="ui">Alerts</span> tab, which is off when the board is new.</p>
     </div>
   </div>
 
@@ -1071,7 +1089,7 @@
       <h3 style="margin-top:0">Watched POTA park or station</h3>
       <p>A spot has matched one of your watch lists. These screens are laid out like the ordinary spot screens, with three differences: the top bar is purple and carries a white star, the item that matched is in purple, and the screen pulses.</p>
       <p>Each spot raises the alert once. The same station on a different frequency counts as a new spot.</p>
-      <p class="when"><b>Set the lists:</b> on the <span class="ui">Spots</span> tab. See <a class="xref" href="#sec-spots"></a>.</p>
+      <p class="when"><b>Set the lists:</b> <span class="ui wrap">Parks to watch (POTA)</span> and <span class="ui wrap">DX countries to watch for (call prefixes)</span> on the <span class="ui">Spots</span> tab (<a class="xref" href="#sec-spots"></a>), and <span class="ui wrap">Stations to watch</span> on the <span class="ui">WSJT-X</span> tab (<a class="xref" href="#sec-watch-calls"></a>).</p>
     </div>
   </div>
 
@@ -1098,8 +1116,8 @@
   <ul>
     <li><b>One chime per event.</b> An alert that returns in later cycles does not chime again.</li>
     <li><b>Chimes are spaced out.</b> The same kind of chime sounds at most once a minute, and any two chimes are at least 10 seconds apart. An alert that arrives sooner than that shows without its chime.</li>
-    <li><b>The ON AIR, QSO logged and Space weather alerts have no chime.</b></li>
-    <li><b>Chimes are silent during quiet hours, as supplied.</b> From <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, chimes sound only when <span class="ui wrap">Alerts during quiet hours</span> is set to <span class="ui wrap">Show them with a chime</span>. As supplied it is set to <span class="ui wrap">Show them, no chime</span>. <span class="ui">Test</span> and <span class="ui wrap">Test chime</span> still play. See <a class="xref" href="#sec-quiet"></a>.</li>
+    <li><b>The ON AIR and QSO logged alerts have no chime.</b> Two chimes are off when the board is new: <span class="ui wrap">Chime when someone calls me</span> and <span class="ui wrap">Chime for space weather</span>.</li>
+    <li><b>No chime sounds during the silent hours.</b> They run from 10:00 PM to 7:00 AM as supplied, and are set with <span class="ui wrap">Silent hours start</span> and <span class="ui wrap">Silent hours end</span> on the <span class="ui">Alerts</span> tab. <span class="ui">Test</span> and <span class="ui wrap">Test chime</span> still play. See <a class="xref" href="#sec-silent"></a>.</li>
   </ul>
 
   <h3 id="sec-volume" data-label="Set the chime volume">Set the chime volume</h3>
@@ -1126,9 +1144,10 @@
         <li><span class="ui wrap">Chime volume</span> is the same setting as the slider at the top of the page. Here it takes effect when you tap <span class="ui">Save</span>.</li>
         <li><span class="ui wrap">Test chime</span> plays a chime at the volume the slider shows.</li>
       </ol>
-      <p>Below these are five switches, one for each kind of chime: <span class="ui wrap">Chime when someone calls me</span>, <span class="ui wrap">Chime for stations I watch</span>, <span class="ui wrap">Chime before a net</span>, <span class="ui wrap">Chime for severe weather</span> and <span class="ui wrap">Chime for a logbook goal</span>.</p>
-      <p>Tap <span class="ui">Save</span> after changing a switch. For chimes during quiet hours, see <a class="xref" href="#sec-quiet"></a>.</p>
+      <p>Below these are six switches, one for each kind of chime: <span class="ui wrap">Chime when someone calls me</span>, <span class="ui wrap">Chime for stations I watch</span>, <span class="ui wrap">Chime before a net</span>, <span class="ui wrap">Chime for severe weather</span>, <span class="ui wrap">Chime for space weather</span> and <span class="ui wrap">Chime for a logbook goal</span>. <span class="ui wrap">Chime when someone calls me</span> and <span class="ui wrap">Chime for space weather</span> are Off as supplied.</p>
+      <p>Tap <span class="ui">Save</span> after changing a switch. For the hours in which no chime sounds, see <a class="xref" href="#sec-silent"></a>.</p>
       <p><span class="ui wrap">Chime for stations I watch</span> covers the watched DX and POTA alerts. Watched WSJT-X decodes show in purple on the FT8 decodes screen without a chime.</p>
+      <p>The silent hours are set at the foot of the <span class="ui">Alerts</span> tab (<a class="xref near" href="#fig-alerts-silent"></a>).</p>
     </div>
     <figure id="fig-alerts-chimes" class="shot">
       <img src="img/shots/alerts-chimes.png" alt="Alerts tab: chimes">
@@ -1177,7 +1196,7 @@
     <tbody>
       <tr><td>My call sign</td><td>Shown on the Clock screen and in the power-on greeting. Messages to this call in WSJT-X raise the Calling you alert.</td><td>W2MXL</td><td>3 to 10 characters: letters, digits and /</td></tr>
       <tr><td>Earlier call signs</td><td>Lit one after another in the power-on greeting, in the order listed, before the current call sign.</td><td>WN2MXL, WA2MXL</td><td>Up to 6 call signs</td></tr>
-      <tr><td>Licensed since</td><td>The day you were first licensed. The power-on greeting shows its year, as in <span class="led">SINCE 1969</span>. On the anniversary of this date, in years when the number of years licensed is a multiple of 5 and at least 50, the board shows the License anniversary screen (<a class="xref short" href="#scr-anniv"></a>). It is shown once that day like an alert, with the logbook goal chime, and then stays in the rotation until midnight. It waits for quiet hours to end. A date of 29 February gives 28 February in years that are not leap years.</td><td>January 1, 1969</td><td>A date</td></tr>
+      <tr><td>Licensed since</td><td>The day you were first licensed. The power-on greeting shows its year, as in <span class="led">SINCE 1969</span>. On the anniversary of this date, in years when the number of years licensed is a multiple of 5 and at least 50, the board shows the License anniversary screen (<a class="xref short" href="#scr-anniv"></a>). It is shown once that day like an alert, with the logbook goal chime, and then stays in the rotation until midnight. A date of 29 February gives 28 February in years that are not leap years.</td><td>January 1, 1969</td><td>A date</td></tr>
       <tr><td>Grid square</td><td>The board's location, used for weather, alerts, and sun and moon times, when <span class="ui">Latitude</span> and <span class="ui">Longitude</span> on the <span class="ui">Location</span> tab are empty.</td><td>Empty</td><td>4 or 6 characters, such as FN20 or FN20ab; or empty</td></tr>
       <tr><td>Time zone</td><td>The zone for local time on every screen. Daylight saving time is applied automatically.</td><td>Eastern (New York)</td><td>Eastern, Central, Mountain, Arizona, Pacific, Alaska, Hawaii, Atlantic (Halifax), United Kingdom, Central Europe, Sydney, UTC</td></tr>
       <tr><td>24-hour local time</td><td>On writes local time as 18:30. Off writes 6:30 PM. UTC is always written in 24-hour form.</td><td>Off</td><td>On, Off</td></tr>
@@ -1195,8 +1214,9 @@
       <tr><td>Longitude</td><td>The board's longitude in decimal degrees. West is negative. Fill in both boxes or neither.</td><td>Empty</td><td>−180 to 180, up to 6 decimal places; or empty</td></tr>
       <tr><td>Use my grid square</td><td>A button. It empties <span class="ui">Latitude</span> and <span class="ui">Longitude</span>. Tap <span class="ui">Save</span> afterward. It is unavailable until a grid square is set.</td><td>—</td><td>—</td></tr>
       <tr><td>Units</td><td>The units for temperature and wind speed on the weather screens.</td><td>Fahrenheit, mph</td><td>Fahrenheit, mph; Celsius, km/h</td></tr>
-      <tr><td>Severe weather alerts</td><td>On shows National Weather Service alerts for the location. Off stops the board from requesting them. United States only.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Clear enough for astrophotography</td><td>The Night sky screen shows <span class="led">IMAGING GO</span> when the forecast cloud cover during full darkness is at or below this percentage.</td><td>30</td><td>0 to 100</td></tr>
+      <tr><td>Severe weather alerts</td><td>On shows National Weather Service notices for the location on the Severe weather alert screen. A new warning or watch, or one raised to a higher severity, interrupts the rotation once. Advisories and statements join the rotation without interrupting. Off stops the board from requesting them. United States only.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Weather notices to show</td><td>Which National Weather Service notices the Severe weather alert screen shows. A warning means the hazard is happening or about to happen; a watch means conditions are right for it. <span class="ui wrap">All notices</span> adds advisories and statements. Only warnings and watches interrupt the rotation.</td><td>All notices</td><td>Warnings only; Warnings and watches; All notices</td></tr>
+      <tr><td>Clear enough for astrophotography</td><td>An hour counts as clear when its forecast cloud cover is at or below this percentage. The Night sky screen shows the longest run of clear hours in tonight's full darkness, such as <span class="led">CLEAR 23-03</span>, and <span class="led">IMAGING GO</span> when at least one hour is clear. <span class="led">TOO CLOUDY</span> means no hour is clear.</td><td>15</td><td>0 to 100</td></tr>
     </tbody>
   </table>
 
@@ -1222,8 +1242,8 @@
       <tr><td>Shared address</td><td>The multicast address the board listens on. It must match the <span class="ui wrap">UDP Server</span> field in WSJT-X. Used only with the shared-address choice.</td><td>224.0.0.1</td><td>A multicast address, 224.0.0.0 to 239.255.255.255</td></tr>
       <tr><td>UDP port</td><td>The port the board listens on. It must match <span class="ui wrap">UDP Server port number</span> in WSJT-X.</td><td>2237</td><td>1024 to 65535</td></tr>
       <tr><td>Also alert me for this call</td><td>A second call sign treated as yours. A message to it is shown in yellow and raises the Calling you alert.</td><td>Empty</td><td>Up to 10 characters: letters, digits and /</td></tr>
-      <tr><td>Stations to watch for</td><td>Decodes from these call signs are shown in purple on the FT8 decodes screen. A DX cluster spot for one of them raises the Watched DX alert.</td><td>Empty</td><td>Up to 20 call signs</td></tr>
-      <tr><td>Countries to watch for (call prefixes)</td><td>A decode from a call sign that begins with one of these prefixes is shown in purple.</td><td>Empty</td><td>Up to 20 prefixes of 1 to 5 letters and digits</td></tr>
+      <tr><td>Stations to watch</td><td>One list of call signs for three uses. Decodes from these stations are shown in purple on the FT8 decodes screen. A DX cluster spot of one of them raises the Watched DX alert (with <span class="ui wrap">DX spots</span> on). A POTA spot of one of them raises the Watched POTA alert (with <span class="ui wrap">Parks on the Air spots</span> on). A call sign matches with or without a suffix such as /P and with or without a prefix such as VE3/.</td><td>Empty</td><td>Up to 30 call signs</td></tr>
+      <tr><td>Countries to watch for (call prefixes)</td><td>A decode from a call sign that begins with one of these prefixes is shown in purple. This list applies to decodes only. Spots use <span class="ui wrap">DX countries to watch for (call prefixes)</span> on the <span class="ui">Spots</span> tab.</td><td>Empty</td><td>Up to 20 prefixes of 1 to 5 letters and digits</td></tr>
       <tr><td>Grid squares to watch for</td><td>A CQ or reply that gives one of these grids is shown in purple.</td><td>Empty</td><td>Up to 20 entries: 2 letters (IL) or 4 characters (IL18)</td></tr>
       <tr><td>Small-print decodes</td><td>Off: the FT8 decodes screen shows three stations in large letters. On: it shows the last four full messages in small letters.</td><td>Off</td><td>On, Off</td></tr>
     </tbody>
@@ -1248,17 +1268,18 @@
     <caption><span class="tabnum"></span> Spots settings</caption>
     <thead><tr><th>Setting</th><th>What it does</th><th>As supplied</th><th>Allowed</th></tr></thead>
     <tbody>
-      <tr><td>Parks on the Air spots</td><td>On requests POTA spots and allows the POTA screens.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>DX spots</td><td>On requests DX cluster spots and allows the DX screens.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Parks on the Air spots</td><td>On requests POTA spots and allows the POTA screens. A spot that matches <span class="ui wrap">Parks to watch (POTA)</span> or <span class="ui wrap">Stations to watch</span> (<span class="ui">WSJT-X</span> tab) raises the Watched POTA alert.</td><td>Off</td><td>On, Off</td></tr>
+      <tr><td>DX spots</td><td>On requests the newest spots posted to the DX cluster and allows the DX screens. The screen shows the most recent spots, whoever the station and the spotter are. The board does not choose rare or distant stations. A spot that matches <span class="ui wrap">Stations to watch</span> (<span class="ui">WSJT-X</span> tab) or <span class="ui wrap">DX countries to watch for (call prefixes)</span> raises the Watched DX alert.</td><td>Off</td><td>On, Off</td></tr>
       <tr><td>Bands to show</td><td>Spots on other bands are left out. Applies to POTA and DX spots.</td><td>40, 30, 20, 17, 15, 12 and 10 m</td><td>Any of 160, 80, 60, 40, 30, 20, 17, 15, 12, 10 and 6 m</td></tr>
       <tr><td>Modes to show</td><td>Spots in other modes are left out. Applies to POTA and DX spots.</td><td>All three</td><td>Any of CW; Voice (SSB); Digital (FT8 and others)</td></tr>
       <tr><td>Forget spots after (minutes)</td><td>A spot older than this is no longer shown.</td><td>15</td><td>5 to 60</td></tr>
       <tr><td>Hide automatic (skimmer) POTA spots</td><td>On leaves out POTA spots reported by automatic receivers.</td><td>Off</td><td>On, Off</td></tr>
-      <tr><td>Parks and stations to watch (POTA)</td><td>A POTA spot for one of these activators or parks raises the Watched POTA alert.</td><td>Empty</td><td>Up to 20 entries: a call sign, or a park number such as US-1234</td></tr>
-      <tr><td>DX stations to watch for</td><td>A DX cluster spot for one of these call signs raises the Watched DX alert.</td><td>Empty</td><td>Up to 20 call signs</td></tr>
-      <tr><td>DX countries to watch for (call prefixes)</td><td>A DX cluster spot for a call sign that begins with one of these prefixes raises the Watched DX alert.</td><td>Empty</td><td>Up to 20 prefixes of 1 to 5 letters and digits</td></tr>
+      <tr><td>Parks to watch (POTA)</td><td>With <span class="ui wrap">Parks on the Air spots</span> on, a POTA spot from one of these parks raises the Watched POTA alert. Activators are entered under <span class="ui wrap">Stations to watch</span> on the <span class="ui">WSJT-X</span> tab.</td><td>Empty</td><td>Up to 20 park numbers, such as US-1234</td></tr>
+      <tr><td>DX countries to watch for (call prefixes)</td><td>With <span class="ui wrap">DX spots</span> on, a DX cluster spot for a call sign that begins with one of these prefixes raises the Watched DX alert. The prefix is matched against the part of the call that names the country (VP8 in VP8/G4ABC). This list applies to spots only. Decodes use <span class="ui wrap">Countries to watch for (call prefixes)</span> on the <span class="ui">WSJT-X</span> tab.</td><td>Empty</td><td>Up to 20 prefixes of 1 to 5 letters and digits</td></tr>
     </tbody>
   </table>
+
+  <p>The <span class="ui">Spots</span> tab also carries a note that call signs to watch for, in spots and in decodes, are one list: <span class="ui wrap">Stations to watch</span> on the <span class="ui">WSJT-X</span> tab.</p>
 
   <h2 id="sec-ref-nets">Nets tab</h2>
   <p>The <span class="ui">Nets</span> tab has two parts, <span class="ui">Nets</span> and <span class="ui">Contests</span>. One <span class="ui">Save</span> button, below <span class="ui">Contests</span>, saves both parts.</p>
@@ -1291,11 +1312,11 @@
   <p>The Next contest screen is set to <span class="ui">Skipped</span> when the board is new. Contest settings have no visible effect until that screen is turned on at the <span class="ui">Screens</span> tab. The screen shows a contest from 30 days before it starts until it ends.</p>
 
   <h2 id="sec-ref-screens">Screens tab</h2>
-  <p>The <span class="ui">Screens</span> tab lists every screen as a card, in rotation order. Under each name the card states the kind of screen, or <span class="ui wrap">No fresh data right now, so it is skipped</span> when the screen has nothing current to show.</p>
+  <p>The <span class="ui">Screens</span> tab lists every screen as a card, in rotation order, in five groups. Under each name the card states the kind of screen, or <span class="ui wrap">No fresh data right now, so it is skipped</span> when the screen has nothing current to show.</p>
   <div class="with-fig">
     <div>
       <ol class="legend">
-        <li><b>Up and down arrows.</b> Move the screen one place earlier or later in the rotation.</li>
+        <li><b>Up and down arrows.</b> Move the screen one place earlier or later in the rotation, within its group. A screen does not move into another group.</li>
         <li><b>Switch.</b> <span class="ui wrap">In rotation</span>: the board shows the screen when it has data. <span class="ui">Skipped</span>: the board never shows it. For an alert screen, <span class="ui">Skipped</span> also stops its chime.</li>
         <li><span class="ui">Seconds</span>. How long the screen stays each time, from 3 to 120. The − and + buttons change it by one.</li>
         <li><span class="ui wrap">Show on board now</span>. Puts the screen on the panel at once, for one turn, whether or not it has current data. This button acts without <span class="ui">Save</span>. It also turns demo mode off.</li>
@@ -1307,55 +1328,73 @@
       <figcaption><span class="fignum"></span> The card for the Weather now screen on the <span class="ui">Screens</span> tab.</figcaption>
     </figure>
   </div>
+  <div class="with-fig">
+    <div>
+      <p>The cards are in five groups, in this order: <span class="ui">Station</span>, <span class="ui wrap">Weather and sky</span>, <span class="ui wrap">Radio conditions</span>, <span class="ui wrap">On the air (WSJT-X)</span> and <span class="ui wrap">Spots and events</span>. The rotation goes through the groups in that order.</p>
+      <ol class="legend">
+        <li>The heading of a group.</li>
+        <li>The kind of screen. Severe weather alert, Space weather alert and License anniversary read <span class="ui wrap">Regular screen; comes up at once when there is something new</span>: they are regular screens that also interrupt the rotation once (<a class="xref" href="#sec-alert-rules"></a>).</li>
+        <li>The arrows. The first screen in a group has no up arrow and the last has no down arrow.</li>
+      </ol>
+    </div>
+    <figure id="fig-screens-group" class="shot">
+      <img src="img/shots/screens-group.png" alt="Screens tab: a group of screens">
+      <figcaption><span class="fignum"></span> The <span class="ui wrap">Radio conditions</span> group on the <span class="ui">Screens</span> tab.</figcaption>
+    </figure>
+  </div>
   <table id="tab-screens">
     <caption><span class="tabnum"></span> The screens as supplied, in rotation order</caption>
-    <thead><tr><th>Name on the Screens tab</th><th style="width:0.95in">Kind</th><th style="width:0.7in">Seconds</th><th style="width:0.95in">As supplied</th><th style="width:0.55in">Views</th></tr></thead>
+    <thead><tr><th>Name on the Screens tab</th><th style="width:1.5in">Kind</th><th style="width:0.7in">Seconds</th><th style="width:0.9in">As supplied</th><th style="width:0.55in">Views</th></tr></thead>
     <tbody>
-      <tr><td>Clock</td><td>Regular</td><td>20</td><td>In rotation</td><td>1</td></tr>
+      <tr><td colspan="5"><b>Station</b></td></tr>
+      <tr><td>Clock</td><td>Regular</td><td>20</td><td>In rotation</td><td>2</td></tr>
       <tr><td>Power-on greeting</td><td>Regular</td><td>8</td><td>Skipped</td><td>1</td></tr>
       <tr><td>Test card</td><td>Regular</td><td>8</td><td>Skipped</td><td>4</td></tr>
+      <tr><td>Logbook milestone</td><td>Alert</td><td>10</td><td>In rotation</td><td>1</td></tr>
+      <tr><td>Logbook total</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
+      <tr><td>My own messages</td><td>Regular</td><td>8</td><td>In rotation</td><td>1</td></tr>
+      <tr><td>License anniversary</td><td>Regular, interrupts</td><td>10</td><td>In rotation</td><td>1</td></tr>
+      <tr><td colspan="5"><b>Weather and sky</b></td></tr>
       <tr><td>Weather now</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
-      <tr><td>Forecast</td><td>Regular</td><td>8</td><td>In rotation</td><td>1</td></tr>
+      <tr><td>Forecast</td><td>Regular</td><td>8</td><td>In rotation</td><td>1 or 2</td></tr>
       <tr><td>Sun and moon</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
       <tr><td>Night sky</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
+      <tr><td>Severe weather alert</td><td>Regular, interrupts</td><td>10</td><td>In rotation</td><td>2</td></tr>
+      <tr><td colspan="5"><b>Radio conditions</b></td></tr>
       <tr><td>Band conditions</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
-      <tr><td>Severe weather alert</td><td>Alert</td><td>10</td><td>In rotation</td><td>2</td></tr>
-      <tr><td>Space weather alert</td><td>Alert</td><td>10</td><td>In rotation</td><td>2</td></tr>
+      <tr><td>Space weather alert</td><td>Regular, interrupts</td><td>10</td><td>In rotation</td><td>2</td></tr>
+      <tr><td colspan="5"><b>On the air (WSJT-X)</b></td></tr>
       <tr><td>ON AIR (WSJT-X QSO in progress)</td><td>Alert</td><td>8</td><td>In rotation</td><td>2</td></tr>
       <tr><td>FT8 decodes (WSJT-X)</td><td>Live</td><td>8</td><td>In rotation</td><td>1</td></tr>
       <tr><td>Calling you (WSJT-X)</td><td>Alert</td><td>10</td><td>In rotation</td><td>1</td></tr>
       <tr><td>QSO logged (WSJT-X)</td><td>Alert</td><td>6</td><td>In rotation</td><td>1</td></tr>
+      <tr><td>My station today</td><td>Regular</td><td>10</td><td>In rotation</td><td>1 or 2</td></tr>
+      <tr><td colspan="5"><b>Spots and events</b></td></tr>
       <tr><td>Net starting soon</td><td>Alert</td><td>10</td><td>In rotation</td><td>2</td></tr>
       <tr><td>Watched DX station or country</td><td>Alert</td><td>10</td><td>In rotation</td><td>2</td></tr>
       <tr><td>Watched POTA park or station</td><td>Alert</td><td>10</td><td>In rotation</td><td>2</td></tr>
-      <tr><td>Logbook milestone</td><td>Alert</td><td>10</td><td>In rotation</td><td>1</td></tr>
       <tr><td>Parks on the Air spots</td><td>Live</td><td>8</td><td>In rotation</td><td>2</td></tr>
       <tr><td>DX cluster spots</td><td>Live</td><td>8</td><td>In rotation</td><td>2</td></tr>
       <tr><td>Next net</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
       <tr><td>Next contest</td><td>Regular</td><td>8</td><td>Skipped</td><td>1</td></tr>
-      <tr><td>Logbook total</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
-      <tr><td>My own messages</td><td>Regular</td><td>8</td><td>In rotation</td><td>1</td></tr>
-      <tr><td>License anniversary</td><td>Regular</td><td>10</td><td>In rotation</td><td>1</td></tr>
     </tbody>
   </table>
-  <p>The position of an alert screen in the list has no effect on when it interrupts. The power-on greeting plays at every start whether its switch is on or off; the switch adds it to the rotation as well. For the ON AIR screen, <span class="ui">Seconds</span> sets how fast its two views alternate, because the screen stays for the whole QSO. The My own messages screen is in the rotation only while the <span class="ui">Display</span> tab holds at least one message, and it stays until every message has been shown once, even when that is longer than its <span class="ui">Seconds</span>. The License anniversary screen is in the rotation only on an anniversary.</p>
+  <p>The Clock has one view until the board has the time. Forecast has its second view only when the weather data includes the chance of precipitation. My station today has the views that have something to show. The position of an alert screen in the list has no effect on when it interrupts, and neither does the position of the three regular screens that interrupt. The power-on greeting plays at every start whether its switch is on or off; the switch adds it to the rotation as well. For the ON AIR screen, <span class="ui">Seconds</span> sets how fast its two views alternate, because the screen stays for the whole QSO. The My own messages screen is in the rotation only while the <span class="ui">Display</span> tab holds at least one message, and it stays until every message has been shown once, even when that is longer than its <span class="ui">Seconds</span>. The License anniversary screen is in the rotation only on an anniversary.</p>
   <p>To keep one screen on the panel without changing these settings, press the <b>BOOT</b> button twice quickly. See <a class="xref" href="#sec-task-pin"></a>.</p>
 
   <h2 id="sec-ref-display">Display tab</h2>
   <div class="with-fig">
     <div>
       <ol class="legend">
-        <li><span class="ui wrap">Daytime brightness</span>. The brightness outside quiet hours.</li>
-        <li><span class="ui wrap">Night brightness</span>. The brightness during quiet hours.</li>
-        <li><span class="ui wrap">Quiet hours start</span>. The time from which the panel is at night brightness and shows only the Clock.</li>
-        <li><span class="ui wrap">Quiet hours end</span>. The time the panel returns to daytime brightness and to all the screens that are switched on.</li>
+        <li><span class="ui wrap">Daytime brightness</span>. The brightness while the sun is up.</li>
+        <li><span class="ui wrap">Night brightness</span>. The brightness when it is dark outside.</li>
       </ol>
-      <p>The change between the two brightness levels takes 2 seconds. Quiet hours are described in <a class="xref" href="#sec-quiet"></a>.</p>
-      <p>Below <span class="ui wrap">Quiet hours end</span> are <span class="ui wrap">Alerts during quiet hours</span> (<a class="xref near" href="#tab-quiet"></a>), <span class="ui wrap">Clock style</span> and <span class="ui wrap">Text color</span> (<a class="xref short" href="#sec-textcolor"></a>). <a class="xref cap near" href="#fig-display-messages"></a> shows the settings after them.</p>
+      <p>The panel fades between the two levels around sunset and sunrise, as described in <a class="xref" href="#sec-bright"></a>. The silent hours for chimes are on the <span class="ui">Alerts</span> tab (<a class="xref" href="#sec-silent"></a>).</p>
+      <p>Below <span class="ui wrap">Night brightness</span> are <span class="ui wrap">Clock style</span> and <span class="ui wrap">Text color</span> (<a class="xref short" href="#sec-textcolor"></a>). <a class="xref cap near" href="#fig-display-messages"></a> shows the settings after them.</p>
     </div>
     <figure id="fig-display" class="shot">
-      <img src="img/shots/display-brightness.png" alt="Display tab: brightness and quiet hours">
-      <figcaption><span class="fignum"></span> Brightness and quiet hours on the <span class="ui">Display</span> tab.</figcaption>
+      <img src="img/shots/display-brightness.png" alt="Display tab: brightness">
+      <figcaption><span class="fignum"></span> Brightness on the <span class="ui">Display</span> tab.</figcaption>
     </figure>
   </div>
   <div class="with-fig">
@@ -1374,11 +1413,8 @@
     <caption><span class="tabnum"></span> Display settings</caption>
     <thead><tr><th>Setting</th><th>What it does</th><th>As supplied</th><th>Allowed</th></tr></thead>
     <tbody>
-      <tr><td>Daytime brightness</td><td>The panel brightness outside quiet hours. 90 is the board's built-in upper limit.</td><td>90</td><td>1 to 90</td></tr>
-      <tr><td>Night brightness</td><td>The panel brightness during quiet hours.</td><td>38</td><td>1 up to the daytime setting</td></tr>
-      <tr><td>Quiet hours start</td><td>The local time from which the panel is at night brightness and shows only the Clock screen. The POTA, DX and WSJT-X decode screens are not shown. Alert screens follow <span class="ui wrap">Alerts during quiet hours</span>.</td><td>10:00 PM</td><td>A time of day</td></tr>
-      <tr><td>Quiet hours end</td><td>The local time at which the panel returns to daytime brightness and to all the screens that are switched on on the <span class="ui">Screens</span> tab. If start and end are the same time, there are no quiet hours.</td><td>7:00 AM</td><td>A time of day</td></tr>
-      <tr><td>Alerts during quiet hours</td><td><span class="ui wrap">Show them, no chime</span>: an alert screen comes up when the alert starts, at night brightness and without a chime, and then the Clock returns. ON AIR stays up while you transmit. <span class="ui wrap">Show them with a chime</span>: the same, and the chimes that are switched on in the <span class="ui">Alerts</span> tab sound as by day. <span class="ui wrap">Do not show them</span>: no alert screens and no chimes, ON AIR included; only the Clock is shown.</td><td>Show them, no chime</td><td>The three choices named</td></tr>
+      <tr><td>Daytime brightness</td><td>The panel brightness while the sun is up at the board's location. 90 is the board's built-in upper limit.</td><td>90</td><td>1 to 90</td></tr>
+      <tr><td>Night brightness</td><td>The panel brightness when it is dark outside. After sunset the panel fades down from the daytime level and reaches this level at the end of civil twilight (the sun 6 degrees below the horizon, about 30 minutes after sunset). In the morning it fades back up to the daytime level by sunrise. With no location set, the panel is at this level from 6:00 PM to 6:00 AM. All screens stay in the rotation at night.</td><td>38</td><td>1 up to the daytime setting</td></tr>
       <tr><td>Clock style</td><td><span class="ui wrap">Call sign on top, time below</span>: the Clock screen shows the call sign in a bar above the time. <span class="ui wrap">Giant time, no call sign</span>: the time fills the panel.</td><td>Call sign on top, time below</td><td>The two choices named</td></tr>
       <tr><td>Text color</td><td>The color of the text that is amber when the board is new: your call sign on the Clock screen (<span class="ui wrap">Call sign on top, time below</span> style), in the power-on greeting and on the safe mode screen; the frequency on the ON AIR, POTA, DX and net screens; the word <span class="led">SET</span> on the Sun and moon screen; the word <span class="led">QSOS</span> on the Logbook total screen; the top line of the small-print decodes. It is also the color of the My own messages screen and of the word <span class="led">LICENSED</span>. Colors that carry a meaning do not change: red, yellow and purple alerts, amber weather advisories and space weather, the <span class="led">GOOD</span>, <span class="led">FAIR</span> and <span class="led">POOR</span> band ratings, and the white, grey and blue-green text. See <a class="xref short" href="#sec-textcolor"></a>.</td><td>Amber</td><td>Amber, Green, White</td></tr>
       <tr><td>My own messages</td><td>Your own lines of text, such as a club meeting reminder. The My own messages screen shows them one at a time, in capital letters, in the <span class="ui wrap">Text color</span>. A message of up to about 10 characters stays still for 4 seconds. A longer one starts at the left edge, waits 1.5 seconds, moves left until its end is on the panel, and waits 1.5 seconds again. The screen stays up until every message has been shown once. Letters, numbers, spaces and <kbd>. , ' ! ? % + - / :</kbd> are shown; <kbd>&amp;</kbd> is shown as AND; other characters are left out. With no messages the screen is skipped. <span class="ui wrap">+ Add a message</span> adds a line; <span class="ui">Remove</span> deletes one.</td><td>Empty</td><td>Up to 5 messages of up to 64 characters</td></tr>
@@ -1391,16 +1427,19 @@
     <caption><span class="tabnum"></span> Alerts settings</caption>
     <thead><tr><th>Setting</th><th>What it does</th><th>As supplied</th><th>Allowed</th></tr></thead>
     <tbody>
-      <tr><td>Geomagnetic storm alert at Kp</td><td>The Space weather alert appears when the planetary Kp index is at or above this number. 5 corresponds to NOAA level G1.</td><td>5</td><td>1 to 9</td></tr>
-      <tr><td>Solar flare alert at class</td><td>The Space weather alert appears when the solar X-ray flux is at or above this flare class.</td><td>M (medium)</td><td>C (small, frequent); M (medium); X (large, rare)</td></tr>
-      <tr><td>Play chimes</td><td>The master switch for sound. Off silences every alert chime, whatever the switches below say. <span class="ui wrap">Test chime</span> still plays. During quiet hours chimes sound only when <span class="ui wrap">Alerts during quiet hours</span> (<span class="ui">Display</span> tab) is set to <span class="ui wrap">Show them with a chime</span>.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Geomagnetic storm alert at Kp</td><td>The Space weather alert appears when the planetary Kp index is at or above this number. 5 corresponds to NOAA level G1. The screen interrupts once when Kp first reaches this number, and again only if Kp reaches a higher whole number. After 6 hours below this number, the next storm counts as new.</td><td>5</td><td>1 to 9</td></tr>
+      <tr><td>Solar flare alert at class</td><td>The Space weather alert appears when the solar X-ray flux is at or above this flare class. The screen interrupts once when the class is first reached, and again only for a higher class.</td><td>M (medium)</td><td>C (small, frequent); M (medium); X (large, rare)</td></tr>
+      <tr><td>Play chimes</td><td>The master switch for sound. Off silences every alert chime, whatever the switches below say. <span class="ui wrap">Test chime</span> still plays. During the silent hours (below) no chime sounds.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Chime volume</td><td>The loudness of every chime. 0 is silent. This is the same setting as the slider at the top of the page.</td><td>50</td><td>0 to 100</td></tr>
       <tr><td>Hear it: Test chime</td><td>A button. It plays a chime at the volume the slider shows.</td><td>—</td><td>—</td></tr>
-      <tr><td>Chime when someone calls me</td><td>Sounds with the Calling you alert: WSJT-X decodes a station calling your call sign, or the call in <span class="ui wrap">Also alert me for this call</span>. It does not sound for the station you are already working.</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Chime for stations I watch</td><td>Sounds with the Watched DX and Watched POTA alerts: a POTA spot that matches <span class="ui wrap">Parks and stations to watch (POTA)</span>, or a DX cluster spot that matches a watch list on the <span class="ui">Spots</span> tab or <span class="ui wrap">Stations to watch for</span> on the <span class="ui">WSJT-X</span> tab. Watched WSJT-X decodes are shown in purple without a chime.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime when someone calls me</td><td>Sounds with the Calling you alert: WSJT-X decodes a station calling your call sign, or the call in <span class="ui wrap">Also alert me for this call</span>, and WSJT-X has not transmitted in the last 3 minutes. It does not sound for the station you are already working.</td><td>Off</td><td>On, Off</td></tr>
+      <tr><td>Chime for stations I watch</td><td>Sounds with the Watched DX and Watched POTA alerts: a POTA spot that matches <span class="ui wrap">Parks to watch (POTA)</span> (<span class="ui">Spots</span> tab) or <span class="ui wrap">Stations to watch</span> (<span class="ui">WSJT-X</span> tab), or a DX cluster spot that matches <span class="ui wrap">Stations to watch</span> or <span class="ui wrap">DX countries to watch for (call prefixes)</span> (<span class="ui">Spots</span> tab). Watched WSJT-X decodes are shown in purple without a chime.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Chime before a net</td><td>Sounds when the Net starting soon screen comes up (<span class="ui wrap">Warn me before a net (minutes)</span>, <span class="ui">Nets</span> tab).</td><td>On</td><td>On, Off</td></tr>
-      <tr><td>Chime for severe weather</td><td>Sounds once when a new National Weather Service warning, such as a Tornado Warning, first comes up on the board. Watches, advisories and statements are shown without a chime.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime for severe weather</td><td>Sounds once when the Severe weather alert screen interrupts for a new National Weather Service warning, such as a Tornado Warning, or for a warning raised to a higher severity. Watches, advisories and statements are shown without a chime.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Chime for space weather</td><td>Sounds once when the Space weather alert screen interrupts: Kp first reaches <span class="ui wrap">Geomagnetic storm alert at Kp</span> or a higher whole number, or the X-ray flux first reaches <span class="ui wrap">Solar flare alert at class</span> or a higher class.</td><td>Off</td><td>On, Off</td></tr>
       <tr><td>Chime for a logbook goal</td><td>Sounds when a contact that WSJT-X logs brings your QSO total to a multiple of <span class="ui wrap">Next big goal</span> (<span class="ui">Logbook</span> tab), or past one. Also sounds once when the License anniversary screen first comes up.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Silent hours start</td><td>The local time from which no chime sounds, whichever switches are on. Alert screens still come up as by day, at the brightness the board has at that hour. <span class="ui wrap">Test chime</span> still plays.</td><td>10:00 PM</td><td>A time of day</td></tr>
+      <tr><td>Silent hours end</td><td>The local time at which the chimes that are switched on sound again. If start and end are the same time, there are no silent hours.</td><td>7:00 AM</td><td>A time of day</td></tr>
     </tbody>
   </table>
 
@@ -1437,7 +1476,7 @@
   <ol class="steps">
     <li>Open the <span class="ui">Screens</span> tab. <a class="xref cap" href="#fig-screens-card"></a> shows one card.</li>
     <li>To remove a screen from the rotation, tap its switch so that it reads <span class="ui">Skipped</span>. To bring it back, tap the switch so that it reads <span class="ui wrap">In rotation</span>.</li>
-    <li>To move a screen, tap its up or down arrow. Each tap moves it one place.</li>
+    <li>To move a screen, tap its up or down arrow. Each tap moves it one place within its group (<a class="xref near" href="#fig-screens-group"></a>). A screen does not move into another group.</li>
     <li>To change how long a screen stays, tap − or + beside <span class="ui">Seconds</span>, or type a number from 3 to 120.</li>
     <li>Tap <span class="ui">Save</span>.
       <p class="result">The message <span class="ui wrap">Saved — on the board now</span>. The rotation follows the new settings from its next screen.</p>
@@ -1445,17 +1484,33 @@
   </ol>
   <p>To see a screen without waiting for its turn, tap <span class="ui wrap">Show on board now</span> on its card.</p>
 
-  <h2 id="sec-task-bright">Change the brightness and quiet hours</h2>
+  <h2 id="sec-task-bright">Change the brightness</h2>
   <ol class="steps">
     <li>Open the <span class="ui">Display</span> tab. <a class="xref cap" href="#fig-display"></a> shows the controls.</li>
-    <li>Drag <span class="ui wrap">Daytime brightness</span> to the level you want, from 1 to 90.</li>
-    <li>Drag <span class="ui wrap">Night brightness</span> to the level for quiet hours. It cannot be set higher than the daytime level.</li>
-    <li>Set <span class="ui wrap">Quiet hours start</span> and <span class="ui wrap">Quiet hours end</span> to the times the panel should dim and return. During these hours the board shows only the Clock (<a class="xref" href="#sec-quiet"></a>). To have no quiet hours, set both to the same time.</li>
-    <li>Under <span class="ui wrap">Alerts during quiet hours</span>, choose <span class="ui wrap">Show them, no chime</span>, <span class="ui wrap">Show them with a chime</span> or <span class="ui wrap">Do not show them</span>.</li>
+    <li>Drag <span class="ui wrap">Daytime brightness</span> <span class="c">1</span> to the level you want while the sun is up, from 1 to 90.</li>
+    <li>Drag <span class="ui wrap">Night brightness</span> <span class="c">2</span> to the level for the dark hours. It cannot be set higher than the daytime level.</li>
     <li>Tap <span class="ui">Save</span>.
-      <p class="result">The panel changes to the new brightness within 2 seconds.</p>
+      <p class="result">The panel changes to the new level. After sunset it fades down to the night level, as described in <a class="xref" href="#sec-bright"></a>.</p>
     </li>
   </ol>
+
+  <h2 id="sec-task-silent">Change the silent hours</h2>
+  <div class="with-fig">
+    <div>
+      <ol class="steps">
+        <li>Open the <span class="ui">Alerts</span> tab and scroll to <span class="ui wrap">Silent hours</span>.</li>
+        <li>Set <span class="ui wrap">Silent hours start</span> <span class="c">1</span> to the time from which no chime should sound.</li>
+        <li>Set <span class="ui wrap">Silent hours end</span> <span class="c">2</span> to the time at which chimes sound again. To have no silent hours, set both to the same time.</li>
+        <li>Tap <span class="ui">Save</span> <span class="c">3</span>.
+          <p class="result">The board applies the new times at once. Alert screens are not affected. See <a class="xref" href="#sec-silent"></a>.</p>
+        </li>
+      </ol>
+    </div>
+    <figure id="fig-alerts-silent" class="shot">
+      <img src="img/shots/alerts-silent.png" alt="Alerts tab: silent hours">
+      <figcaption><span class="fignum"></span> <span class="ui wrap">Silent hours</span> on the <span class="ui">Alerts</span> tab.</figcaption>
+    </figure>
+  </div>
 
   <h2 id="sec-task-color">Change the text color</h2>
   <ol class="steps">
@@ -1501,17 +1556,16 @@
     <caption><span class="tabnum"></span> Where each watch list is, and what it does</caption>
     <thead><tr><th style="width:1.6in">To watch for</th><th style="width:2.5in">Add it to</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td>A station on FT8</td><td><span class="ui wrap">Stations to watch for</span>, on the <span class="ui">WSJT-X</span> tab</td><td>Purple on the FT8 decodes screen. Also raises the Watched DX alert if the station is spotted on the DX cluster.</td></tr>
+      <tr><td>A station (FT8, DX cluster or POTA activator)</td><td><span class="ui wrap">Stations to watch</span>, on the <span class="ui">WSJT-X</span> tab</td><td>Purple on the FT8 decodes screen. A DX cluster spot of the station raises the Watched DX alert, and a POTA spot raises the Watched POTA alert, each with a chime.</td></tr>
       <tr><td>A country on FT8</td><td><span class="ui wrap">Countries to watch for (call prefixes)</span>, on the <span class="ui">WSJT-X</span> tab</td><td>Purple on the FT8 decodes screen.</td></tr>
       <tr><td>A grid on FT8</td><td><span class="ui wrap">Grid squares to watch for</span>, on the <span class="ui">WSJT-X</span> tab</td><td>Purple on the FT8 decodes screen.</td></tr>
-      <tr><td>A station on the DX cluster</td><td><span class="ui wrap">DX stations to watch for</span>, on the <span class="ui">Spots</span> tab</td><td>The Watched DX alert, with a chime.</td></tr>
       <tr><td>A country on the DX cluster</td><td><span class="ui wrap">DX countries to watch for (call prefixes)</span>, on the <span class="ui">Spots</span> tab</td><td>The Watched DX alert, with a chime.</td></tr>
-      <tr><td>A POTA activator or park</td><td><span class="ui wrap">Parks and stations to watch (POTA)</span>, on the <span class="ui">Spots</span> tab</td><td>The Watched POTA alert, with a chime.</td></tr>
+      <tr><td>A POTA park</td><td><span class="ui wrap">Parks to watch (POTA)</span>, on the <span class="ui">Spots</span> tab</td><td>The Watched POTA alert, with a chime.</td></tr>
     </tbody>
   </table>
   <ol class="steps">
     <li>Open the tab named in <a class="xref near" href="#tab-watch"></a> and scroll to the list.</li>
-    <li>Tap the <span class="ui">+ Add</span> button under the list and type the entry in the new box. Letters are changed to capitals as you type.</li>
+    <li>Tap the <span class="ui">+ Add</span> button under the list and type the entry in the new box. Letters are changed to capitals as you type. <span class="ui wrap">Stations to watch</span> holds up to 30 call signs and the other lists up to 20 entries.</li>
     <li>Tap <span class="ui">Save</span>.</li>
   </ol>
   <p>To remove an entry, tap <span class="ui">Remove</span> beside it, then tap <span class="ui">Save</span>.</p>
@@ -1582,7 +1636,7 @@
   <ul>
     <li>While a screen is pinned, a screen with two views still alternates between them, and a spot screen shows a different spot each time it comes round.</li>
     <li>Alert screens still interrupt a pinned screen. The pinned screen returns when the alert ends.</li>
-    <li>The pin ends by itself, with no notice on the panel, after 1 hour; when the pinned screen has nothing left to show, such as a spot screen with no current spot; and when quiet hours start, unless the pinned screen is the Clock (<a class="xref" href="#sec-quiet"></a>). A restart of the board also ends it.</li>
+    <li>The pin ends by itself, with no notice on the panel, after 1 hour, and when the pinned screen has nothing left to show, such as a spot screen with no current spot. A restart of the board also ends it.</li>
     <li>The double press does nothing, and no notice appears, while the panel shows the power-on greeting, demo mode, the test pattern, safe mode, the update screen or the Wi-Fi setup screen, or when the board has been without Wi-Fi for more than a minute.</li>
   </ul>
 
@@ -1778,14 +1832,13 @@
     <tbody>
       <tr><td>Weather now, Forecast</td><td>No location is set: the status line reads <span class="ui wrap">Weather: no location set</span>. Or the weather data is more than 2 hours old.</td><td>Enter a grid square on the <span class="ui">Station</span> tab. If the status line shows an old age or an error for <span class="ui">Weather</span>, see the last row of this table.</td></tr>
       <tr><td>Sun and moon, Night sky</td><td>No location is set, or the clock is not set.</td><td>Enter a grid square on the <span class="ui">Station</span> tab. For the clock, see <a class="xref" href="#sec-t-time"></a>.</td></tr>
-      <tr><td>Severe weather alert</td><td>No alert is in force for the location, the location is outside the United States, or <span class="ui wrap">Severe weather alerts</span> is off.</td><td>None, unless the switch on the <span class="ui">Location</span> tab is off and you want alerts.</td></tr>
-      <tr><td>Parks on the Air spots, DX cluster spots</td><td>The feed is off, no band or no mode is chosen, or there is no current spot on the chosen bands and modes.</td><td>Check the <span class="ui">Spots</span> tab: both switches, <span class="ui wrap">Bands to show</span> and <span class="ui wrap">Modes to show</span>.</td></tr>
-      <tr><td>FT8 decodes, ON AIR, Calling you, QSO logged</td><td>The board does not hear WSJT-X, or <span class="ui wrap">Show WSJT-X on the board</span> is off. The FT8 decodes screen also stays out when no station has called CQ or called you in the last 90 seconds.</td><td>Follow <a class="xref" href="#sec-t-wsjtx"></a>.</td></tr>
+      <tr><td>Severe weather alert</td><td>No notice of the kinds chosen under <span class="ui wrap">Weather notices to show</span> is in force for the location, the location is outside the United States, or <span class="ui wrap">Severe weather alerts</span> is off.</td><td>None, unless the switch on the <span class="ui">Location</span> tab is off and you want alerts, or <span class="ui wrap">Weather notices to show</span> is set to a narrower choice than you want.</td></tr>
+      <tr><td>Parks on the Air spots, DX cluster spots</td><td>The feed is off (both are off when the board is new), no band or no mode is chosen, or there is no current spot on the chosen bands and modes.</td><td>Check the <span class="ui">Spots</span> tab: both switches, <span class="ui wrap">Bands to show</span> and <span class="ui wrap">Modes to show</span>.</td></tr>
+      <tr><td>FT8 decodes, ON AIR, Calling you, QSO logged</td><td>The board does not hear WSJT-X, or <span class="ui wrap">Show WSJT-X on the board</span> is off. The FT8 decodes screen also stays out when no station has called CQ or called you in the last 90 seconds. Calling you stays out while WSJT-X is transmitting and for 3 minutes after it last transmitted.</td><td>Follow <a class="xref" href="#sec-t-wsjtx"></a>.</td></tr>
       <tr><td>Next net, Net starting soon</td><td>No net is saved.</td><td>Follow <a class="xref" href="#sec-nets"></a>, and tap the <span class="ui">Save</span> button at the foot of the <span class="ui">Nets</span> tab, below <span class="ui">Contests</span>.</td></tr>
       <tr><td>Next contest</td><td>The screen is <span class="ui">Skipped</span> as supplied. When it is in the rotation, it shows only within 30 days of a contest.</td><td>Turn the screen on at the <span class="ui">Screens</span> tab.</td></tr>
       <tr><td>Logbook total</td><td>The total is 0.</td><td>Follow <a class="xref" href="#sec-logbook"></a>.</td></tr>
-      <tr><td>Every regular and live screen, at night</td><td>Quiet hours. Between <span class="ui wrap">Quiet hours start</span> and <span class="ui wrap">Quiet hours end</span> the board shows only the Clock.</td><td>Read <a class="xref" href="#sec-quiet"></a>. To change the times, follow <a class="xref" href="#sec-task-bright"></a>.</td></tr>
-      <tr><td>Alert screens, at night</td><td><span class="ui wrap">Alerts during quiet hours</span> is set to <span class="ui wrap">Do not show them</span>.</td><td>On the <span class="ui">Display</span> tab, choose <span class="ui wrap">Show them, no chime</span> or <span class="ui wrap">Show them with a chime</span>.</td></tr>
+      <tr><td>My station today</td><td>The board does not hear WSJT-X, no contact has been logged since midnight, and no station has been heard on the current band in the last 15 minutes.</td><td>Follow <a class="xref" href="#sec-t-wsjtx"></a>.</td></tr>
       <tr><td>My own messages</td><td>No message is entered on the <span class="ui">Display</span> tab.</td><td>Follow <a class="xref" href="#sec-task-messages"></a>.</td></tr>
       <tr><td>License anniversary</td><td>The screen is shown only on an anniversary of the date under <span class="ui wrap">Licensed since</span>, when the number of years is a multiple of 5 and at least 50.</td><td>Check <span class="ui wrap">Licensed since</span> on the <span class="ui">Station</span> tab. See <a class="xref" href="#scr-anniv"></a>.</td></tr>
       <tr><td>Any screen that uses internet data</td><td>The status line shows <span class="ui wrap">no connection to the relay</span>, <span class="ui wrap">relay answered</span> with a number, or an age beyond the limit in <a class="xref" href="#tab-fresh"></a>.</td><td>Check that the home internet connection works. The board retries within a minute. If one feed stays old for more than a day while the others are current, contact the builder.</td></tr>
@@ -1795,8 +1848,7 @@
   <h2 id="sec-t-pinned">The panel keeps showing one screen</h2>
   <ol class="steps">
     <li>If the panel showed <span class="led">PINNED</span> earlier, the screen is pinned for up to 1 hour. Press the <b>BOOT</b> button twice quickly. The panel shows <span class="led">UNPINNED</span> and the rotation continues. See <a class="xref" href="#sec-task-pin"></a>.</li>
-    <li>If the time is within quiet hours, the board shows only the Clock. See <a class="xref" href="#sec-quiet"></a>.</li>
-    <li>If the screen is My own messages, it stays until every message has been shown once. See <a class="xref" href="#scr-custom"></a>.</li>
+        <li>If the screen is My own messages, it stays until every message has been shown once. See <a class="xref" href="#scr-custom"></a>.</li>
     <li>If none of these applies, open the <span class="ui">Screens</span> tab and check which screens are <span class="ui wrap">In rotation</span> and which have data. See <a class="xref" href="#sec-t-missing"></a>.</li>
   </ol>
 
@@ -1828,19 +1880,19 @@
     <li>Check the number beside the slider. At 0 the board is silent. Drag the slider to 50 and tap <span class="ui">Test</span>.</li>
     <li>If the row shows <span class="ui wrap">Chimes are off (Alerts tab)</span>, open the <span class="ui">Alerts</span> tab, turn <span class="ui wrap">Play chimes</span> On and tap <span class="ui">Save</span>.</li>
     <li>If the row shows <span class="ui wrap">Speaker not working — check it is plugged in</span>, or the test is silent at a volume of 50, check that the speaker's plug is pushed fully into its socket on the controller (<a class="xref" href="#fig-hardware"></a>, item <span class="c">7</span>).</li>
-    <li>If the test plays but an alert is silent, check the time. From <span class="ui wrap">Quiet hours start</span> to <span class="ui wrap">Quiet hours end</span> on the <span class="ui">Display</span> tab, no chime sounds unless <span class="ui wrap">Alerts during quiet hours</span> on the same tab is set to <span class="ui wrap">Show them with a chime</span> (<a class="xref" href="#sec-quiet"></a>).</li>
+    <li>If the test plays but an alert is silent, check the time. From <span class="ui wrap">Silent hours start</span> to <span class="ui wrap">Silent hours end</span> on the <span class="ui">Alerts</span> tab, no chime sounds (<a class="xref" href="#sec-silent"></a>). Also check that the switch for that kind of chime is on: <span class="ui wrap">Chime when someone calls me</span> and <span class="ui wrap">Chime for space weather</span> are off when the board is new.</li>
     <li>Open the <span class="ui">Alerts</span> tab and check the switch for that kind of chime. Then open the <span class="ui">Screens</span> tab and check that the alert screen is not <span class="ui">Skipped</span>.</li>
   </ol>
-  <p>The ON AIR, QSO logged and Space weather alerts have no chime. Watches, advisories and statements for severe weather have none either. The board also leaves out a chime that would follow another within 10 seconds, or one of the same kind within a minute.</p>
+  <p>The ON AIR and QSO logged alerts have no chime. Watches, advisories and statements for severe weather have none either. The board also leaves out a chime that would follow another within 10 seconds, or one of the same kind within a minute.</p>
 
   <h2 id="sec-t-alerts">An alert appears too often</h2>
   <table class="trouble keep" id="tab-t-alerts">
     <caption><span class="tabnum"></span> Reducing alerts</caption>
     <thead><tr><th>Alert</th><th>Why it repeats</th><th>What to do</th></tr></thead>
     <tbody>
-      <tr><td>Severe weather alert</td><td>It returns once in each pass through the rotation until the alert expires. Advisories and statements are shown as well as warnings.</td><td>To stop all weather alerts, turn <span class="ui wrap">Severe weather alerts</span> off on the <span class="ui">Location</span> tab. To keep the screen and stop the sound, turn off <span class="ui wrap">Chime for severe weather</span> on the <span class="ui">Alerts</span> tab. Only warnings sound a chime.</td></tr>
-      <tr><td>Space weather alert</td><td>The Kp index or the X-ray flux is at or above the level set.</td><td>Raise <span class="ui wrap">Geomagnetic storm alert at Kp</span> or <span class="ui wrap">Solar flare alert at class</span> on the <span class="ui">Alerts</span> tab.</td></tr>
-      <tr><td>Watched DX or POTA</td><td>A watch-list entry matches many spots. A short prefix such as K matches every call sign that begins with it.</td><td>Remove or lengthen the entry on the <span class="ui">Spots</span> tab.</td></tr>
+      <tr><td>Severe weather alert</td><td>It interrupts once for each new notice, or one raised to a higher severity, and then comes round in the rotation while a notice is in effect. Advisories and statements join the rotation without interrupting.</td><td>To stop all weather notices, turn <span class="ui wrap">Severe weather alerts</span> off on the <span class="ui">Location</span> tab. To show fewer, set <span class="ui wrap">Weather notices to show</span> to <span class="ui wrap">Warnings only</span> or <span class="ui wrap">Warnings and watches</span>. To keep the screen and stop the sound, turn off <span class="ui wrap">Chime for severe weather</span> on the <span class="ui">Alerts</span> tab. Only warnings sound a chime.</td></tr>
+      <tr><td>Space weather alert</td><td>The Kp index or the X-ray flux is at or above the level set. The screen interrupts once, and again for a higher whole Kp number or a higher flare class, then comes round in the rotation while the level is reached.</td><td>Raise <span class="ui wrap">Geomagnetic storm alert at Kp</span> or <span class="ui wrap">Solar flare alert at class</span> on the <span class="ui">Alerts</span> tab.</td></tr>
+      <tr><td>Watched DX or POTA</td><td>A watch-list entry matches many spots. A short prefix such as K matches every call sign that begins with it.</td><td>Remove or lengthen the entry on the <span class="ui">Spots</span> tab or under <span class="ui wrap">Stations to watch</span> on the <span class="ui">WSJT-X</span> tab.</td></tr>
       <tr><td>Net starting soon</td><td>It returns once in each pass through the rotation during the warning time.</td><td>Reduce <span class="ui wrap">Warn me before a net (minutes)</span> on the <span class="ui">Nets</span> tab.</td></tr>
     </tbody>
   </table>
@@ -1911,7 +1963,7 @@
     <tbody>
       <tr><td>Your location, rounded to two decimal places of latitude and longitude (about 1 km), and the units chosen</td><td>To the relay, which passes the rounded location to Open-Meteo and to the National Weather Service to obtain the weather and alerts.</td></tr>
       <tr><td>The bands and modes chosen for spots, and whether automatic (skimmer) POTA spots are hidden</td><td>To the relay.</td></tr>
-      <tr><td>The watch lists: the parks, call signs and country prefixes on the <span class="ui">Spots</span> tab, and <span class="ui wrap">Stations to watch for</span> on the <span class="ui">WSJT-X</span> tab</td><td>To the relay, which uses them to pick out matching spots. The relay therefore receives these lists.</td></tr>
+      <tr><td>The watch lists: the parks, call signs and country prefixes on the <span class="ui">Spots</span> tab, and <span class="ui wrap">Stations to watch</span> on the <span class="ui">WSJT-X</span> tab</td><td>To the relay, which uses them to pick out matching spots. The relay therefore receives these lists.</td></tr>
       <tr><td>For a software update check: the update type (Stable or Beta) and the board's software version</td><td>To the relay. The update file itself comes from GitHub.</td></tr>
       <tr><td>A request for the time</td><td>To the time servers pool.ntp.org and time.nist.gov.</td></tr>
     </tbody>
@@ -1939,6 +1991,7 @@
     <dt>Board</dt><dd>The whole device: panel, controller and speaker.</dd>
     <dt>BOOT button</dt><dd>A button on the controller. Pressed once, it shows the setup page address on the panel. Pressed twice quickly, it pins the current screen or releases the pin. Held for 5 seconds, it makes the board forget its Wi-Fi network and page password.</dd>
     <dt>Chime</dt><dd>A short pattern of notes from the speaker that accompanies some alerts.</dd>
+    <dt>Civil twilight</dt><dd>The period after sunset, and before sunrise, in which the sun is less than 6 degrees below the horizon. The panel reaches night brightness at its end.</dd>
     <dt>Controller</dt><dd>The circuit board on the back of the panel that runs the board's software. It carries the ports and buttons.</dd>
     <dt>Demo mode</dt><dd>A test state in which the panel shows every screen in turn with sample data.</dd>
     <dt>Factory reset</dt><dd>An action on the <span class="ui">System</span> tab that erases every setting and the saved Wi-Fi network.</dd>
@@ -1949,8 +2002,8 @@
     <dt>Page password</dt><dd>An optional password that the setup page requires before it saves a change. The user name is <kbd>admin</kbd>.</dd>
     <dt>Panel</dt><dd>The 64 × 32 LED face of the board.</dd>
     <dt>Pinned screen</dt><dd>A screen kept on the panel for up to 1 hour after the BOOT button is pressed twice quickly.</dd>
-    <dt>Quiet hours</dt><dd>The period set on the <span class="ui">Display</span> tab in which the panel is at night brightness and shows the Clock alone.</dd>
-    <dt>Regular screen</dt><dd>A screen that is always in the rotation when it has data, such as the Clock.</dd>
+
+    <dt>Regular screen</dt><dd>A screen that is in the rotation whenever it has data, such as the Clock. Severe weather alert, Space weather alert and License anniversary also interrupt the rotation once when there is something new.</dd>
     <dt>Relay</dt><dd>An internet service run by the builder that collects the public data and passes it to the board.</dd>
     <dt>RESET button</dt><dd>A button on the controller. One press restarts the board and keeps all settings.</dd>
     <dt>Rotation</dt><dd>The repeating cycle in which the board shows its screens.</dd>
@@ -1959,6 +2012,7 @@
     <dt>Setup network</dt><dd>The Wi-Fi network named W2MXL-BOARD that the board creates while it has no home network.</dd>
     <dt>Setup page</dt><dd>The web page the board serves on the home network, where every setting is changed.</dd>
     <dt>Shared address</dt><dd>The setup page's term for a multicast address. WSJT-X reports sent to 224.0.0.1 can be received by the board and by other programs at once.</dd>
+    <dt>Silent hours</dt><dd>The period set on the <span class="ui">Alerts</span> tab in which no chime sounds. Screens and brightness are not affected.</dd>
     <dt>Skipped</dt><dd>The state of a screen that the board never shows.</dd>
     <dt>Status line</dt><dd>The line of text under the live picture on the setup page that reports the board's connection, clock, software and data ages.</dd>
     <dt>Tab</dt><dd>One of the ten groups of settings on the setup page.</dd>
@@ -2012,7 +2066,7 @@
       <p>Check on the setup page: WSJT-X tab, <b>Hearing WSJT-X: Yes</b>.</p>
 
       <h3>Chime volume</h3>
-      <p>Top of every tab: drag the <b>Chime volume</b> slider (0 is silent), tap <b>Test</b>. All chimes off: Alerts tab, <b>Play chimes</b> Off, <b>Save</b>. Quiet hours (Display tab) silence chimes unless <b>Alerts during quiet hours</b> is <b>Show them with a chime</b>.</p>
+      <p>Top of every tab: drag the <b>Chime volume</b> slider (0 is silent), tap <b>Test</b>. All chimes off: Alerts tab, <b>Play chimes</b> Off, <b>Save</b>. Silent hours (Alerts tab) stop all chimes.</p>
 
       <h3>Colors on the panel</h3>
       <table>
@@ -2028,12 +2082,12 @@
       <table class="w1" style="--w1:1.05in">
         <thead><tr><th>Panel shows</th><th>Meaning</th><th>Chime</th></tr></thead>
         <tr><td>ON AIR</td><td>QSO in progress in WSJT-X</td><td>None</td></tr>
-        <tr><td>CALLING YOU</td><td>A station is calling you</td><td>Two rising notes</td></tr>
+        <tr><td>CALLING YOU</td><td>A station is calling you</td><td>Rising notes, if on</td></tr>
         <tr><td>LOGGED</td><td>WSJT-X logged the contact</td><td>None</td></tr>
         <tr><td>DX or POTA with a star</td><td>A watched station, country or park is spotted</td><td>Three quick notes</td></tr>
         <tr><td>NET SOON</td><td>A net starts within the warning time</td><td>Falling two-tone</td></tr>
-        <tr><td>Red or amber rails</td><td>Weather Service alert for your location</td><td>Three low-high pairs, for warnings only</td></tr>
-        <tr><td>SPACE WX</td><td>Kp or solar flare at your alert level</td><td>None</td></tr>
+        <tr><td>Red or amber rails</td><td>Weather Service notice</td><td>Three low-high pairs, for warnings only</td></tr>
+        <tr><td>SPACE WX</td><td>Kp or solar flare at your alert level</td><td>Falling notes, if on</td></tr>
         <tr><td>QSOS! with stars</td><td>Logbook goal reached</td><td>Fanfare</td></tr>
       </table>
 

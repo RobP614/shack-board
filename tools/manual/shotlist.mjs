@@ -7,7 +7,7 @@ export const SAMPLE = {
   station: { grid: 'FN20' },
   wsjtx: { watchCalls: ['EA8AB'], watchDxcc: ['JA', 'VP8'], watchGrids: ['IL18'] },
   logbook: { startTotal: 1234, startConfirmed: 567 },
-  spots: { potaWatch: ['US-1234', 'N1ABC'], dxWatchCalls: ['3Y0K'], dxWatchDxcc: ['VP8'] },
+  spots: { potaEnabled: true, dxEnabled: true, potaWatch: ['US-1234'], dxWatchDxcc: ['VP8'] },
   nets: { list: [{ name: 'ARES NET', day: 'wed', time: '20:00', freq: '146.940', offset: '-', tone: '100.0' }] },
   system: { pagePassword: 'sample-only' },
 };
@@ -88,10 +88,10 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'location-weather', w: P, h: 510, seed: { station: { grid: 'FN20' } }, status: FRESH, tab: 'location', snoozeNudge: true,
-    steps: [NOSTICK], scrollTo: f('nwsAlerts'),
+    name: 'location-weather', w: P, h: 770, seed: { station: { grid: 'FN20' } }, status: FRESH, tab: 'location', snoozeNudge: true,
+    steps: [NOSTICK], scrollTo: f('nwsLevel'),
     callouts: [
-      { n: 1, el: `$field('nwsAlerts').querySelector('.switch')`, side: 'left' },
+      { n: 1, el: `$field('nwsLevel').querySelector('.seg')`, side: 'left' },
       { n: 2, el: `$q('#f_imagingCloudMax')`, side: 'left' },
       { n: 3, el: `$text('#panel .savebar button', 'Save')`, side: 'left' },
     ],
@@ -106,7 +106,7 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'wsjtx-watch', w: P, h: 990, seed: SAMPLE, status: RUNNING, tab: 'wsjtx', steps: [NOSTICK],
+    name: 'wsjtx-watch', w: P, h: 1120, seed: SAMPLE, status: RUNNING, tab: 'wsjtx', steps: [NOSTICK],
     scrollTo: `$text('h2', 'What to point out')`,
     callouts: [
       { n: 1, el: `$q('#f_highlightCall')`, side: 'left' },
@@ -128,7 +128,7 @@ export const SHOTS = [
   },
   // ---- Spots
   {
-    name: 'spots-show', w: P, h: 800, seed: SAMPLE, status: RUNNING, tab: 'spots', steps: [NOSTICK],
+    name: 'spots-show', w: P, h: 1010, seed: SAMPLE, status: RUNNING, tab: 'spots', steps: [NOSTICK],
     scrollTo: f('potaEnabled'),
     callouts: [
       { n: 1, el: `$field('potaEnabled').querySelector('.switch')`, side: 'left' },
@@ -137,12 +137,12 @@ export const SHOTS = [
     ],
   },
   {
-    name: 'spots-watch', w: P, h: 972, seed: SAMPLE, status: RUNNING, tab: 'spots', steps: [NOSTICK],
+    name: 'spots-watch', w: P, h: 950, seed: SAMPLE, status: RUNNING, tab: 'spots', steps: [NOSTICK],
     scrollTo: `$text('h2', 'What to point out')`,
     callouts: [
       { n: 1, el: `$field('potaWatch').querySelector('.list')`, side: 'left', ay: 26 },
-      { n: 2, el: `$field('dxWatchCalls').querySelector('.list')`, side: 'left', ay: 26 },
-      { n: 3, el: `$field('dxWatchDxcc').querySelector('.list')`, side: 'left', ay: 26 },
+      { n: 2, el: `$field('dxWatchDxcc').querySelector('.list')`, side: 'left', ay: 26 },
+      { n: 3, el: `$text('p.help', 'Call signs to watch for')`, side: 'left' },
       { n: 4, el: `$text('#panel .savebar button', 'Save')`, side: 'left' },
     ],
   },
@@ -185,15 +185,22 @@ export const SHOTS = [
       { n: 4, el: `$text('.screen h3', 'Weather now').closest('.screen').querySelector('div > .btn:not(.small)')`, side: 'left' },
     ],
   },
+  {
+    name: 'screens-group', w: P, h: 450, seed: SAMPLE, status: RUNNING, tab: 'screens', steps: [NOSTICK],
+    scrollTo: `$text('h2', 'Radio conditions')`, scrollPad: 12,
+    callouts: [
+      { n: 1, el: `$text('h2', 'Radio conditions')`, side: 'left' },
+      { n: 2, el: `$text('.screen h3', 'Space weather alert').nextElementSibling`, side: 'left' },
+      { n: 3, el: `$union($q('[aria-label="Move Space weather alert up"]'), $q('[aria-label="Move Space weather alert down"]'))`, side: 'right' },
+    ],
+  },
   // ---- Display
   {
-    name: 'display-brightness', w: P, h: 892, seed: SAMPLE, status: RUNNING, tab: 'display', steps: [NOSTICK],
+    name: 'display-brightness', w: P, h: 650, seed: SAMPLE, status: RUNNING, tab: 'display', steps: [NOSTICK],
     scrollTo: f('brightDay'),
     callouts: [
       { n: 1, el: `$q('#f_brightDay')`, side: 'left' },
       { n: 2, el: `$q('#f_brightNight')`, side: 'left' },
-      { n: 3, el: `$q('#f_quietStart')`, side: 'left' },
-      { n: 4, el: `$q('#f_quietEnd')`, side: 'left' },
     ],
   },
   {
@@ -221,6 +228,15 @@ export const SHOTS = [
       { n: 1, el: `$field('chime').querySelector('.switch')`, side: 'left' },
       { n: 2, el: `$q('#f_volume')`, side: 'left' },
       { n: 3, el: `$text('button', 'Test chime')`, side: 'left' },
+    ],
+  },
+  {
+    name: 'alerts-silent', w: P, h: 590, seed: SAMPLE, status: RUNNING, tab: 'alerts', steps: [NOSTICK],
+    scrollTo: `$text('h2', 'Silent hours')`,
+    callouts: [
+      { n: 1, el: `$q('#f_silentStart')`, side: 'left' },
+      { n: 2, el: `$q('#f_silentEnd')`, side: 'left' },
+      { n: 3, el: `$text('#panel .savebar button', 'Save')`, side: 'left' },
     ],
   },
   // ---- System tools
