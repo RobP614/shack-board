@@ -38,6 +38,9 @@ constexpr uint32_t WSJTX_CALLING_QUIET_MS = 180000;   // no CALLING YOU while an
                                                       // transmitted less than this ago: he is at the radio and sees
                                                       // the caller there (2026-12-20 owner decision)
 constexpr int WSJTX_DECODES = 40;                     // decode ring buffer
+constexpr int WSJTX_HEARD = 256;                      // stations heard (the "My station today" screen)
+constexpr uint32_t WSJTX_HEARD_MS = 15UL * 60 * 1000;   // ... counted over the last 15 minutes
+constexpr uint16_t WSJTX_HEARD_NO_KM = 0xFFFF;
 constexpr int WSJTX_CLIENTS = 4;                      // WSJT-X instances tracked at once (one per rig)
 
 enum WsjtxType : uint32_t {
@@ -210,6 +213,13 @@ struct WsjtxLoggedQso {
   int64_t offEpoch = 0;   // time off (UTC epoch s) from the message, 0 = not sent; the logbook dedupes on it
 };
 
+// Stations heard in the last WSJTX_HEARD_MS on one band (the "My station today" screen, page 2). Runtime only.
+struct WsjtxHeardSummary {
+  int count = 0;         // distinct stations (by home call)
+  int km = -1;           // the farthest of them that gave a grid square, -1 = none (or no station location)
+  char band[6] = "";     // the band counted: the current WSJT-X's, else the most recently heard
+};
+
 class WsjtxState {
  public:
   // Parses one datagram and applies it. Returns the parse result (counted in the stats either way).
@@ -235,6 +245,11 @@ class WsjtxState {
   const WsjtxDecodeRow &decode(int i) const;   // 0 = oldest
   void addDecodeRow(const WsjtxDecodeRow &r);  // demo fixtures and tests
   void clearDecodes() { head_ = nDecodes_ = 0; }
+
+  // A station sent a message (every confident, live decode with a sender, not his own call). `grid` "" = none;
+  // the distance is from the station location (Settings::haveLocation). Public for demo mode and the tests.
+  void noteHeard(const char *call, const char *grid, const char *band, uint32_t nowMs, const Settings &s);
+  WsjtxHeardSummary heard(uint32_t nowMs) const;
 
   // Events for the alert screens. Sequence numbers start at 0 = never.
   uint32_t callingSeq = 0, callingMs = 0;
@@ -262,6 +277,12 @@ class WsjtxState {
     char call[14];
     uint32_t ms;
   } alerted_[4] = {};
+  struct Heard {
+    bool used;
+    uint32_t key, ms;   // key: FNV-1a of the home call
+    uint16_t km;
+    char band[6];
+  } heard_[WSJTX_HEARD] = {};
   int nextAlert_ = 0;
 };
 

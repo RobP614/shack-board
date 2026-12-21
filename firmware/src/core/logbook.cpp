@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "timeutil.h"
+
 uint32_t Logbook::nextMilestone(uint32_t total, uint32_t m) {
   if (!m) return 0;
   const uint64_t n = ((uint64_t)total / m + 1) * m;
@@ -48,8 +50,17 @@ LogbookInfo Logbook::info(const Settings &s) const {
   return i;
 }
 
-bool Logbook::onLogged(const WsjtxLoggedQso &q, const Settings &s, uint32_t nowMs) {
-  if (!s.wsjtxEnabled || !s.countWsjtx) return false;
+static int32_t localDayKey(const Settings &s, int64_t epoch) {
+  const LocalTime t = tzLocal(s.tzRule, epoch);
+  return t.year * 10000 + t.month * 100 + t.day;
+}
+
+uint32_t Logbook::qsosToday(const Settings &s, int64_t now) const {
+  return now > 0 && todayKey_ && localDayKey(s, now) == todayKey_ ? todayQsos_ : 0;
+}
+
+bool Logbook::onLogged(const WsjtxLoggedQso &q, const Settings &s, uint32_t nowMs, int64_t nowEpoch) {
+  if (!s.wsjtxEnabled) return false;
   // No time from WSJT-X: use arrival time (still dedupes a resend; meaningless across a reboot, which is harmless).
   const long long ep = q.offEpoch ? (long long)q.offEpoch : (long long)(nowMs / 1000);
   char pre[40];
@@ -64,6 +75,18 @@ bool Logbook::onLogged(const WsjtxLoggedQso &q, const Settings &s, uint32_t nowM
   snprintf(k, sizeof k, "%s%lld", pre, ep);
   recent_.push_back(k);
   while ((int)recent_.size() > LOGBOOK_RECENT) recent_.erase(recent_.begin());
+  dirty_ = true;
+  const int64_t day = q.offEpoch ? q.offEpoch : nowEpoch;
+  if (day > 0) {
+    const int32_t key = localDayKey(s, day);
+    if (key != todayKey_) {
+      todayKey_ = key;
+      todayQsos_ = 0;
+    }
+    if (todayQsos_ < 0xFFFFFFFFu) todayQsos_++;
+    snprintf(todayCall_, sizeof todayCall_, "%s", q.call);
+  }
+  if (!s.countWsjtx) return false;
 
   const uint32_t before = total(s);
   if (added_ < 0xFFFFFFFFu) added_++;
@@ -96,6 +119,12 @@ std::string Logbook::toJson() const {
   d["wsjtxAdded"] = added_;
   d["lastMilestone"] = lastMilestone_;
   if (anniversaryYear_) d["anniversaryShown"] = anniversaryYear_;
+  if (todayKey_) {
+    JsonObject t = d["today"].to<JsonObject>();
+    t["day"] = todayKey_;
+    t["qsos"] = todayQsos_;
+    t["last"] = todayCall_;
+  }
   JsonArray a = d["recent"].to<JsonArray>();
   for (const std::string &r : recent_) a.add(r);
   std::string out;
@@ -106,6 +135,9 @@ std::string Logbook::toJson() const {
 void Logbook::reset() {
   added_ = lastMilestone_ = 0;
   anniversaryYear_ = 0;
+  todayKey_ = 0;
+  todayQsos_ = 0;
+  todayCall_[0] = 0;
   recent_.clear();
   dirty_ = false;
 }
@@ -122,6 +154,12 @@ bool Logbook::fromJson(const char *json, size_t n) {
   lastMilestone_ = l | 0u;
   JsonVariantConst an = d["anniversaryShown"];
   if (an.is<int>() && an.as<int>() >= 1900 && an.as<int>() <= 9999) anniversaryYear_ = an.as<int>();
+  JsonVariantConst td = d["today"]["day"], tq = d["today"]["qsos"];   // optional (2026-12-20); a bad one is dropped
+  if (td.is<int32_t>() && td.as<int32_t>() >= 10000101 && td.as<int32_t>() <= 99991231 && tq.is<uint32_t>()) {
+    todayKey_ = td.as<int32_t>();
+    todayQsos_ = tq.as<uint32_t>();
+    snprintf(todayCall_, sizeof todayCall_, "%s", d["today"]["last"] | "");
+  }
   JsonArrayConst r = d["recent"];
   for (JsonVariantConst v : r) {
     const char *s = v | "";

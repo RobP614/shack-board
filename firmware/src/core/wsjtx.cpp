@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "astro.h"
 #include "settings.h"
 
 // ---------------------------------------------------------------- reader
@@ -492,6 +493,7 @@ void WsjtxState::reset() {
   txSessionMs_ = lastTxEndMs_ = 0;
   anyTx_ = false;
   for (Alerted &a : alerted_) a = Alerted();
+  for (Heard &h : heard_) h = Heard();
   nextAlert_ = 0;
   callingSeq = callingMs = 0;
   callingCall[0] = 0;
@@ -627,6 +629,8 @@ void WsjtxState::onDecode(int ci, const WsjtxDecode &d, uint32_t nowMs, const Se
   r.cls = classifyDecode(r.text, r.msg, s, &addressed);
   r.lowConfidence = d.lowConfidence;
   addDecodeRow(r);
+  if (!d.lowConfidence && !d.offAir && *r.msg.from && !sameStation(r.msg.from, s.call.c_str()))
+    noteHeard(r.msg.from, r.msg.grid, r.band, nowMs, s);
   // CALLING YOU: a decode addressed to him, from a station he is not already working (WSJT-X's DX call), not a
   // doubtful or played-back decode, not the same station again within 2 minutes, and not while he is operating (any
   // WSJT-X transmitting now or within the last 3 minutes; the decode list in WSJT-X shows the caller).
@@ -642,6 +646,55 @@ void WsjtxState::onDecode(int ci, const WsjtxDecode &d, uint32_t nowMs, const Se
   callingMs = nowMs;
   snprintf(callingCall, sizeof callingCall, "%s", r.msg.from);
   callingSnr = r.snr;
+}
+
+void WsjtxState::noteHeard(const char *call, const char *grid, const char *band, uint32_t nowMs, const Settings &s) {
+  char base[16];
+  baseCall(call, base, sizeof base);
+  uint32_t key = 2166136261u;
+  for (const char *p = base; *p; p++) key = (key ^ (uint8_t)*p) * 16777619u;
+  uint16_t km = WSJTX_HEARD_NO_KM;
+  double la, lo;
+  if (grid && *grid && s.haveLocation && gridToLatLon(grid, la, lo)) {
+    const double d = greatCircleKm(s.lat, s.lon, la, lo);
+    km = (uint16_t)(d < 0 ? 0 : d > 20100 ? 20100 : d + 0.5);
+  }
+  Heard *slot = nullptr;
+  for (Heard &h : heard_) {
+    if (h.used && h.key == key && !strcmp(h.band, band)) {
+      slot = &h;
+      break;
+    }
+    if (!slot || (slot->used && (!h.used || nowMs - h.ms > nowMs - slot->ms))) slot = &h;   // free, else oldest
+  }
+  if (!slot->used || slot->key != key || strcmp(slot->band, band)) {
+    *slot = Heard();
+    slot->used = true;
+    slot->key = key;
+    slot->km = WSJTX_HEARD_NO_KM;
+    snprintf(slot->band, sizeof slot->band, "%s", band);
+  }
+  slot->ms = nowMs;
+  if (km != WSJTX_HEARD_NO_KM) slot->km = km;
+}
+
+WsjtxHeardSummary WsjtxState::heard(uint32_t nowMs) const {
+  WsjtxHeardSummary r;
+  const WsjtxClient *c = current(nowMs);
+  if (c && c->band[0]) snprintf(r.band, sizeof r.band, "%s", c->band);
+  else {
+    const Heard *newest = nullptr;
+    for (const Heard &h : heard_)
+      if (h.used && nowMs - h.ms < WSJTX_HEARD_MS && (!newest || nowMs - h.ms < nowMs - newest->ms)) newest = &h;
+    if (!newest) return r;
+    snprintf(r.band, sizeof r.band, "%s", newest->band);
+  }
+  for (const Heard &h : heard_) {
+    if (!h.used || nowMs - h.ms >= WSJTX_HEARD_MS || strcmp(h.band, r.band)) continue;
+    r.count++;
+    if (h.km != WSJTX_HEARD_NO_KM && h.km > r.km) r.km = h.km;
+  }
+  return r;
 }
 
 void WsjtxState::addDecodeRow(const WsjtxDecodeRow &r) {

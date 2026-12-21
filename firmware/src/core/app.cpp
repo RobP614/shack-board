@@ -10,7 +10,10 @@ void App::begin(uint32_t nowMs, bool playBoot) { rotation_.begin(nowMs, playBoot
 WsjtxParse App::wsjtxPacket(const uint8_t *p, size_t n, uint32_t nowMs) {
   const uint32_t seq = data.wsjtx.loggedSeq;
   const WsjtxParse r = data.wsjtx.packet(p, n, nowMs, settings.get());
-  if (data.wsjtx.loggedSeq != seq) logbook.onLogged(data.wsjtx.logged, settings.get(), nowMs);
+  if (data.wsjtx.loggedSeq != seq) {   // today's date if WSJT-X sent no time: the last valid clock, moved on
+    const int64_t epoch = clockEpoch_ ? clockEpoch_ + (int64_t)((nowMs - clockMs_) / 1000) : 0;
+    logbook.onLogged(data.wsjtx.logged, settings.get(), nowMs, epoch);
+  }
   return r;
 }
 
@@ -56,6 +59,10 @@ PinChange App::togglePin(uint32_t nowMs) {
 // no-WiFi notice (4 s a minute) > rotation.
 void App::tick(uint32_t nowMs, const Clock &clock) {
   const Settings &s = settings.get();
+  if (clock.valid()) {
+    clockEpoch_ = clock.epoch;
+    clockMs_ = nowMs;
+  }
   if (overlayChanged_) {
     overlayChanged_ = false;
     overlaySince_ = nowMs;

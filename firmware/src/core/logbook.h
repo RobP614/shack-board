@@ -22,13 +22,21 @@ struct LogbookInfo {
   uint32_t toGo = 0;           // next - total (always >= 1)
   float frac = 0;              // 0..1 progress from the previous milestone to `next`
   uint32_t wsjtxAdded = 0;
+  // Today (local date, station.tz): contacts WSJT-X logged and the last call worked ("My station today" screen).
+  // Filled in by eventsUpdate (it needs the clock), not by info().
+  uint32_t today = 0;
+  char lastCall[16] = "";
 };
 
 class Logbook {
  public:
-  // Counted at most once per contact. `nowMs` is only the fallback clock when WSJT-X sent no time. Returns true if
-  // it counted. Ignored while WSJT-X is disabled or countWsjtx is off.
-  bool onLogged(const WsjtxLoggedQso &q, const Settings &s, uint32_t nowMs);
+  // Counted at most once per contact. `nowMs` is only the fallback clock when WSJT-X sent no time (`nowEpoch` the
+  // fallback date for today's count, 0 = unknown). Returns true if it counted in the total. Ignored while WSJT-X is
+  // disabled. Today's count (qsosToday) goes up even when countWsjtx is off: it is not part of the total.
+  bool onLogged(const WsjtxLoggedQso &q, const Settings &s, uint32_t nowMs, int64_t nowEpoch = 0);
+  // Contacts logged on the local date of `now` (0 if `now` is 0 or none yet that day), and the last call of them.
+  uint32_t qsosToday(const Settings &s, int64_t now) const;
+  const char *lastCallToday() const { return todayCall_; }
   // Dad changed startTotal: his new number already includes what WSJT-X logged, so the added count restarts at 0.
   // Never raises a milestone.
   void onSettingsApplied(const Settings &before, const Settings &after);
@@ -63,6 +71,9 @@ class Logbook {
  private:
   uint32_t added_ = 0, lastMilestone_ = 0;
   int anniversaryYear_ = 0;
+  int32_t todayKey_ = 0;   // local date yyyymmdd of todayQsos_
+  uint32_t todayQsos_ = 0;
+  char todayCall_[16] = "";
   // "CALL|BAND|epochS", oldest first, at most LOGBOOK_RECENT
   std::vector<std::string> recent_;
   bool dirty_ = false;

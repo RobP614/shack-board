@@ -89,4 +89,6 @@ class App {
   PinChange pinNotice_ = PinChange::None;
   uint32_t pinNoticeSince_ = 0;
   std::string screenId_ = "boot";
+  int64_t clockEpoch_ = 0;   // the last valid wall clock tick() saw, and when (Logbook::onLogged's fallback date)
+  uint32_t clockMs_ = 0;
 };

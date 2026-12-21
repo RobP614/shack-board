@@ -23,6 +23,8 @@
 bool gridToLatLon(const char *grid, double &lat, double &lon);
 // chars = 4 or 6 ("FN20" / "FN20ab"). false if lat/lon is out of range.
 bool latLonToGrid(double lat, double lon, int chars, char *out, size_t n);
+// Great-circle distance in km on a sphere of radius 6371 km (the "My station today" screen's farthest station).
+double greatCircleKm(double lat1, double lon1, double lat2, double lon2);
 // "43.16" / "-77.6" -> number in [lo, hi]; false if empty or not a plain decimal number.
 bool parseDegrees(const char *s, double lo, double hi, double &out);
 

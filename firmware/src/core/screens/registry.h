@@ -87,6 +87,7 @@ extern const ScreenDef SCREEN_ONAIR;
 extern const ScreenDef SCREEN_DECODES;
 extern const ScreenDef SCREEN_DECODE_CALL;
 extern const ScreenDef SCREEN_LOGGED;
+extern const ScreenDef SCREEN_TODAY;   // 2026-12-20: My station today (ambient)
 // Phase 4 (docs/LEGIBILITY.md "Phase 4 screens"): alerts net_soon, dx_watch, pota_watch, milestone; live pota and
 // dx_spot (while fresh spots exist); ambient net, contest (off by default), logbook.
 extern const ScreenDef SCREEN_NET_SOON;

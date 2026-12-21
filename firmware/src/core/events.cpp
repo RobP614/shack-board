@@ -107,6 +107,8 @@ void eventsUpdate(DataStore &d, const Settings &s, const Clock &now, uint32_t no
   BoardEvents &ev = d.ev;
   ev.logbook = lb.info(s);
   const int64_t t = now.valid() ? now.epoch : 0;
+  ev.logbook.today = lb.qsosToday(s, t);
+  snprintf(ev.logbook.lastCall, sizeof ev.logbook.lastCall, "%s", ev.logbook.today ? lb.lastCallToday() : "");
   ScreenCtx c{s, now, d, 0, false};
   c.nowMs = nowMs;
 

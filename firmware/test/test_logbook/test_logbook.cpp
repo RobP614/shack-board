@@ -48,6 +48,56 @@ static void test_total_and_confirmed() {
   TEST_ASSERT_EQUAL_UINT32(9842, lb.total(s));
 }
 
+// My station today (2026-12-20): contacts logged on the local date, kept across a restart, counted with countWsjtx off.
+static void test_qsos_today() {
+  Logbook lb;
+  // 2026-12-20 23:30 EST = 2026-12-21 04:30 UTC
+  const int64_t late = 1797741000, next = late + 3600, now = late + 600;
+  const Settings s = cfg("{\"station\":{\"tz\":\"America/New_York\"}}");
+  TEST_ASSERT_EQUAL_UINT32(0, lb.qsosToday(s, now));
+  TEST_ASSERT_TRUE(lb.onLogged(qso("K1ABC", late), s, 0));
+  TEST_ASSERT_FALSE(lb.onLogged(qso("K1ABC", late + 30), s, 0));   // a resend: counted once
+  TEST_ASSERT_TRUE(lb.onLogged(qso("W9XYZ", late + 60, "40M"), s, 0));
+  TEST_ASSERT_EQUAL_UINT32(2, lb.qsosToday(s, now));
+  TEST_ASSERT_EQUAL_STRING("W9XYZ", lb.lastCallToday());
+  TEST_ASSERT_EQUAL_UINT32(0, lb.qsosToday(s, 0));                  // no clock
+  TEST_ASSERT_EQUAL_UINT32(0, lb.qsosToday(s, next));               // local midnight passed: a new day
+  // the day is the local date (station.tz) when the contact was logged: in UTC 23:30 EST is already 2026-12-21
+  const Settings utc = cfg("{\"station\":{\"tz\":\"UTC\"}}");
+  TEST_ASSERT_EQUAL_UINT32(0, lb.qsosToday(utc, next));
+  // countWsjtx off: today still counts, the total does not
+  const Settings off = cfg("{\"station\":{\"tz\":\"America/New_York\"},\"logbook\":{\"countWsjtx\":false}}");
+  TEST_ASSERT_FALSE(lb.onLogged(qso("N1AAA", late + 120), off, 0));
+  TEST_ASSERT_EQUAL_UINT32(3, lb.qsosToday(off, now));
+  TEST_ASSERT_EQUAL_UINT32(2, lb.wsjtxAdded());
+  // the first contact of the next day restarts the count
+  TEST_ASSERT_TRUE(lb.onLogged(qso("N2BBB", next), s, 0));
+  TEST_ASSERT_EQUAL_UINT32(1, lb.qsosToday(s, next));
+  TEST_ASSERT_EQUAL_UINT32(0, lb.qsosToday(s, now));
+  // no time from WSJT-X: the fallback date, else not in today's count
+  WsjtxLoggedQso q = qso("N3CCC", 0);
+  TEST_ASSERT_TRUE(lb.onLogged(q, s, 5000, next + 60));
+  TEST_ASSERT_EQUAL_UINT32(2, lb.qsosToday(s, next));
+  TEST_ASSERT_TRUE(lb.onLogged(qso("N4DDD", 0), s, 900000));
+  TEST_ASSERT_EQUAL_UINT32(2, lb.qsosToday(s, next));
+  // kept across a restart (logbook.json "today")
+  const std::string j = lb.toJson();
+  Logbook r;
+  TEST_ASSERT_TRUE(r.fromJson(j.data(), j.size()));
+  TEST_ASSERT_EQUAL_UINT32(2, r.qsosToday(s, next));
+  TEST_ASSERT_EQUAL_STRING("N3CCC", r.lastCallToday());
+  // a bad "today" is dropped, the rest of the file still loads
+  const char *badToday = "{\"wsjtxAdded\":4,\"today\":{\"day\":\"x\",\"qsos\":3}}";
+  TEST_ASSERT_TRUE(r.fromJson(badToday, strlen(badToday)));
+  TEST_ASSERT_EQUAL_UINT32(4, r.wsjtxAdded());
+  TEST_ASSERT_EQUAL_UINT32(0, r.qsosToday(s, next));
+  // WSJT-X off: nothing counts
+  const Settings wOff = cfg("{\"wsjtx\":{\"enabled\":false}}");
+  Logbook z;
+  TEST_ASSERT_FALSE(z.onLogged(qso("K1ABC", late), wOff, 0));
+  TEST_ASSERT_EQUAL_UINT32(0, z.qsosToday(wOff, late));
+}
+
 static void test_milestone_math() {
   TEST_ASSERT_EQUAL_UINT32(10000, Logbook::nextMilestone(9842, 10000));
   TEST_ASSERT_EQUAL_UINT32(20000, Logbook::nextMilestone(10000, 10000));   // exact multiple: strictly greater
@@ -287,6 +337,7 @@ int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_total_and_confirmed);
   RUN_TEST(test_milestone_math);
+  RUN_TEST(test_qsos_today);
   RUN_TEST(test_dedupe);
   RUN_TEST(test_start_total_edit_resets_added);
   RUN_TEST(test_milestone_event);

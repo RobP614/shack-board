@@ -307,6 +307,11 @@ What the implementation chose where the mockups left a gap, and the few changes 
   falls back to the night's average ("CLOUD 13%"). Page 2 has a navy bar "MOON 27%" (moon color), then the first
   moonrise or moonset in the dark hours ("SETS 9:14P", "RISES 1:05A", "RISE 10:28P" when "RISES 10:28P" is 63 px;
   "STAYS UP" / "STAYS DOWN" when there is none), then aurora.
+- **My station today (`today`, 2026-12-20; v2.py `today`).** The value grid of the clock date page: navy bar with
+  TODAY / LAST 15 MIN in white, the number in B12 white with QSOS / HEARD in teal (9,999 QSOS and 256 HEARD fit), a
+  grey B8 line: "LAST K9ABC" ("LAST VE3ABC" is 63 px, so a 6-character call stands alone, then its home call), and
+  the farthest station: "FAR 640 MI", "FAR 6,759MI", "FAR 12430MI", or the number and unit alone ("10877KM": "FAR
+  10877KM" is 63 px); "ON 20M" when no grid gave a distance.
 - **Severe.** Page 2 is UNTIL / FROM, the time ("6:00 PM") and TODAY or the weekday; an alert without an end
   time reads UNTIL / FURTHER / NOTICE. Up to three alerts take turns, two pages each, so the screen can stay longer
   than its dwell (pages never go under 4 s). The NWS abbreviation table now covers every word in the NWS event

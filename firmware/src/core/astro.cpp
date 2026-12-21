@@ -79,6 +79,13 @@ int64_t roundEpoch(double t) { return (int64_t)floor(t + 0.5); }
 }  // namespace
 
 // ---------------------------------------------------------------- Maidenhead
+double greatCircleKm(double lat1, double lon1, double lat2, double lon2) {
+  const double r = RAD;
+  const double dl = (lat2 - lat1) * r, dn = (lon2 - lon1) * r;
+  const double a = sin(dl / 2) * sin(dl / 2) + cos(lat1 * r) * cos(lat2 * r) * sin(dn / 2) * sin(dn / 2);
+  return 2 * 6371.0 * atan2(sqrt(a), sqrt(1 - a > 0 ? 1 - a : 0));
+}
+
 static char up(char c) { return (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
 
 bool gridToLatLon(const char *g, double &lat, double &lon) {

@@ -264,6 +264,14 @@ time it had already had (same page).
 - `decodes` (Tier 2, Live): in the playlist only while a client is active and there is something to show: the
   callsign view (up to three stations heard in the last 90 s on the current band, calling-me first, then watched,
   then CQs), or with `wsjtx.compactDecodes` the last four messages in S5.
+- `today` (Tier 3, My station today; owner decision 2026-12-20, `screens/today.cpp`): page TODAY = contacts WSJT-X
+  logged since local midnight (`Logbook::qsosToday`: the local date in `station.tz` of the QSO's time off, kept in
+  `/logbook.json` `today{day, qsos, last}`, counted after the logbook dedupe even when `logbook.countWsjtx` is off)
+  and the last call; page LAST 15 MIN = distinct stations (home call) heard on the current band in the last 15 min
+  and the farthest that sent a grid square (`WsjtxState::noteHeard` / `heard`: a 256-entry table, runtime only, fed
+  by every confident live decode with a sender other than `station.call`; distance from the station location to the
+  grid square centre, km or miles by `location.units`; "ON 20M" when none is known). A page with nothing is left
+  out; with neither, the screen is out of the rotation. Nothing leaves the board.
 
 `/api/status.wsjtx` = `{enabled, listen ("224.0.0.1:2237" / "unicast IP:port" / ""), active, client, mode, band,
 dialHz, transmitting, txEnabled, onAir, lastDecodeAgeS|null, clients, decodes, packets, bad, lastError, lastPacketAgeS|null, logged}`.

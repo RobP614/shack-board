@@ -1735,14 +1735,98 @@ static void test_alert_screens_first_and_interrupt() {
   TEST_ASSERT_EQUAL_STRING("boot", b.update(100, probe).def->id);
 }
 
+// My station today (2026-12-20): Logbook today count + WsjtxState heard table -> today screen, against v2.py today().
+static void test_today_screen() {
+  Frame f;
+  const Settings s = settingsWith("{\"station\":{\"grid\":\"FN20\"}}");   // miles (units us)
+  const uint32_t t0 = 1000000;
+  DataStore d{};
+  TEST_ASSERT_FALSE(availableAt(SCREEN_TODAY, s, d, t0));   // nothing yet: out of the rotation
+  d.ev.logbook.today = 12;
+  setStr(d.ev.logbook.lastCall, "K9ABC");
+  // 23 stations on 20M, one CQ with a grid (PM95, 10,877 km from FN20); one station twice; one on 40M
+  d.wsjtx.noteHeard("JA1XYZ", "PM95", "20M", t0, s);
+  for (int i = 0; i < 22; i++) {
+    char c[12];
+    snprintf(c, sizeof c, "W%dAB", i);
+    d.wsjtx.noteHeard(c, "", "20M", t0 + 1000, s);
+  }
+  d.wsjtx.noteHeard("JA1XYZ/P", "", "20M", t0 + 2000, s);   // same home call: still one station, grid kept
+  d.wsjtx.noteHeard("VK3ABC", "QF22", "40M", t0, s);        // another band (the newest heard is on 20M)
+  WsjtxHeardSummary h = d.wsjtx.heard(t0 + 3000);
+  TEST_ASSERT_EQUAL(23, h.count);
+  TEST_ASSERT_EQUAL(10877, h.km);
+  TEST_ASSERT_EQUAL_STRING("20M", h.band);
+  TEST_ASSERT_TRUE(availableAt(SCREEN_TODAY, s, d, t0 + 3000));
+  renderAt(f, SCREEN_TODAY, s, d, t0 + 3000, 0);
+  assertFrameEquals(EXPECTED_today, f, "today page 1");
+  renderAt(f, SCREEN_TODAY, s, d, t0 + 3000, 1);
+  assertFrameEquals(EXPECTED_today_p2, f, "today page 2");
+  {
+    const Clock c = clockAt(DEMO_EPOCH);
+    ScreenCtx ctx{s, c, d, 0, false};
+    ctx.nowMs = t0 + 3000;
+    TEST_ASSERT_EQUAL(2, screenPages(&SCREEN_TODAY, ctx));
+    // km (units si): "FAR 10,877KM" and "FAR 10877KM" are too wide (63 px): the number and unit alone
+    const Settings si = settingsWith("{\"station\":{\"grid\":\"FN20\"},\"location\":{\"units\":\"si\"}}");
+    ScreenCtx cs{si, c, d, 0, false};
+    cs.nowMs = t0 + 3000;
+    TodayView v;
+    TEST_ASSERT_TRUE(buildToday(cs, v));
+    TEST_ASSERT_EQUAL_STRING("10877KM", v.far);
+    // WSJT-X turned off on the setup page: the screen goes
+    const Settings off = settingsWith("{\"wsjtx\":{\"enabled\":false}}");
+    ScreenCtx co{off, c, d, 0, false};
+    co.nowMs = t0 + 3000;
+    TEST_ASSERT_FALSE(SCREEN_TODAY.available(co));
+  }
+  // 15 minutes after the last decode: nobody counts
+  TEST_ASSERT_EQUAL(0, d.wsjtx.heard(t0 + 2000 + WSJTX_HEARD_MS).count);
+  // no QSOs today, stations heard without grids: the one page, "ON 20M"
+  DataStore e{};
+  for (int i = 0; i < 5; i++) {
+    char c[12];
+    snprintf(c, sizeof c, "K%dXY", i);
+    e.wsjtx.noteHeard(c, "FN31", "20M", t0, settingsWith(nullptr));   // no station location: no distance
+  }
+  TEST_ASSERT_EQUAL(-1, e.wsjtx.heard(t0).km);
+  {
+    const Clock c = clockAt(DEMO_EPOCH);
+    ScreenCtx ctx{s, c, e, 0, false};
+    ctx.nowMs = t0;
+    TEST_ASSERT_EQUAL(1, screenPages(&SCREEN_TODAY, ctx));
+  }
+  renderAt(f, SCREEN_TODAY, s, e, t0, 0);
+  assertFrameEquals(EXPECTED_today_heard_only, f, "today heard only");
+  // the widest figures: 4-digit count, a call too wide for LAST, 256 heard, 5-digit km
+  TodayView w;
+  w.haveQsos = w.haveHeard = true;
+  setStr(w.qsos, "1,234");
+  setStr(w.last, "VP2V/K9ABC");
+  setStr(w.heard, "256");
+  setStr(w.far, "12430KM");   // v2.today_far(12430, "KM"): "FAR 12430KM" is 63 px
+  drawToday(f, w, 0);
+  assertFrameEquals(EXPECTED_today_km, f, "today wide page 1");
+  drawToday(f, w, 1);
+  assertFrameEquals(EXPECTED_today_km_p2, f, "today wide page 2");
+  // a full table: the oldest entry makes room
+  DataStore g{};
+  for (int i = 0; i < WSJTX_HEARD + 10; i++) {
+    char c[12];
+    snprintf(c, sizeof c, "K%dZZ", i);
+    g.wsjtx.noteHeard(c, "", "20M", t0 + (uint32_t)i, s);
+  }
+  TEST_ASSERT_EQUAL(WSJTX_HEARD, g.wsjtx.heard(t0 + 400).count);
+}
+
 static void test_screen_registry_and_demo() {
   size_t n;
   const ScreenDef *const *all = allScreens(n);
   const char *ids[] = {"clock",  "boot",  "test",  "weather_now", "forecast",    "sun_moon", "night_sky",
                        "bands",  "severe", "space", "onair",       "decodes",     "decode_call", "logged",
-                       "net_soon", "dx_watch", "pota_watch", "milestone", "pota", "dx_spot", "net", "contest", "logbook",
+                       "today", "net_soon", "dx_watch", "pota_watch", "milestone", "pota", "dx_spot", "net", "contest", "logbook",
                        "custom_text", "anniversary"};
-  const int pages[] = {2, 1, TEST_PAGES, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1};
+  const int pages[] = {2, 1, TEST_PAGES, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1};
   TEST_ASSERT_EQUAL(sizeof ids / sizeof ids[0], n);
   DataStore demo;
   demoFeedData(demo, DEMO_EPOCH);
@@ -1832,6 +1916,7 @@ int main() {
   RUN_TEST(test_app_pin_notice);
   RUN_TEST(test_app_address_and_boot_hold);
   RUN_TEST(test_screen_registry_and_demo);
+  RUN_TEST(test_today_screen);
   RUN_TEST(test_wsjtx_mockups);
   RUN_TEST(test_wsjtx_full_path);
   RUN_TEST(test_onair_holds_for_the_qso);

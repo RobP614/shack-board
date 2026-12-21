@@ -280,6 +280,17 @@ constexpr uint32_t DEMO_LOGBOOK_TOTAL = 1234, DEMO_LOGBOOK_CONFIRMED = 567;
 bool buildLogbook(const ScreenCtx &c, LogbookView &v);
 void drawLogbook(Frame &f, const LogbookView &v, int page);
 
+// ---- today (ambient; v2.py today()): My station today, from WSJT-X (today.cpp) ----
+struct TodayView {
+  bool haveQsos = false, haveHeard = false;   // which pages there are (at least one when built)
+  char qsos[16] = "", last[24] = "";          // "12", "LAST K9ABC" ("" = no call)
+  char heard[16] = "", far[24] = "";          // "23", "FAR 6,754 MI" or "ON 20M" when no distance is known
+};
+constexpr uint32_t DEMO_TODAY_QSOS = 12, DEMO_TODAY_HEARD = 23, DEMO_TODAY_FAR_KM = 10877;
+bool buildToday(const ScreenCtx &c, TodayView &v);
+int todayPages(const TodayView &v);
+void drawToday(Frame &f, const TodayView &v, int page);   // page 0 TODAY (if any QSOs), then LAST 15 MIN
+
 // ---- custom_text (Phase 5, ambient; v2.py custom_text): Dad's own lines, still or scrolling (custom_text.cpp) ----
 constexpr int CUSTOM_Y = 12;                       // one B8 row in the middle of the panel
 constexpr uint32_t CUSTOM_STATIC_MS = 4000;        // a line that fits (and the least any line is up)

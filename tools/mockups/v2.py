@@ -465,6 +465,30 @@ def logged(call="K9ABC"):
     else: ctext(cv, call, 17, GRN)
     return [('', cv, 0)]
 
+def pick_fit(cands, maxw=62):
+    """The first candidate that fits (firmware pickFit); the last one if none does."""
+    for c in cands:
+        if tw(c) <= maxw: return c
+    return cands[-1]
+
+def today_far(d, unit="MI"):
+    """The farthest station heard: "FAR 640 MI"; "FAR 6,754MI"; "FAR 12430MI"; "12430MI" (firmware buildToday)."""
+    n = f"{d:,}"
+    return pick_fit([f"FAR {n} {unit}", f"FAR {n}{unit}", f"FAR {d}{unit}", f"{d}{unit}"])
+
+def today(qsos="12", last="LAST K9ABC", heard="23", far=None):
+    """My station today (2026-12-20), from WSJT-X only. The value grid: navy bar, B12 number + teal label, grey line.
+    Page 1 "TODAY": contacts logged since local midnight and the last call worked (just the call when "LAST <call>"
+    does not fit). Page 2 "LAST 15 MIN": distinct stations heard on the current band in the last 15 minutes and the
+    farthest that sent a grid ("ON 20M" when none did). qsos=None or heard=None leaves that page out.
+    Default far: the demo's 10,877 km (FN20 to PM95, square centres) in miles."""
+    far = far or today_far(round(10877 * 0.621371))
+    pages = []
+    for suf, title, num, label, sub in (('', "TODAY", qsos, "QSOS", last), ('_p2', "LAST 15 MIN", heard, "HEARD", far)):
+        if num is None: continue
+        pages.append(('_p2' if pages else '', clock_page(title, num, label, sub, WHT), 5000))
+    return pages
+
 
 # ---------------------------------------------------------------------------------------- system screens
 # Not in the rotation: the board shows them over everything else (WiFi setup portal, no WiFi, safe mode, update).
@@ -904,6 +928,11 @@ def assert_fits(cv, what):
 
 def phase5_fit_tests():
     """Custom text: whole glyphs only, never at the edge columns, every offset of the longest lines."""
+    # my station today (2026-12-20): the widest numbers and lines
+    for n, lab in (("9,999", "QSOS"), ("256", "HEARD")): assert tw(n, B12) + 3 + tw(lab) <= 62, n
+    assert today_far(640) == "FAR 640 MI" and today_far(6754) == "FAR 6,754MI" and today_far(12430) == "FAR 12430MI"
+    for t in ("TODAY", "LAST 15 MIN", "LAST W2MXL", "ON 160M"): assert tw(t) <= 62, t
+    assert tw("LAST VE3ABC") > 62   # a 6-character call drops LAST
     # night sky (2026-12-20): the widest clear window and moon lines
     for t in ("CLEAR 23-03", "TOO CLOUDY", "RISES 11:42P", "RISE 12:42A", "SETS 12:42A", "RISES 23:42", "STAYS DOWN"):
         assert tw(t) <= 62, t
@@ -1090,6 +1119,7 @@ def all_screens():
         ('decodes_compact', decodes_compact(), 'decodes', 'opt-in compact (S5, 1-px strokes)'),
         ('decode_call', decode_call(), None, 'new alert'),
         ('logged', logged(), None, 'new: QSO logged in WSJT-X'),
+        ('today', today(), None, 'new [3]: my station today (WSJT-X)'),
         ('pota', pota(), 'pota', ''),
         ('testcard', testcard(), None, 'hardware test card: B8 / F5 / S5 / F3, color words, confusable glyphs'),
         ('logbook', logbook(), 'logbook', ''),

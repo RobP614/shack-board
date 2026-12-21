@@ -42,6 +42,7 @@ MOCKUPS = {"clock": v2.clock, "clock_big": v2.clock_big, "boot": v2.boot, "weath
            "forecast": v2.forecast, "sun_moon": v2.sun_moon, "night_sky": v2.night_sky, "severe": v2.severe,
            "bands": v2.bands, "space": v2.space, "testcard": v2.testcard, "onair": v2.onair, "decodes": v2.decodes,
            "decodes_compact": v2.decodes_compact, "decode_call": v2.decode_call, "logged": v2.logged,
+           "today": v2.today,
            "wifi_setup": v2.wifi_setup, "no_wifi": v2.no_wifi, "safe_mode": v2.safe_mode, "updating": v2.updating,
            "address": v2.address, "boot_hold": v2.boot_hold, "resetting": v2.resetting,
            # Phase 4
@@ -99,6 +100,8 @@ add("net_long_notone", v2.net("W2MXL SUNDAY NET", ("SUN", "ON NOW"), "1296.000",
 add("net_soon_starting", v2.net_soon("HUDSON VALLEY NET", 0, "147.255", "+", "PL 123.0"))
 add("contest_days_left", v2.contest("MY SPRINT 2027 X", v2.contest_when(12 * 24 * 60, True), True))
 add("milestone_million", v2.milestone("1,000,000"), only={''})
+add("today_heard_only", v2.today(qsos=None, heard="5", far="ON 20M"))
+add("today_km", v2.today(qsos="1,234", last="VP2V/K9ABC", heard="256", far=v2.today_far(12430, "KM")))
 add("logbook_small", v2.logbook("12", v2.logbook_togo(9988, "10K"), None, 12 / 10000))      # 2 px fill
 add("logbook_million", v2.logbook("1,234,567", v2.logbook_togo(765433, "2M"), v2.logbook_cfm(1234567), 1234567 / 2000000))
 

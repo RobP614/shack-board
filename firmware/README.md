@@ -223,6 +223,9 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   year kept in `/logbook.json` (`anniversaryShown`) so a restart does not repeat it; then it is in the rotation until
   midnight.
 - **WSJT-X**: listens on 224.0.0.1:2237 (or unicast) per the WSJT-X tab; see `docs/ARCHITECTURE.md` section 9.
+- **My station today** (`today`, ambient, on by default; 2026-12-20): QSOs WSJT-X logged since local midnight and the
+  last call (kept in `/logbook.json`), then the stations heard on the current band in the last 15 minutes and the
+  farthest of them by grid square (runtime only). Skipped while there is neither.
 - **OTA**: manifest from the relay (`/v1/firmware/<channel>.json`) first; on any non-2xx or a bad body it falls back
   to `https://github.com/RobP614/shack-board/releases/download/channels/<channel>.json`. Nightly from
   03:00 + random 0-45 min in `station.tz`, retries until 04:30; owner update-now switch checked every 5 min
