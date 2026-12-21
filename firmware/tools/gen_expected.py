@@ -125,6 +125,12 @@ one("clock_big_24h", v2.clock_big(local="16:34")[0][1])
 one("clock_big_local", v2.clock_big(big="4:34", label="PM", local="21:34Z")[0][1])   # "21:34 UTC" too wide
 one("clock_big_local_24h", v2.clock_big(big="16:34", label="EST", local="21:34Z")[0][1])
 one("clock_big_notime", v2.clock_big(big="--:--", local="--:--")[0][1])
+# the date page (2026-12-20): 2026-12-08 01:34 UTC = 8:34 PM EST on the 7th: the UTC date below; local big time;
+# clock_big at 16:34 local 24 h
+one("clock_date_utc", v2.clock_date(big="01:34", sub="DEC 8 UTC"))
+one("clock_date_local", v2.clock_date(big="8:34", label="PM", sub="DEC 8 UTC"))
+one("clock_date_big_24h", v2.clock_date(big="16:34", label="EST", sub="21:34 UTC"))
+one("clock_date_sep", v2.clock_date(date="WED SEP 30", big="23:59", sub="7:59 PM EDT"))
 
 # ---- boot: five calls (the window follows the lit one), green theme, a call too wide for 2x ----
 calls5 = ["KN1AAA", "KA1BBB", "KB1CCC", "N1DDD", "K1ABC"]

@@ -120,6 +120,33 @@ static void test_clock_matches_mockup() {
   assertFrameEquals(EXPECTED_clock_big, f, "clock_big (display.clockStyle big)");
 }
 
+// Page 2 (2026-12-20): the local date on the bar, the UTC date below when it differs; the same for clock_big.
+static void test_clock_date_page() {
+  Frame f;
+  const Settings def = settingsWith(nullptr);
+  const Clock now = clockAt(T_MOCK), noTime = clockAt(T_MOCK, TimeSource::None);
+  const DataStore data{};
+  const ScreenCtx probe{def, now, data, 0, false};
+  TEST_ASSERT_EQUAL(2, screenPages(&SCREEN_CLOCK, probe));
+  renderPage(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(T_MOCK), 1);
+  assertFrameEquals(EXPECTED_clock_p2, f, "clock page 2: MON DEC 7");
+  renderPage(f, SCREEN_CLOCK, settingsWith("{\"display\":{\"clockStyle\":\"big\"}}"), clockAt(T_MOCK), 1);
+  assertFrameEquals(EXPECTED_clock_big_p2, f, "clock_big page 2: the same date page");
+  const int64_t evening = T_MOCK + 4 * 3600;   // 2026-12-08 01:34 UTC = 8:34 PM EST on the 7th
+  renderPage(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(evening), 1);
+  assertFrameEquals(EXPECTED_clock_date_utc, f, "clock page 2: DEC 8 UTC");
+  renderPage(f, SCREEN_CLOCK, settingsWith("{\"station\":{\"bigTime\":\"local\"}}"), clockAt(evening), 1);
+  assertFrameEquals(EXPECTED_clock_date_local, f, "clock page 2, local big time: DEC 8 UTC");
+  renderPage(f, SCREEN_CLOCK,
+             settingsWith("{\"display\":{\"clockStyle\":\"big\"},\"station\":{\"bigTime\":\"local\",\"clock24\":true}}"),
+             clockAt(T_MOCK), 1);
+  assertFrameEquals(EXPECTED_clock_date_big_24h, f, "clock_big page 2: the callsign style's label and line");
+  renderPage(f, SCREEN_CLOCK, settingsWith(nullptr), clockAt(1790812740), 1);   // 2026-09-30 23:59 UTC
+  assertFrameEquals(EXPECTED_clock_date_sep, f, "clock page 2: WED SEP 30, the widest");
+  const ScreenCtx none{def, noTime, data, 0, false};
+  TEST_ASSERT_EQUAL(1, screenPages(&SCREEN_CLOCK, none));   // no time: no date page
+}
+
 static void test_clock_variants() {
   Frame f;
   const Clock c = clockAt(T_MOCK);
@@ -1333,7 +1360,8 @@ static void test_rotation_pages_split_the_dwell() {
   const Settings s = settingsWith(
       "{\"screens\":[{\"id\":\"clock\",\"enabled\":true,\"order\":0,\"dwell\":3},"
       "{\"id\":\"test\",\"enabled\":true,\"order\":1,\"dwell\":20}]}");
-  const Clock c = clockAt(T_MOCK);
+  Clock c = clockAt(T_MOCK);
+  c.source = TimeSource::None;   // the clock without a time has one page (with one: time, then date)
   DataStore data;
   const ScreenCtx probe{s, c, data, 0, false};
   Rotation r;
@@ -3048,6 +3076,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_clock_matches_mockup);
   RUN_TEST(test_clock_variants);
+  RUN_TEST(test_clock_date_page);
   RUN_TEST(test_boot_stages_match_mockups);
   RUN_TEST(test_boot_timing_from_v2_py);
   RUN_TEST(test_boot_uses_settings);

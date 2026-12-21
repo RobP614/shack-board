@@ -205,19 +205,32 @@ def arrow(cv, x, y, up, c):
 
 # -------------------------------------------------------------------------------------------- screens
 # Each function returns a list of pages: (suffix, canvas, ms). Page 1 has suffix ''.
-def clock(call="W2MXL", big="21:34", label="UTC", local="4:34 PM EST", primary=AMB):
-    cv = Canvas(); bar(cv); ctext(cv, call, ROW[0], primary)
+def clock_page(head, big, label, local, head_col):
+    cv = Canvas(); bar(cv); ctext(cv, head, ROW[0], head_col)
     w = tw(big, B12) + 3 + tw(label); x = (W - w) // 2
     x = cv.text(big, x, VAL_Y, WHT, B12) + 2
     cv.text(label, x, VAL_Y + 4, TEAL)
     ctext(cv, local, SUB_Y, GRY)
-    return [('', cv, 0)]
+    return cv
 
-def clock_big(big="21:34", label="UTC", local="4:34P"):
-    """Option: the time as large as the panel allows (B16). Costs the callsign header."""
+def clock_date(date="MON DEC 7", big="21:34", label="UTC", sub="4:34 PM EST"):
+    """Page 2 of both clock styles (2026-12-20): the local date on the bar in white where page 1 has the call, the
+    time and label as on clock(), and below them the UTC date when it is not the local date ("DEC 8 UTC"), else the
+    same line as clock() page 1. Both dates fit B8 in 62 px ("WED SEP 30" is 55 px, "SEP 30 UTC" 54 px)."""
+    return clock_page(date, big, label, sub, WHT)
+
+def clock(call="W2MXL", big="21:34", label="UTC", local="4:34 PM EST", primary=AMB, date="MON DEC 7", sub2=None):
+    """Page 1: the call on the bar (theme color), the big time in B12 + label (teal), a grey line below.
+    Page 2: clock_date(); sub2 = its bottom line (default: the same as page 1)."""
+    return [('', clock_page(call, big, label, local, primary), 10000),
+            ('_p2', clock_date(date, big, label, sub2 or local), 10000)]
+
+def clock_big(big="21:34", label="UTC", local="4:34P", date="MON DEC 7", date_label=None, date_sub="4:34 PM EST"):
+    """Option: the time as large as the panel allows (B16). Costs the callsign header. Page 2 is the same date page
+    as clock() (B12 time), with that style's label and bottom line."""
     cv = Canvas(); ctext(cv, big, 2, WHT, B16, spacing=2)
     cv.text(label, 2, 23, TEAL); rtext(cv, local, 61, 23, GRY)
-    return [('', cv, 0)]
+    return [('', cv, 10000), ('_p2', clock_date(date, big, date_label or label, date_sub), 10000)]
 
 def boot_stage(calls, stage, primary=AMB):
     """Stage `stage`: the calls one per text row, the lit one in the theme color, earlier ones grey, later ones dark.
@@ -888,6 +901,9 @@ def assert_fits(cv, what):
 
 def phase5_fit_tests():
     """Custom text: whole glyphs only, never at the edge columns, every offset of the longest lines."""
+    # clock date page (2026-12-20): the widest dates
+    for d in ("WED SEP 30", "THU NOV 26", "SEP 30 UTC", "NOV 28 UTC"):
+        assert tw(d) <= 62, d
     # weather (2026-12-20): gusts and feels-like, the forecast's rain chance
     assert tw("WNW 12 G24") <= 62 and tw("WNW 99 G99") <= 62 and tw("FEELS -27") <= 62 and tw("FEELS 104") <= 62
     assert FC_LO_R + 1 - tw("100%") >= FC_ICON_X + 14 + 1, "100% touches the rain icon"

@@ -182,8 +182,8 @@ Mockups: `assets/mockups/v2/raw/` (64x32) and `v2/led/` (previews); comparisons 
 
 | Screen | v2 | Lost or changed |
 |---|---|---|
-| clock | Callsign bar, B12 time with UTC label, local time row | Nothing |
-| clock_big (option) | B16 time, UTC and local time on one row | Callsign |
+| clock | Callsign bar, B12 time with UTC label, local time row; page 2 the date | Nothing |
+| clock_big (option) | B16 time, UTC and local time on one row; page 2 the date (as clock) | Callsign |
 | boot | Three calls in B8 lighting in turn, then W2MXL at 2x over SINCE 1969 | "LICENSED" becomes "SINCE" |
 | weather_now | 28x20 icon, B16 temperature; bottom row pages wind (with gusts) / feels-like or humidity | Title, observation time; "RH" becomes "HUMID" |
 | forecast | One row per day: day, icon, high, low; page 2 the chance of precipitation | Title. Columns become rows |
@@ -276,6 +276,11 @@ What the implementation chose where the mockups left a gap, and the few changes 
 - **Bands (decision 4).** Day ratings while the sun is above the horizon at the station, night ratings after;
   without a location, 06:00 to 17:59 local is day. The bar shows which with a picture between SFI and K: the sun
   or the moon (dropped if SFI and K leave less than 16 px). `bands_night` is in the mockups.
+- **Clock date (2026-12-20).** Both styles have a second page (`v2.py clock_date`): the local date ("MON DEC 7",
+  white, B8) on the navy bar where page 1 has the call, the time in B12 with the callsign style's label, and below
+  it the UTC date ("DEC 8 UTC", grey) when it is not the local date, else page 1's bottom line. clock_big's B16 page
+  has no room for a date row, so its date page is the B12 layout. The widest dates ("WED SEP 30", 55 px) fit. No
+  valid time: one page.
 - **Clock (decision 3).** `display.clockStyle`: "callsign" (default) or "big". With `station.bigTime` = local,
   the big digits are local time labelled PM / AM (12 h) or the zone (24 h), and the line below is "21:34 UTC"
   ("21:34Z" on clock_big, where "21:34 UTC" does not fit beside the label). The local line falls back

@@ -43,9 +43,13 @@ struct ClockView {
   bool big = false;                        // display.clockStyle "big": clock_big
   char call[16] = "", time[8] = "", label[8] = "", sub[20] = "";
   uint32_t primary = 0;
+  // page 2 (v2.py clock_date, both styles; only with a valid time): the local date on the bar, the time in B12 with
+  // the callsign style's label, below it the UTC date when it is not the local date, else the callsign style's line
+  int pages = 1;
+  char date[16] = "", dateLabel[8] = "", dateSub[20] = "";
 };
 void buildClock(const ScreenCtx &c, ClockView &v);
-void drawClock(Frame &f, const ClockView &v);
+void drawClock(Frame &f, const ClockView &v, int page = 0);
 
 // ---- boot (v2.py boot_stage / boot_end) ----
 void drawBootStage(Frame &f, const char *const *calls, int n, int stage, uint32_t primary);
