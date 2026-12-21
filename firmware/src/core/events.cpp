@@ -101,6 +101,8 @@ static void spotAlertUpdate(SpotAlert &a, KeyRing &done, SpotKind k, const Scree
   }
 }
 
+static void noticesUpdate(NoticeAlerts &na, const DataStore &d, const Settings &s, const Clock &now, uint32_t nowMs);
+
 void eventsUpdate(DataStore &d, const Settings &s, const Clock &now, uint32_t nowMs, const Logbook &lb) {
   BoardEvents &ev = d.ev;
   ev.logbook = lb.info(s);
@@ -108,6 +110,7 @@ void eventsUpdate(DataStore &d, const Settings &s, const Clock &now, uint32_t no
   ScreenCtx c{s, now, d, 0, false};
   c.nowMs = nowMs;
 
+  noticesUpdate(ev.notices, d, s, now, nowMs);
   spotAlertUpdate(ev.potaWatch, ev.potaAlerted, SpotKind::Pota, SCREEN_POTA_WATCH, d, c, t);
   spotAlertUpdate(ev.dxWatch, ev.dxAlerted, SpotKind::Dx, SCREEN_DX_WATCH, d, c, t);
 
@@ -172,10 +175,96 @@ static void firstShown(A &a, ChimeKind k, const ScreenCtx &c) {
   chimeRequest(k, c.nowMs, chimeNight(c));
 }
 
-static uint32_t alertKey(const WxAlert &a) {
+static bool hasWord(const char *s, const char *word) {
+  const size_t n = strlen(word);
+  for (const char *p = s; *p; p++) {
+    size_t i = 0;
+    while (i < n && p[i] && (p[i] & ~0x20) == word[i]) i++;
+    if (i == n && (p == s || p[-1] == ' ') && (p[n] == 0 || p[n] == ' ')) return true;
+  }
+  return false;
+}
+
+bool alertIsWatch(const WxAlert &a) { return hasWord(a.event, "WATCH"); }
+
+static uint32_t eventKey(const WxAlert &a) {
   uint32_t h = 2166136261u;
-  for (const char *p = a.event; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
-  return h ^ (uint32_t)a.onset;
+  for (const char *p = a.event; *p; p++) h = (h ^ (uint8_t)(*p & ~0x20)) * 16777619u;
+  return h ? h : 1;
+}
+
+static NoticeSeen *seenFor(NoticeAlerts &na, uint32_t key) {
+  for (NoticeSeen &e : na.severe)
+    if (e.used && e.key == key) return &e;
+  return nullptr;
+}
+static const NoticeSeen *seenFor(const NoticeAlerts &na, uint32_t key) {
+  return seenFor(const_cast<NoticeAlerts &>(na), key);
+}
+
+// A warning or watch the severe screen shows that has not interrupted yet at its severity.
+static bool severeIsNew(const NoticeAlerts &na, const WxAlert &a) {
+  if (!alertIsWarning(a) && !alertIsWatch(a)) return false;
+  const NoticeSeen *e = seenFor(na, eventKey(a));
+  return !e || a.sev > e->level;
+}
+
+static bool severeHasNew(const ScreenCtx &c) {
+  const WxAlert *a[3];
+  const int n = activeAlerts(c, a);
+  for (int i = 0; i < n; i++)
+    if (severeIsNew(c.data.ev.notices, *a[i])) return true;
+  return false;
+}
+
+bool severeInterrupts(const ScreenCtx &c) {
+  if (c.demo) return false;
+  const NoticeAlerts &na = c.data.ev.notices;
+  if (na.severeAlerting && c.nowMs - na.severeMs < alertShowMs(SCREEN_SEVERE, c)) return true;
+  return severeHasNew(c);
+}
+
+static int flareRank(char c) { return c == 'C' ? 2 : c == 'X' ? 4 : 3; }
+
+void spaceLevels(const Settings &s, const SpaceData &d, int &kp, int &flare) {
+  kp = flare = -1;
+  if (d.kp >= 0 && d.kp + 1e-6f >= (float)s.kThreshold) kp = (int)(d.kp + 1e-6f);
+  const int r = xrayRank(d.xray);
+  if (r >= 0 && r >= flareRank(s.flareClass)) flare = r;
+}
+
+static bool spaceHasNew(const ScreenCtx &c) {
+  int kp, fl;
+  spaceLevels(c.s, c.data.space, kp, fl);
+  const NoticeAlerts &na = c.data.ev.notices;
+  return kp > na.spaceKp || fl > na.spaceFlare;
+}
+
+bool spaceInterrupts(const ScreenCtx &c) {
+  if (c.demo) return false;
+  const NoticeAlerts &na = c.data.ev.notices;
+  if (na.spaceAlerting && c.nowMs - na.spaceMs < alertShowMs(SCREEN_SPACE, c)) return true;
+  return spaceHasNew(c);
+}
+
+// Keeps the seen list current: notices still in a fresh feed stay; ones gone for 6 h are forgotten (a later notice
+// of the same kind is new). A stale or missing feed ages nothing. Space levels reset after 6 h with the alert off.
+static void noticesUpdate(NoticeAlerts &na, const DataStore &d, const Settings &s, const Clock &now, uint32_t nowMs) {
+  const int64_t t = now.valid() ? now.epoch : 0;
+  const bool fresh = dataFresh(d, FEED_ALERTS, t);
+  for (NoticeSeen &e : na.severe) {
+    if (!e.used) continue;
+    bool present = !fresh;
+    for (int i = 0; i < d.alerts.n && !present; i++) present = eventKey(d.alerts.a[i]) == e.key;
+    if (fresh && nowMs - e.lastMs >= NOTICE_FORGET_MS) e = NoticeSeen();   // gone 6 h (back now: a new notice)
+    else if (present) e.lastMs = nowMs;
+  }
+  int kp, fl;
+  spaceLevels(s, d.space, kp, fl);
+  const bool spaceFresh = dataFresh(d, FEED_SPACE, t);
+  if (spaceFresh && (na.spaceKp >= 0 || na.spaceFlare >= 0) && nowMs - na.spaceActiveMs >= NOTICE_FORGET_MS)
+    na.spaceKp = na.spaceFlare = -1;   // 6 h with the alert off
+  if (!spaceFresh || kp >= 0 || fl >= 0) na.spaceActiveMs = nowMs;
 }
 
 bool alertIsWarning(const WxAlert &a) {
@@ -221,15 +310,50 @@ void eventsShown(DataStore &d, const ScreenPick &p, const ScreenCtx &c) {
       chimeRequest(ChimeKind::Calling, c.nowMs, chimeNight(c));
     }
   } else if (def == &SCREEN_SEVERE) {
+    NoticeAlerts &na = ev.notices;
     const WxAlert *a[3];
     const int n = activeAlerts(c, a);
-    bool fresh = false;   // a warning not chimed for yet (watches, advisories and statements never chime)
-    for (int i = 0; i < n; i++) {
-      const uint32_t key = alertKey(*a[i]);
-      if (ev.severeChimed.has(key)) continue;
-      ev.severeChimed.add(key);
-      if (alertIsWarning(*a[i])) fresh = true;
+    bool fresh = false, warning = false;   // only a new or raised warning chimes
+    for (int i = 0; i < n; i++)
+      if (severeIsNew(na, *a[i])) {
+        fresh = true;
+        warning |= alertIsWarning(*a[i]);
+      }
+    if (fresh) {
+      na.severeAlerting = true;
+      na.severeMs = c.nowMs;
+      if (warning) chimeRequest(ChimeKind::Severe, c.nowMs, chimeNight(c));
     }
-    if (fresh) chimeRequest(ChimeKind::Severe, c.nowMs, chimeNight(c));
+    for (int i = 0; i < n; i++) {   // every notice on the screen counts as shown, at its severity
+      const uint32_t key = eventKey(*a[i]);
+      NoticeSeen *e = seenFor(na, key);
+      if (!e) {
+        e = &na.severe[0];   // a free entry, else the one longest out of the feed
+        for (NoticeSeen &x : na.severe) {
+          if (!x.used) {
+            e = &x;
+            break;
+          }
+          if (c.nowMs - x.lastMs > c.nowMs - e->lastMs) e = &x;
+        }
+        *e = NoticeSeen();
+        e->used = true;
+        e->key = key;
+      }
+      if (a[i]->sev > e->level) e->level = a[i]->sev;
+      e->lastMs = c.nowMs;
+    }
+  } else if (def == &SCREEN_SPACE) {
+    NoticeAlerts &na = ev.notices;
+    int kp, fl;
+    spaceLevels(c.s, d.space, kp, fl);
+    if (kp > na.spaceKp || fl > na.spaceFlare) {
+      na.spaceAlerting = true;
+      na.spaceMs = c.nowMs;
+      chimeRequest(ChimeKind::Space, c.nowMs, chimeNight(c));
+    }
+    if (kp > na.spaceKp) na.spaceKp = kp;
+    if (fl > na.spaceFlare) na.spaceFlare = fl;
+    na.spaceActiveMs = c.nowMs;
   }
 }

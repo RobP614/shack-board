@@ -112,7 +112,7 @@ bool buildSpace(const ScreenCtx &c, SpaceView &v) {
     snprintf(v.aurora, sizeof v.aurora, "AURORA --");
     v.auroraColor = COLOR_GRAY;
   }
-  v.bright = pulseBright(c.msInScreen);
+  v.bright = !(c.demo || spaceInterrupts(c)) || pulseBright(c.msInScreen);   // pulses only while interrupting
   return true;
 }
 
@@ -140,5 +140,7 @@ static void spaceRender(Frame &f, const ScreenCtx &c) {
   drawSpace(f, v, c.page);
 }
 
-const ScreenDef SCREEN_SPACE = {"space", "Space weather alert", Tier::Alert, 10, spaceAvailable, spaceRender, "[]",
-                                twoPages};
+// Ambient tier: interrupts once when the Kp or flare level first reaches the alert setting or rises (spaceInterrupts,
+// core/events), then comes round in the rotation while the alert lasts.
+const ScreenDef SCREEN_SPACE = {"space", "Space weather alert", Tier::Ambient, 10, spaceAvailable, spaceRender, "[]",
+                                twoPages, false, false, nullptr, spaceInterrupts};

@@ -11,8 +11,8 @@
 
 #include "settings.h"
 
-enum class ChimeKind : uint8_t { Calling, Watch, Net, Severe, Milestone, Test };
-constexpr int CHIME_KINDS = 6;
+enum class ChimeKind : uint8_t { Calling, Watch, Net, Severe, Milestone, Test, Space };
+constexpr int CHIME_KINDS = 7;
 
 struct ChimeNote {
   uint16_t freqHz;   // 0 = rest (silence)

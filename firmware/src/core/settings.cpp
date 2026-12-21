@@ -699,6 +699,8 @@ void SettingsStore::rebuild() {
   }
   s.units = strcmp(lc["units"] | "us", "si") == 0 ? Units::Si : Units::Us;
   s.nwsAlerts = lc["nwsAlerts"] | true;
+  const char *nl = lc["nwsLevel"] | "all";
+  s.nwsLevel = !strcmp(nl, "warnings") ? NwsLevel::Warnings : !strcmp(nl, "watches") ? NwsLevel::Watches : NwsLevel::All;
   s.imagingCloudMax = lc["imagingCloudMax"] | 30;
   JsonObjectConst al = doc_["alerts"];
   s.kThreshold = al["kThreshold"] | 5;
@@ -776,6 +778,7 @@ void SettingsStore::rebuild() {
   s.chimeNet = al["chimeNet"] | true;
   s.chimeSevere = al["chimeSevere"] | true;
   s.chimeMilestone = al["chimeMilestone"] | true;
+  s.chimeSpace = al["chimeSpace"] | false;
   s.silentStartMin = parseHHMM(al["silentStart"] | "22:00");
   s.silentEndMin = parseHHMM(al["silentEnd"] | "07:00");
   JsonObjectConst dp = doc_["display"];

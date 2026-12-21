@@ -41,13 +41,15 @@ struct ScreenDef {
   // Alert screens only. true = stays up for as long as it is available (ON AIR during a QSO) instead of for its
   // dwell, ahead of every other alert except the preemptsHold ones. ARCHITECTURE section 9.
   bool holds = false;
-  // Alert screens only. true = interrupts a holding alert for its dwell when it becomes available, then the hold
-  // comes back if still available (CALLING YOU, LOGGED: the QSO's own news, shown during the QSO).
+  // Alert screens and alertNow screens. true = interrupts a holding alert for its dwell when it becomes available (or
+  // alertNow turns true), then the hold comes back if still available (CALLING YOU, LOGGED: the QSO's own news, shown
+  // during the QSO; severe: a new warning).
   bool preemptsHold = false;
   // Optional: the least time the screen needs on the panel (custom_text: one pass of every line). The rotation keeps it
   // up for max(its dwell over its pages, this). nullptr = no minimum.
   uint32_t (*minMs)(const ScreenCtx &) = nullptr;
-  // Optional, for a non-alert screen that is sometimes news (anniversary: once on the day): while this returns true
+  // Optional, for a non-alert screen that is sometimes news (anniversary: once on the day; severe and space weather: a
+  // new or raised notice): while this returns true
   // the screen interrupts like a tier-1 alert (when it is also in the playlist), for its dwell. nullptr = never.
   bool (*alertNow)(const ScreenCtx &) = nullptr;   // not "interrupts": that is an Arduino macro
 };

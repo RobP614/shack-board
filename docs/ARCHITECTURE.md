@@ -45,7 +45,9 @@ struct ScreenDef {
   const char *optionsSchema; // JSON string describing per-screen options for the setup page ("[]" if none)
   int (*pageCount)(const ScreenCtx &);   // nullptr = 1 page
   bool holds = false;        // tier-1 only: stays up for as long as it is available (ON AIR), section 9
-  bool preemptsHold = false; // tier-1 only: interrupts a holding alert for its dwell (CALLING YOU, LOGGED, severe), section 9
+  bool preemptsHold = false; // tier-1 and alertNow screens: interrupts a holding alert for its dwell (CALLING YOU, LOGGED, severe), section 9
+  uint32_t (*minMs)(const ScreenCtx &) = nullptr;   // least time on the panel (custom_text)
+  bool (*alertNow)(const ScreenCtx &) = nullptr;    // a non-alert screen that is news right now interrupts like an alert
 };
 const ScreenDef *const *allScreens(size_t &n);
 ```
@@ -243,12 +245,22 @@ time it had already had (same page).
   owner decision 2026-12-20: he is at the radio and sees the caller in WSJT-X); the decode is still listed.
   `logged`: 6 s after QSO Logged.
   Both have `preemptsHold = true`: when one becomes available while ON AIR holds, it runs over ON AIR for its dwell,
-  then ON AIR comes back if still on the air (rotation step 1). `severe` also has `preemptsHold` (a warning never
+  then ON AIR comes back if still on the air (rotation step 1). `severe` also has `preemptsHold` (a new warning never
   waits behind a long CQ run); space weather and the Phase 4 alerts (`pota_watch`, `dx_watch`, `net_soon`,
   `milestone`) wait in the queue until the hold ends, then show if still current (a watched spot still fresh, the
   net not yet 10 min under way, the milestone raised within the hour). Alerts that come up together queue in
   registry order; one whose window ran out while another was up is dropped.
-  The power-on greeting and "show now" are never interrupted (a holding alert comes up right after them).
+  The power-on greeting and "show now" are never interrupted (a holding alert comes up right after them; any other
+  alert current at the end of the greeting interrupts on the next frame).
+- `severe` and `space` (owner decision 2026-12-20): ambient screens with `alertNow` (`severeInterrupts` /
+  `spaceInterrupts` in `core/events`). They interrupt once when a notice is new or its level rises, pulsing for the
+  first 10 s, and are otherwise ordinary rotation screens (steady) while a notice is in effect. NWS: only warnings and
+  watches interrupt (an event name not shown before, or shown at a lower `sev`; keyed on the event name, forgotten 6 h
+  after it left a fresh feed); advisories and statements only join the rotation. `location.nwsLevel` (warnings /
+  watches / all, default all) filters what the screen shows. Space: the whole Kp at or above `alerts.kThreshold`, or
+  the flare class at or above `alerts.flareClass`, above the highest already shown; reset after 6 h with the alert
+  off. Chimes: a new or raised NWS warning (`alerts.chimeSevere`); every space interrupt (`alerts.chimeSpace`, off
+  by default; its own falling three-note pattern).
 - `decodes` (Tier 2, Live): in the playlist only while a client is active and there is something to show: the
   callsign view (up to three stations heard in the last 90 s on the current band, calling-me first, then watched,
   then CQs), or with `wsjtx.compactDecodes` the last four messages in S5.
@@ -299,7 +311,8 @@ ends each when it has been on the panel for its time, its spot went stale, its f
 alert, so the next one is a new rising edge for the rotation. `eventsShown` after the pick, only when the screen is
 really on the panel (not under the no-WiFi notice): advances the spot cycle on a new turn, marks an alert shown
 (its time runs from here, so one queued behind ON AIR gets its full 10 s), and requests its chime once. CALLING YOU
-chimes once per calling event, severe weather once per alert (event + onset). A screen switched off in the playlist
+chimes once per calling event, severe weather once per interrupt that a new or raised warning caused, space weather
+once per interrupt (when switched on). A screen switched off in the playlist
 never shows, so it never chimes. `chimeRequest` applies the master switch, the per-kind switch and the rate limits.
 
 **Heap.** `DataStore` grows by two `SpotList`s (1.6 KB each) and `BoardEvents` (1.2 KB): 4.4 KB, static in `App`. No allocation per

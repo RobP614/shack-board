@@ -35,6 +35,30 @@ struct AnniversaryAlert {
   int year = 0;   // local calendar year of the anniversary (2029)
 };
 
+// Severe weather and space weather (owner decision 2026-12-20): each interrupts once when a notice is new or its level
+// rises, then comes round as an ordinary rotation screen (ambient tier with ScreenDef::alertNow). eventsShown records
+// what was on the panel; a level at or below the recorded one never interrupts again.
+//   - NWS: a warning or watch (advisories and statements never interrupt) whose event name was not shown before, or
+//     was shown at a lower severity. Entries are forgotten 6 h after the notice left the feed.
+//   - space: the whole Kp (at or above alerts.kThreshold) or flare class (at or above alerts.flareClass) above the
+//     highest shown. Both reset after 6 h with the alert off.
+struct NoticeSeen {
+  uint32_t key = 0;     // hash of the event name
+  uint8_t level = 0;    // highest WxAlert::sev shown
+  uint32_t lastMs = 0;  // last tick the notice was in the feed
+  bool used = false;
+};
+constexpr int NOTICES_SEEN = 8;
+constexpr uint32_t NOTICE_FORGET_MS = 6UL * 3600 * 1000;
+struct NoticeAlerts {
+  NoticeSeen severe[NOTICES_SEEN];
+  bool severeAlerting = false;   // the screen is interrupting: since severeMs, for its dwell
+  uint32_t severeMs = 0;
+  int spaceKp = -1, spaceFlare = -1;   // highest whole Kp / flare rank (C 2, M 3, X 4) shown; -1 = none
+  bool spaceAlerting = false;
+  uint32_t spaceMs = 0, spaceActiveMs = 0;
+};
+
 constexpr uint32_t MILESTONE_MAX_WAIT_MS = 3600UL * 1000;   // a milestone not shown within an hour (screen off) lapses
 constexpr int NETS_MAX = 8;            // schema nets.list maxItems
 constexpr int OWN_CONTESTS_MAX = 8;    // schema contests.own maxItems
@@ -50,7 +74,7 @@ struct BoardEvents {
   int anniversaryYears = 0;         // today is the anniversary: years licensed (60); else 0
   LogbookInfo logbook;              // Logbook::info() at the last tick
   uint32_t chimedCallingSeq = 0;    // CALLING YOU occurrence (WsjtxState::callingSeq) already chimed
-  KeyRing severeChimed;             // severe weather alerts (event + onset) already chimed
+  NoticeAlerts notices;             // severe and space weather: what already interrupted
 };
 
 struct DataStore;
@@ -74,6 +98,16 @@ int contestDefsFrom(const Settings &s, ContestDef *out, int max);
 // statement. Only warnings chime (alerts.chimeSevere); every alert still shows on the severe screen.
 struct WxAlert;
 bool alertIsWarning(const WxAlert &a);
+// An NWS watch (the word WATCH: "Tornado Watch").
+bool alertIsWatch(const WxAlert &a);
+// Severe weather / space weather should interrupt now: a new or raised notice not yet shown, or the interrupt that
+// started showing it is still within its dwell. Never in demo mode. (ScreenDef::alertNow of severe / space.)
+bool severeInterrupts(const ScreenCtx &c);
+bool spaceInterrupts(const ScreenCtx &c);
+// Space weather levels now: whole Kp when at or above alerts.kThreshold, flare rank when at or above alerts.flareClass,
+// else -1 each.
+struct SpaceData;
+void spaceLevels(const Settings &s, const SpaceData &d, int &kp, int &flare);
 // Years licensed to celebrate on local date y-m-d: a multiple of 5 and at least 50, on the month and day of
 // station.licensedDate (29 February: 28 February in other years); else 0.
 int anniversaryYearsOn(const Settings &s, int y, int m, int d);

@@ -705,7 +705,7 @@ function locationLayout(L) {
     L.field('lat'), L.field('lon'),
     h('div', { class: 'field stack' }, where, useGrid),
     h('h2', null, 'Weather'),
-    L.field('units'), L.field('nwsAlerts'), L.field('imagingCloudMax'),
+    L.field('units'), L.field('nwsAlerts'), L.field('nwsLevel'), L.field('imagingCloudMax'),
     L.general, L.bar
   ];
 }
@@ -788,7 +788,7 @@ function alertsLayout(L) {
     h('h2', null, 'Chimes'),
     L.field('chime'), L.field('volume'),
     h('div', { class: 'field stack' }, h('div', { class: 'lbl' }, 'Hear it'), h('p', { class: 'help' }, 'Plays the chime at the volume above so you can set it.'), testBtn),
-    L.field('chimeCalling'), L.field('chimeWatch'), L.field('chimeNet'), L.field('chimeSevere'), L.field('chimeMilestone'),
+    L.field('chimeCalling'), L.field('chimeWatch'), L.field('chimeNet'), L.field('chimeSevere'), L.field('chimeSpace'), L.field('chimeMilestone'),
     h('h2', null, 'Silent hours'),
     L.field('silentStart'), L.field('silentEnd'),
     L.general, L.bar

@@ -27,6 +27,8 @@ constexpr int SETTINGS_VERSION = 4;
 enum class Theme : uint8_t { Amber, Green, White };
 enum class BigTime : uint8_t { Utc, Local };
 enum class ClockStyle : uint8_t { Callsign, Big };   // display.clockStyle: v2 clock / clock_big
+// location.nwsLevel: the NWS notices shown on the severe weather screen. Only warnings and watches interrupt.
+enum class NwsLevel : uint8_t { Warnings, Watches, All };
 enum class Units : uint8_t { Us, Si };   // location.units: Fahrenheit + mph / Celsius + km/h
 uint32_t themeColor(Theme t);   // primary text color: amber 255,150,0 / green 0,210,70 / white 230,230,230
 
@@ -63,6 +65,7 @@ struct Settings {
   double lat = 0, lon = 0;
   Units units = Units::Us;
   bool nwsAlerts = true;
+  NwsLevel nwsLevel = NwsLevel::All;   // which NWS notices the severe screen shows
   int imagingCloudMax = 30;
   // alerts
   int kThreshold = 5;
@@ -78,6 +81,7 @@ struct Settings {
   bool chime = true;
   int volume = 50;   // 0-100
   bool chimeCalling = false, chimeWatch = true, chimeNet = true, chimeSevere = true, chimeMilestone = true;
+  bool chimeSpace = false;
   // alerts.silentStart..silentEnd (local, may cross midnight; start == end = never): no chimes. Screens are not affected.
   int silentStartMin = 22 * 60, silentEndMin = 7 * 60;
   // logbook: the board counts on its own (source "manual"); WSJT-X-logged QSOs are added on top of startTotal

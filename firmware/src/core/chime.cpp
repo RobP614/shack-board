@@ -7,7 +7,7 @@
 
 // ---------------------------------------------------------------- patterns
 // Kept between 500 Hz and 2.1 kHz: the small 8 ohm speaker on the controller reproduces little below ~400 Hz.
-// Notes: E5 659, A5 880, B5 988, G5 784, C6 1047, E6 1319, G6 1568, C7 2093.
+// Notes: E5 659, A5 880, B5 988, G5 784, C6 1047, D6 1175, E6 1319, G6 1568, C7 2093.
 static const ChimeNote kCalling[] = {{784, 180}, {0, 40}, {1047, 320}};                       // two rising notes
 static const ChimeNote kWatch[] = {{1047, 110}, {0, 30}, {1319, 110}, {0, 30}, {1568, 200}};  // three quick notes
 static const ChimeNote kNet[] = {{880, 260}, {0, 60}, {659, 380}};                            // soft falling two-tone
@@ -15,6 +15,8 @@ static const ChimeNote kSevere[] = {{659, 90}, {988, 90}, {0, 40}, {659, 90},   
                                     {988, 90}, {0, 40}, {659, 90}, {988, 90}};
 static const ChimeNote kMilestone[] = {{1047, 120}, {0, 20}, {1319, 120}, {0, 20},           // little fanfare
                                        {1568, 120}, {0, 20}, {2093, 420}};
+
+static const ChimeNote kSpace[] = {{1568, 160}, {0, 40}, {1175, 160}, {0, 40}, {880, 300}};    // three falling notes
 
 #define PAT(a) ChimePattern{a, (uint8_t)(sizeof(a) / sizeof(a[0]))}
 
@@ -26,6 +28,7 @@ ChimePattern chimePattern(ChimeKind k) {
     case ChimeKind::Severe: return PAT(kSevere);
     case ChimeKind::Milestone: return PAT(kMilestone);
     case ChimeKind::Test: return PAT(kCalling);
+    case ChimeKind::Space: return PAT(kSpace);
   }
   return ChimePattern{nullptr, 0};
 }
@@ -45,6 +48,7 @@ const char *chimeKindName(ChimeKind k) {
     case ChimeKind::Severe: return "severe";
     case ChimeKind::Milestone: return "milestone";
     case ChimeKind::Test: return "test";
+    case ChimeKind::Space: return "space";
   }
   return "?";
 }
@@ -147,6 +151,7 @@ bool chimeAllowed(ChimeKind k, const Settings &s, bool night) {
     case ChimeKind::Net: return s.chimeNet;
     case ChimeKind::Severe: return s.chimeSevere;
     case ChimeKind::Milestone: return s.chimeMilestone;
+    case ChimeKind::Space: return s.chimeSpace;
     case ChimeKind::Test: return true;
   }
   return false;

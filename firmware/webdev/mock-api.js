@@ -41,7 +41,7 @@ var SCREENS = [
 var settings = {
   v: 4,
   station: { call: 'W2MXL', prevCalls: ['WN2MXL', 'WA2MXL'], licensedDate: '1969-01-01', name: '', grid: '', tz: 'America/New_York', clock24: false, bigTime: 'utc', hostname: 'w2mxl' },
-  location: { lat: '', lon: '', units: 'us', nwsAlerts: true, imagingCloudMax: 30 },
+  location: { lat: '', lon: '', units: 'us', nwsAlerts: true, nwsLevel: 'all', imagingCloudMax: 30 },
   screens: [
     { id: 'clock', enabled: true, order: 0, dwell: 20, options: {} },
     { id: 'boot', enabled: false, order: 1, dwell: 8, options: {} }
@@ -56,7 +56,7 @@ var settings = {
   contests: { builtin: true, own: [] },
   events: {},
   display: { brightDay: 90, brightNight: 38, clockStyle: 'callsign', theme: 'amber', scrollSpeed: 3, customText: [] },
-  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 50, chimeCalling: false, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true, silentStart: '22:00', silentEnd: '07:00' }, messages: {},
+  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 50, chimeCalling: false, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true, chimeSpace: false, silentStart: '22:00', silentEnd: '07:00' }, messages: {},
   system: { updateChannel: 'stable', pagePassword: '' }
 };
 var testPattern = false, demo = false, showNow = null;

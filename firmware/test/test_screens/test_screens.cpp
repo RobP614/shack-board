@@ -1655,7 +1655,9 @@ static void test_screen_registry_and_demo() {
     TEST_ASSERT_EQUAL_STRING(ids[i], all[i]->id);
     TEST_ASSERT_EQUAL_MESSAGE(pages[i], screenPages(all[i], probe), ids[i]);
   }
-  TEST_ASSERT_TRUE(SCREEN_SEVERE.tier == Tier::Alert && SCREEN_SPACE.tier == Tier::Alert);
+  // severe and space weather: ambient screens that interrupt once per new or raised notice (2026-12-20)
+  TEST_ASSERT_TRUE(SCREEN_SEVERE.tier == Tier::Ambient && SCREEN_SPACE.tier == Tier::Ambient);
+  TEST_ASSERT_TRUE(SCREEN_SEVERE.alertNow == severeInterrupts && SCREEN_SPACE.alertNow == spaceInterrupts);
   TEST_ASSERT_TRUE(SCREEN_ONAIR.tier == Tier::Alert && SCREEN_ONAIR.holds);
   TEST_ASSERT_TRUE(SCREEN_DECODE_CALL.tier == Tier::Alert && !SCREEN_DECODE_CALL.holds);
   TEST_ASSERT_TRUE(SCREEN_DECODE_CALL.preemptsHold && SCREEN_LOGGED.preemptsHold && SCREEN_SEVERE.preemptsHold);

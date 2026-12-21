@@ -1,8 +1,9 @@
 // Severe weather: tools/mockups/v2.py severe(). NWS alerts from /v1/alerts for the station location
-// (location.nwsAlerts). Alert screen: first in rotation while an alert is in effect. Red for Extreme / Severe, amber
+// (location.nwsAlerts, filtered by location.nwsLevel). A new or raised warning / watch interrupts once; otherwise it is
+// an ordinary rotation screen while a notice is in effect (owner decision 2026-12-20). Red for Extreme / Severe, amber
 // for Moderate / Minor. Two pages per alert (up to 3 alerts take turns): the event in up to three B8 rows (the last,
 // the event type, in the alert color), then UNTIL / FROM, the time and the day. The 2-px side rails pulse full <-> 35 %
-// at 1 Hz for the first 10 s on screen, then hold (docs/LEGIBILITY.md section 7).
+// at 1 Hz for the first 10 s of an interrupt, then hold (steady in the rotation) (docs/LEGIBILITY.md section 7).
 #include <stdio.h>
 #include <string.h>
 
@@ -75,6 +76,8 @@ int activeAlerts(const ScreenCtx &c, const WxAlert *out[3]) {
   for (int i = 0; i < a.n && n < 3; i++) {
     const WxAlert &x = a.a[i];
     if (!c.demo && x.ends > 0 && c.now.valid() && x.ends <= c.now.epoch) continue;   // expired
+    if (c.s.nwsLevel == NwsLevel::Warnings && !alertIsWarning(x)) continue;          // location.nwsLevel
+    if (c.s.nwsLevel == NwsLevel::Watches && !alertIsWarning(x) && !alertIsWatch(x)) continue;
     out[n++] = &x;
   }
   return n;
@@ -108,7 +111,7 @@ bool buildSevere(const ScreenCtx &c, SevereView &v, int page) {
     v.nWhen = 3;
   }
   v.color = x.sev >= 3 ? COLOR_RED : COLOR_AMBER;
-  v.bright = pulseBright(c.msInScreen);
+  v.bright = !(c.demo || severeInterrupts(c)) || pulseBright(c.msInScreen);   // pulses only while interrupting
   return true;
 }
 
@@ -146,5 +149,7 @@ static int severePages(const ScreenCtx &c) {
   return 2 * (n < 1 ? 1 : n);
 }
 
-const ScreenDef SCREEN_SEVERE = {"severe", "Severe weather alert", Tier::Alert, 10, severeAvailable, severeRender, "[]",
-                                 severePages, false, true};   // preemptsHold: a warning never waits behind a CQ run
+// Ambient tier: it interrupts once per new or raised warning / watch (severeInterrupts, core/events), then comes round
+// in the rotation. preemptsHold: a new warning never waits behind a CQ run.
+const ScreenDef SCREEN_SEVERE = {"severe", "Severe weather alert", Tier::Ambient, 10, severeAvailable, severeRender, "[]",
+                                 severePages, false, true, nullptr, severeInterrupts};

@@ -12,7 +12,7 @@ void setUp() { chimeResetForTest(); }
 void tearDown() { chimeResetForTest(); }
 
 static const ChimeKind kAll[] = {ChimeKind::Calling, ChimeKind::Watch,     ChimeKind::Net,
-                                 ChimeKind::Severe,  ChimeKind::Milestone, ChimeKind::Test};
+                                 ChimeKind::Severe,  ChimeKind::Milestone, ChimeKind::Test, ChimeKind::Space};
 
 static std::vector<int16_t> renderAll(ChimeKind k, int volume, size_t chunk = 256) {
   ChimeSynth s;
@@ -104,8 +104,10 @@ static Settings settingsFrom(const char *json) {
 
 static void test_allowed_flags() {
   SettingsStore st;
-  for (ChimeKind k : kAll) TEST_ASSERT_EQUAL(k != ChimeKind::Calling, chimeAllowed(k, st.get()));   // on by default
-  TEST_ASSERT_TRUE(st.post("{\"alerts\":{\"chimeCalling\":true}}", 34).ok);                      // but CALLING YOU
+  for (ChimeKind k : kAll)   // on by default but CALLING YOU and space weather
+    TEST_ASSERT_EQUAL(k != ChimeKind::Calling && k != ChimeKind::Space, chimeAllowed(k, st.get()));
+  const char *on = "{\"alerts\":{\"chimeCalling\":true,\"chimeSpace\":true}}";
+  TEST_ASSERT_TRUE(st.post(on, strlen(on)).ok);
   for (ChimeKind k : kAll) TEST_ASSERT_TRUE(chimeAllowed(k, st.get()));
   const Settings off = settingsFrom("{\"alerts\":{\"chime\":false}}");
   for (ChimeKind k : kAll) TEST_ASSERT_EQUAL(k == ChimeKind::Test, chimeAllowed(k, off));
@@ -113,10 +115,11 @@ static void test_allowed_flags() {
                                                       {"chimeWatch", ChimeKind::Watch},
                                                       {"chimeNet", ChimeKind::Net},
                                                       {"chimeSevere", ChimeKind::Severe},
-                                                      {"chimeMilestone", ChimeKind::Milestone}};
+                                                      {"chimeMilestone", ChimeKind::Milestone},
+                                                      {"chimeSpace", ChimeKind::Space}};
   for (auto &f : flags) {
-    char json[80];
-    snprintf(json, sizeof json, "{\"alerts\":{\"chimeCalling\":true,\"%s\":false}}", f.key);
+    char json[120];
+    snprintf(json, sizeof json, "{\"alerts\":{\"chimeCalling\":true,\"chimeSpace\":true,\"%s\":false}}", f.key);
     const Settings s = settingsFrom(json);
     for (ChimeKind k : kAll) TEST_ASSERT_EQUAL_MESSAGE(k != f.k, chimeAllowed(k, s), f.key);
   }

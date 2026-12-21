@@ -129,6 +129,7 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
     if (el < bootDurationMs(s)) return {&SCREEN_BOOT, el, 0, turn_};
     booting_ = false;
     pending_ = 0;
+    alertMask_ = 0;   // alerts up at the end of the greeting interrupt on the next frame
     cur_ = next(probe, nullptr);
     newTurn(nowMs);
     resumeAfter_ = cur_;

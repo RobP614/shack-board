@@ -194,8 +194,12 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   10/20/40/60 s; WiFi returning polls everything at once. Old data is kept with its age; a screen drops out when its
   data is older than 2 h (weather), 15 min (alerts), 6 h (bands) or 1 h (space). The loop task and the fetch task
   share `app.data` / `app.settings` under one recursive mutex (`DataLock`).
-- **Alert screens** (severe, space, CALLING YOU, LOGGED) interrupt the rotation when they newly come on; ON AIR
-  stays up while WSJT-X transmits. The interrupted screen then resumes with the time it had left.
+- **Alert screens** (CALLING YOU, LOGGED, watched spots, net soon, milestone) interrupt the rotation when they newly
+  come on; ON AIR stays up while WSJT-X transmits. The interrupted screen then resumes with the time it had left.
+  Severe weather and space weather interrupt once per new or raised notice (a new NWS warning or watch, a watch or
+  warning raised in severity, a higher whole Kp or flare class) and are otherwise ordinary rotation screens while the
+  notice lasts. NWS advisories and statements never interrupt; `location.nwsLevel` limits what the screen shows.
+  An alert present when the greeting ends interrupts right after it; the setup page address waits for any interrupt.
 - **Brightness** (`core/brightness.*`, `App::brightnessTarget`): follows the sun at the station (`display.brightDay`
   / `brightNight`, never above the cap): the day level while the sun is above -0.833 deg (sunrise / sunset), the night
   level once it is 6 deg below (end of civil twilight), linear in the sun's altitude in between (about 30 min at mid

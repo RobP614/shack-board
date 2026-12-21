@@ -130,7 +130,7 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
     addressSince_ = nowMs;
   }
   if (addressOn_ && nowMs - addressSince_ >= ADDRESS_SHOW_MS) addressOn_ = false;
-  if (addressOn_ && p.def->tier != Tier::Alert) {
+  if (addressOn_ && p.def->tier != Tier::Alert && !rotation_.interrupted()) {   // any interrupt first
     const char *host = addressHost_.c_str();
     renderAddress(frame, addressPage(nowMs - addressSince_, host), host, addressIp_.c_str());
     screenId_ = "address";

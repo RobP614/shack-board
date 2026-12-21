@@ -485,7 +485,7 @@ static void test_watch_alert_waits_for_onair() {
 }
 
 // The severe weather chime: warnings only (watches, advisories, statements show but never chime), once per alert,
-// and silent during the night hours (display.quietAlerts "show", the default).
+// and silent during the silent hours (an old backup's display.quietAlerts "chime" turns them off).
 static std::string alertsJson(int64_t ts, std::initializer_list<const char *> events) {
   std::string j = "{\"v\":1,\"ts\":" + std::to_string(ts) + ",\"poll\":180,\"stale\":false,\"alerts\":[";
   bool first = true;
@@ -570,6 +570,198 @@ static void test_severe_chime_warnings_only() {
     eventsShown(d, p, b.x());
     TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Severe));
   }
+}
+
+// Severe and space weather interrupt once per new or raised notice, then come round as ordinary rotation screens
+// (owner decision 2026-12-20). The loop as App::tick runs it: eventsUpdate, the rotation, eventsShown.
+struct WxRig {
+  SettingsStore st;
+  DataStore d;
+  Rotation r;
+  Logbook lb;
+  const ScreenDef *last = nullptr;   // the screen at the last at()
+  explicit WxRig(const char *extra = nullptr) {
+    const char *j = "{\"station\":{\"grid\":\"FN20\"}}";
+    TEST_ASSERT_TRUE(st.post(j, strlen(j)).ok);
+    if (extra) TEST_ASSERT_TRUE_MESSAGE(st.post(extra, strlen(extra)).ok, extra);
+    chimeResetForTest();
+    chimes.clear();
+    chimeBind(&st, recordChime);
+    r.begin(0, false);
+  }
+  int64_t epoch(uint32_t t) const { return T_WX + t / 1000; }
+  ScreenPick at(uint32_t t) {
+    const Clock c = clockAt(epoch(t));
+    eventsUpdate(d, st.get(), c, t, lb);
+    ScreenCtx probe{st.get(), c, d, 0, false};
+    probe.nowMs = t;
+    const ScreenPick p = r.update(t, probe);
+    ScreenCtx shown{st.get(), c, d, p.msInScreen, false};
+    shown.nowMs = t;
+    shown.page = p.page;
+    eventsShown(d, p, shown);
+    last = p.def;
+    return p;
+  }
+  void alerts(uint32_t t, std::initializer_list<std::pair<const char *, const char *>> list) {   // {event, sev}
+    const int64_t ts = epoch(t);
+    std::string j = "{\"v\":1,\"ts\":" + std::to_string(ts) + ",\"poll\":180,\"stale\":false,\"alerts\":[";
+    bool first = true;
+    for (const auto &e : list) {
+      j += std::string(first ? "" : ",") + "{\"event\":\"" + e.first + "\",\"sev\":\"" + e.second +
+           "\",\"urg\":\"Expected\",\"onset\":" + std::to_string(ts - 600) + ",\"ends\":" + std::to_string(ts + 86400) + "}";
+      first = false;
+    }
+    j += "]}";
+    feed(d, FEED_ALERTS, j.c_str(), ts);
+  }
+  void space(uint32_t t, float kp, const char *xray) {
+    char j[200];
+    snprintf(j, sizeof j, "{\"v\":1,\"ts\":%lld,\"poll\":900,\"stale\":false,\"kp\":%.2f,\"kpMax24\":%.2f,\"xray\":\"%s\"}",
+             (long long)epoch(t), (double)kp, (double)kp, xray);
+    feed(d, FEED_SPACE, j, epoch(t));
+  }
+  // Runs from..to; returns how many times `id` started as an interrupt and how many times it came round in the playlist.
+  void run(uint32_t from, uint32_t to, const char *id, int &interrupts, int &rounds) {
+    interrupts = rounds = 0;
+    for (uint32_t t = from; t < to; t += 500) {   // a start: a new screen, or the same one now as an interrupt
+      const ScreenDef *prev = last;
+      const bool wasInterrupt = r.interrupted();
+      const ScreenPick p = at(t);
+      if (strcmp(p.def->id, id)) continue;
+      if (prev != p.def || (r.interrupted() && !wasInterrupt)) (r.interrupted() ? interrupts : rounds)++;
+    }
+  }
+};
+
+static void test_severe_interrupts_once() {
+  WxAlert w;
+  for (const char *e : {"Tornado Watch", "WINTER STORM WATCH", "watch"}) {
+    snprintf(w.event, sizeof w.event, "%s", e);
+    TEST_ASSERT_TRUE_MESSAGE(alertIsWatch(w), e);
+  }
+  for (const char *e : {"Tornado Warning", "Neighborhood Watchman Statement", "Swatch", ""}) {
+    snprintf(w.event, sizeof w.event, "%s", e);
+    TEST_ASSERT_FALSE_MESSAGE(alertIsWatch(w), e);
+  }
+  WxRig g;
+  TEST_ASSERT_EQUAL_STRING("clock", g.at(0).def->id);
+  // a watch: interrupts at once, no chime
+  g.alerts(1000, {{"Winter Storm Watch", "Moderate"}});
+  ScreenPick p = g.at(1000);
+  TEST_ASSERT_EQUAL_STRING("severe", p.def->id);
+  TEST_ASSERT_TRUE(g.r.interrupted());
+  TEST_ASSERT_EQUAL(0, countChimes(ChimeKind::Severe));
+  // then it comes round in the rotation, never interrupting again, with no pulse
+  int ints, rounds;
+  g.run(1500, 400000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(0, ints);
+  TEST_ASSERT_TRUE(rounds >= 2);
+  // (the feed stays fresh: refed below at each step)
+  // an advisory joins: straight into the rotation, no interrupt
+  g.alerts(400000, {{"Winter Storm Watch", "Moderate"}, {"Wind Chill Advisory", "Moderate"}});
+  g.run(400000, 500000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(0, ints);
+  // a warning joins: interrupts once, with the chime
+  g.alerts(500000, {{"Winter Storm Watch", "Moderate"}, {"Winter Storm Warning", "Severe"}});
+  g.run(500000, 800000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(1, ints);
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Severe));
+  // the watch raised to a higher severity interrupts again (no chime: a watch)
+  g.alerts(800000, {{"Winter Storm Watch", "Severe"}, {"Winter Storm Warning", "Severe"}});
+  g.run(800000, 1000000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(1, ints);
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Severe));
+  // the same notices in later replies, or a lower severity: never again
+  g.alerts(1000000, {{"Winter Storm Watch", "Moderate"}, {"Winter Storm Warning", "Severe"}});
+  g.run(1000000, 1600000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(0, ints);
+  TEST_ASSERT_TRUE(rounds >= 1);
+  // the notices end; the same event 6 h later is a new notice
+  g.alerts(1600000, {});
+  g.run(1600000, 1601000, "severe", ints, rounds);
+  const uint32_t later = 1600000 + NOTICE_FORGET_MS;
+  for (uint32_t t = 1601000; t < later; t += 600000) {
+    g.alerts(t, {});
+    g.at(t);
+  }
+  g.alerts(later, {{"Winter Storm Warning", "Severe"}});
+  TEST_ASSERT_EQUAL_STRING("severe", g.at(later).def->id);
+  TEST_ASSERT_TRUE(g.r.interrupted());
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Severe));   // 02:10 local: inside the silent hours, no chime
+}
+
+// location.nwsLevel filters the screen; only warnings and watches interrupt at any level.
+static void test_severe_nws_level() {
+  WxRig all;
+  all.alerts(0, {{"Special Weather Statement", "Moderate"}});
+  int ints, rounds;
+  all.run(0, 300000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(0, ints);   // a statement never interrupts
+  TEST_ASSERT_TRUE(rounds >= 1);
+  WxRig watches("{\"location\":{\"nwsLevel\":\"watches\"}}");
+  TEST_ASSERT_TRUE(watches.st.get().nwsLevel == NwsLevel::Watches);
+  watches.alerts(0, {{"Special Weather Statement", "Moderate"}, {"Wind Chill Advisory", "Moderate"}});
+  watches.run(0, 300000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(0, ints + rounds);   // nothing to show
+  watches.alerts(300000, {{"Wind Chill Advisory", "Moderate"}, {"Flood Watch", "Moderate"}});
+  watches.run(300000, 600000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(1, ints);
+  WxRig warnings("{\"location\":{\"nwsLevel\":\"warnings\"}}");
+  warnings.alerts(0, {{"Flood Watch", "Moderate"}});
+  warnings.run(0, 300000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(0, ints + rounds);
+  warnings.alerts(300000, {{"Flood Watch", "Moderate"}, {"Flood Warning", "Severe"}});
+  warnings.run(300000, 600000, "severe", ints, rounds);
+  TEST_ASSERT_EQUAL(1, ints);
+  // the screen then shows only the warning (two pages)
+  const Clock c = clockAt(warnings.epoch(600000));
+  const ScreenCtx x{warnings.st.get(), c, warnings.d, 0, false};
+  TEST_ASSERT_EQUAL(2, screenPages(&SCREEN_SEVERE, x));
+  for (const char *bad : {"{\"location\":{\"nwsLevel\":\"some\"}}", "{\"location\":{\"nwsLevel\":1}}"}) {
+    SettingsStore st;
+    TEST_ASSERT_FALSE_MESSAGE(st.post(bad, strlen(bad)).ok, bad);
+  }
+  TEST_ASSERT_TRUE(SettingsStore().get().nwsLevel == NwsLevel::All);
+}
+
+static void test_space_interrupts_once() {
+  WxRig g;   // kThreshold 5, flare class M; space chime off by default
+  TEST_ASSERT_FALSE(g.st.get().chimeSpace);
+  g.space(0, 5.33f, "C2.0");
+  ScreenPick p = g.at(0);
+  TEST_ASSERT_EQUAL_STRING("space", p.def->id);
+  TEST_ASSERT_TRUE(g.r.interrupted());
+  int ints, rounds;
+  g.space(500, 5.67f, "C4.0");   // the same whole Kp: no new interrupt
+  g.run(500, 300000, "space", ints, rounds);
+  TEST_ASSERT_EQUAL(0, ints);
+  TEST_ASSERT_TRUE(rounds >= 1);
+  g.space(300000, 6.0f, "C4.0");   // Kp 6: higher
+  g.run(300000, 600000, "space", ints, rounds);
+  TEST_ASSERT_EQUAL(1, ints);
+  g.space(600000, 6.0f, "M1.5");   // an M flare: the flare level reached
+  g.run(600000, 900000, "space", ints, rounds);
+  TEST_ASSERT_EQUAL(1, ints);
+  g.space(900000, 5.0f, "M9.9");   // lower Kp, the same flare class
+  g.run(900000, 1200000, "space", ints, rounds);
+  TEST_ASSERT_EQUAL(0, ints);
+  TEST_ASSERT_EQUAL(0, countChimes(ChimeKind::Space));
+  // quiet for 6 h, then a storm at the old level is new again
+  for (uint32_t t = 1200000; t < 1200000 + NOTICE_FORGET_MS; t += 600000) {
+    g.space(t, 3.0f, "B5.0");
+    g.at(t);
+  }
+  const uint32_t later = 1200000 + NOTICE_FORGET_MS;
+  g.space(later, 5.0f, "B5.0");
+  TEST_ASSERT_EQUAL_STRING("space", g.at(later).def->id);
+  TEST_ASSERT_TRUE(g.r.interrupted());
+  // the space chime when switched on: once per interrupt
+  WxRig loud("{\"alerts\":{\"chimeSpace\":true}}");
+  loud.space(0, 7.0f, "");
+  loud.run(0, 300000, "space", ints, rounds);
+  TEST_ASSERT_EQUAL(1, ints);
+  TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Space));
 }
 
 static void test_pota_watch_call_and_park() {
@@ -1219,6 +1411,9 @@ int main() {
   RUN_TEST(test_watch_alert_waits_for_onair);
   RUN_TEST(test_pota_watch_call_and_park);
   RUN_TEST(test_severe_chime_warnings_only);
+  RUN_TEST(test_severe_interrupts_once);
+  RUN_TEST(test_severe_nws_level);
+  RUN_TEST(test_space_interrupts_once);
   RUN_TEST(test_demo_logbook_sample_figures);
   RUN_TEST(test_net_soon_and_net);
   RUN_TEST(test_milestone_and_logbook);
