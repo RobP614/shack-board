@@ -280,6 +280,16 @@ static void parseWx(JsonObjectConst o, WxData &w) {
   }
   w.cloudAvg = intOr(nt["cloudAvg"], -1);
   if (w.cloudAvg > 100) w.cloudAvg = 100;
+  JsonObjectConst hr = o["hourly"];   // optional: absent from older relays
+  const int64_t t0 = epochOr(hr["t0"]);
+  if (t0 > 0) {
+    for (JsonVariantConst v : hr["cloud"].as<JsonArrayConst>()) {
+      if (w.nHourly >= WX_HOURLY) break;
+      const int x = intOr(v, -1);
+      w.hourly[w.nHourly++] = (int8_t)(x < 0 ? -1 : x > 100 ? 100 : x);
+    }
+    if (w.nHourly) w.hourlyT0 = t0;
+  }
   float off;
   w.haveOffset = num(o["utcOffset"], off);
   w.utcOffset = w.haveOffset ? (int32_t)off : 0;

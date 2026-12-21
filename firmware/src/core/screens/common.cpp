@@ -51,6 +51,25 @@ SunDay sunDayCached(const LocalDay &d, double lat, double lon) {
   return e.v;
 }
 
+MoonDay moonDayCached(const LocalDay &d, double lat, double lon) {
+  struct Entry {
+    int64_t start = 0;
+    double lat = 0, lon = 0;
+    MoonDay v;
+  };
+  static Entry cache[4];
+  static int next = 0;
+  for (const Entry &e : cache)
+    if (e.start == d.start && e.lat == lat && e.lon == lon) return e.v;
+  Entry &e = cache[next];
+  next = (next + 1) % 4;
+  e.start = d.start;
+  e.lat = lat;
+  e.lon = lon;
+  e.v = moonDay(d.start, d.end, lat, lon);
+  return e.v;
+}
+
 void fmtLocal(const Settings &s, int64_t epoch, char *out, size_t n) {
   formatLocalShort(tzLocal(s.tzRule, epoch), s.clock24, out, n);
 }

@@ -314,16 +314,19 @@ def sun_moon(rise='7:15A', set_='4:33P', gray='3:50P', frac=0.27, waxing=True, s
     cv2.text(w, 24 + (39 - tw(w)) // 2, 23, GRY)
     return [('', cv, 5000), ('_p2', cv2, 4000)]
 
-def night_sky(go=True, cloud="CLOUD 12%", cloud_col=GRN, dark="DARK 6:52P", moon="MOON 27%", aurora="AURORA LOW",
-              aurora_col=GRY):
-    """go: True (green bar), False (red bar) or None = no cloud data (dark grey bar, IMAGING ?; never GO)."""
-    pages = []
-    for suf, l1, c1, l2, c2 in (('', cloud, cloud_col, dark, WHT), ('_p2', moon, WHT, aurora, aurora_col)):
-        cv = Canvas(); bar(cv, DGRY if go is None else GRN35 if go else RED35)
-        ctext(cv, "IMAGING ?" if go is None else "IMAGING GO" if go else "NO IMAGING", ROW[0], WHT)
-        ctext(cv, l1, ROW[1], c1); ctext(cv, l2, ROW[2], c2)
-        pages.append((suf, cv, 4000))
-    return pages
+def night_sky(go=True, cloud="CLEAR 19-05", cloud_col=GRN, dark="DARK 6:52P", moon="MOON 27%", event="SETS 9:14P",
+              aurora="AURORA LOW", aurora_col=GRY):
+    """Page 1: the verdict bar (go: True green, False red, None = no cloud data: dark grey, IMAGING ?, never GO), the
+    clear hours in tonight's astronomical darkness ("CLEAR 23-03", 24 h hours; "TOO CLOUDY" when none is clear;
+    "NO CLEAR HRS" is 68 px), or "CLOUD 13%" / "CLOUD --" without hourly values, and the darkness line.
+    Page 2 (2026-12-20): navy bar "MOON 27%" in the moon color, the moonrise or moonset in the dark hours
+    ("SETS 9:14P", "RISES 1:05A"; "RISE 12:42A" when "RISES" does not fit; "STAYS UP" / "STAYS DOWN"), aurora."""
+    cv = Canvas(); bar(cv, DGRY if go is None else GRN35 if go else RED35)
+    ctext(cv, "IMAGING ?" if go is None else "IMAGING GO" if go else "NO IMAGING", ROW[0], WHT)
+    ctext(cv, cloud, ROW[1], cloud_col); ctext(cv, dark, ROW[2], WHT)
+    cv2 = Canvas(); bar(cv2); ctext(cv2, moon, ROW[0], MOON)
+    ctext(cv2, event, ROW[1], WHT); ctext(cv2, aurora, ROW[2], aurora_col)
+    return [('', cv, 4000), ('_p2', cv2, 4000)]
 
 # Every word in the NWS event list wider than 58 px in B8, and its short form (firmware: core/screens/severe.cpp).
 NWS_SHORT = {"THUNDERSTORM": "T-STORM", "TEMPERATURE": "TEMP", "CONDITIONS": "CONDX", "ADMINISTRATIVE": "ADMIN",
@@ -901,6 +904,10 @@ def assert_fits(cv, what):
 
 def phase5_fit_tests():
     """Custom text: whole glyphs only, never at the edge columns, every offset of the longest lines."""
+    # night sky (2026-12-20): the widest clear window and moon lines
+    for t in ("CLEAR 23-03", "TOO CLOUDY", "RISES 11:42P", "RISE 12:42A", "SETS 12:42A", "RISES 23:42", "STAYS DOWN"):
+        assert tw(t) <= 62, t
+    assert tw("RISES 12:42A") > 62 and tw("NO CLEAR HRS") > 62
     # clock date page (2026-12-20): the widest dates
     for d in ("WED SEP 30", "THU NOV 26", "SEP 30 UTC", "NOV 28 UTC"):
         assert tw(d) <= 62, d

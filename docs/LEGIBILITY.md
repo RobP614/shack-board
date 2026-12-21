@@ -188,7 +188,7 @@ Mockups: `assets/mockups/v2/raw/` (64x32) and `v2/led/` (previews); comparisons 
 | weather_now | 28x20 icon, B16 temperature; bottom row pages wind (with gusts) / feels-like or humidity | Title, observation time; "RH" becomes "HUMID" |
 | forecast | One row per day: day, icon, high, low; page 2 the chance of precipitation | Title. Columns become rows |
 | sun_moon | Page 1 RISE / SET / GRAY; page 2 moon disc, percent, WAXING | Grayline end time |
-| night_sky | Verdict bar (IMAGING GO green, NO IMAGING red); pages cloud + dark / moon + aurora | Moon picture, title |
+| night_sky | Verdict bar (IMAGING GO green, NO IMAGING red), clear hours + dark; page 2 moon bar, moonrise / moonset, aurora | Moon picture, title |
 | severe | Event in three B8 rows between pulsing rails; page 2 UNTIL / time / day | "WEATHER ALERT" title |
 | bands | SFI, sun or moon, K in the bar; two band groups a page with GOOD / FAIR / POOR for now | Day and night side by side |
 | space | SPACE WX bar; page 1 Kp, G level, word; page 2 flare, aurora | "STORM", the R level |
@@ -301,6 +301,12 @@ What the implementation chose where the mockups left a gap, and the few changes 
 - **Night sky.** No cloud data shows a dark grey bar with "IMAGING ?" (never GO). Long lines use fixed short
   forms: "DARK TIL 5:41A" (73 px) becomes "UNTIL 5:41A", "NO FULL DARK" becomes "NO DARK", "DARK ALL NIGHT"
   becomes "ALL NIGHT". Aurora: "AURORA HIGH" is 63 px, so "AURORA HI"; "AURORA MED"; "NO AURORA" for unlikely.
+  2026-12-20: row 2 of page 1 is the longest run of clear hours in the dark hours still to come, in 24 h hours of
+  the forecast grid ("CLEAR 23-03", 62 px at most), from the relay's hourly cloud (night.cloud from an older relay);
+  "NO CLEAR HRS" is 68 px, so "TOO CLOUDY". GO = at least one clear hour. Without hourly values in the dark it
+  falls back to the night's average ("CLOUD 13%"). Page 2 has a navy bar "MOON 27%" (moon color), then the first
+  moonrise or moonset in the dark hours ("SETS 9:14P", "RISES 1:05A", "RISE 10:28P" when "RISES 10:28P" is 63 px;
+  "STAYS UP" / "STAYS DOWN" when there is none), then aurora.
 - **Severe.** Page 2 is UNTIL / FROM, the time ("6:00 PM") and TODAY or the weekday; an alert without an end
   time reads UNTIL / FURTHER / NOTICE. Up to three alerts take turns, two pages each, so the screen can stay longer
   than its dwell (pages never go under 4 s). The NWS abbreviation table now covers every word in the NWS event

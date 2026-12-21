@@ -599,13 +599,46 @@ static void test_night_cloud_during_dark() {
   TEST_ASSERT_EQUAL(10, nightCloudPercent(e.wx, six + 9 * 3600, six + 12 * 3600));
 }
 
+// /v1/wx hourly (2026-12-20): optional; an older relay without it leaves nHourly 0 and night.cloud is used.
+static void test_wx_hourly_optional() {
+  DataStore d;
+  TEST_ASSERT_TRUE(parse(FEED_WX, RELAY_WX, d));
+  TEST_ASSERT_EQUAL(WX_HOURLY, d.wx.nHourly);
+  TEST_ASSERT_EQUAL_INT64(1796576400, d.wx.hourlyT0);   // 2026-12-06 12:00 EST
+  d = DataStore();   // (an older reply than the one held is not taken)
+  TEST_ASSERT_TRUE(parse(FEED_WX, SIM_WX_MOCKUP, d));
+  TEST_ASSERT_EQUAL(0, d.wx.nHourly);
+  d = DataStore();
+  TEST_ASSERT_TRUE(parse(FEED_WX, "{\"v\":1,\"ts\":1796689800,\"hourly\":{\"cloud\":[1,2]}}", d));   // no t0
+  TEST_ASSERT_EQUAL(0, d.wx.nHourly);
+  d = DataStore();
+  TEST_ASSERT_TRUE(parse(FEED_WX, "{\"v\":1,\"ts\":1796689800,\"hourly\":{\"t0\":1796576400,\"cloud\":[null,150,-3,7]}}", d));
+  TEST_ASSERT_EQUAL(4, d.wx.nHourly);
+  TEST_ASSERT_EQUAL(-1, d.wx.hourly[0]);
+  TEST_ASSERT_EQUAL(100, d.wx.hourly[1]);
+  TEST_ASSERT_EQUAL(-1, d.wx.hourly[2]);
+  TEST_ASSERT_EQUAL(7, d.wx.hourly[3]);
+  // clearHours on the hourly grid: hours 1 and 3 (t0 + 1 h, t0 + 3 h) clear at 10 %, unknown hour 2 breaks the run
+  const int64_t t0 = 1796576400;
+  ClearHours c = clearHours(d.wx, t0, t0 + 4 * 3600, 10);
+  TEST_ASSERT_TRUE(c.known);
+  TEST_ASSERT_EQUAL(1, c.clear);   // 7 % at hour 3 only (hour 1 is 100 %)
+  TEST_ASSERT_EQUAL_INT64(t0 + 3 * 3600, c.runStart);
+  TEST_ASSERT_EQUAL_INT64(t0 + 4 * 3600, c.runEnd);
+  c = clearHours(d.wx, t0, t0 + 3600, 10);   // only the null hour
+  TEST_ASSERT_FALSE(c.known);
+  c = clearHours(d.wx, t0 + 3 * 3600 + 1800, t0 + 3 * 3600 + 2000, 10);   // part of an hour counts
+  TEST_ASSERT_EQUAL(1, c.clear);
+  TEST_ASSERT_FALSE(clearHours(d.wx, 0, 0, 10).known);   // no dark window
+}
+
 // ---------------------------------------------------------------- settings
 static void test_location_settings() {
   Settings s = settingsWith(nullptr);
   TEST_ASSERT_FALSE(s.haveLocation);
   TEST_ASSERT_TRUE(s.units == Units::Us);
   TEST_ASSERT_TRUE(s.nwsAlerts);
-  TEST_ASSERT_EQUAL(30, s.imagingCloudMax);
+  TEST_ASSERT_EQUAL(15, s.imagingCloudMax);   // 30 before 2026-12-20
   TEST_ASSERT_EQUAL(5, s.kThreshold);
   TEST_ASSERT_EQUAL('M', s.flareClass);
   s = settingsWith("{\"station\":{\"grid\":\"FN20\"}}");
@@ -697,6 +730,7 @@ int main() {
   RUN_TEST(test_spot_watch_matching);
   RUN_TEST(test_xray_and_wmo);
   RUN_TEST(test_night_cloud_during_dark);
+  RUN_TEST(test_wx_hourly_optional);
   RUN_TEST(test_location_settings);
   RUN_TEST(test_ota_manifest_from_relay_with_github_fallback);
   return UNITY_END();

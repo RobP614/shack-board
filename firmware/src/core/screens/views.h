@@ -89,14 +89,30 @@ void drawSunMoon(Frame &f, const SunMoonView &v, int page);
 // ---- night_sky (2 pages: cloud + dark, moon + aurora) ----
 struct NightSkyView {
   int go = -1;   // 1 GO, 0 NO IMAGING, -1 no cloud data (never GO)
-  char cloud[16] = "", dark[20] = "", moon[16] = "", aurora[20] = "";
+  // cloud: "CLEAR 23-03" / "TOO CLOUDY" (hourly data in the dark), else "CLOUD 13%" / "CLOUD --" (the average)
+  // moon: page 2's bar; event: moonrise / moonset in tonight's dark hours ("SETS 9:14P", "RISES 1:05A", "STAYS UP")
+  char cloud[16] = "", dark[20] = "", moon[16] = "", event[20] = "", aurora[20] = "";
   uint32_t cloudColor = 0, auroraColor = 0;
 };
+// Clear hours in [darkStart, darkEnd): the hourly cloud values (hourly.cloud, else night.cloud) of the hours that
+// overlap darkness; an hour is clear at or below maxCloud. known = at least one of those hours has a value. The
+// longest run of clear hours: runStart / runEnd are the bounds of its first and last hour (not clipped to the dark).
+struct ClearHours {
+  bool known = false;
+  int clear = 0;
+  int64_t runStart = 0, runEnd = 0;
+};
+ClearHours clearHours(const WxData &w, int64_t darkStart, int64_t darkEnd, int maxCloud);
+MoonDay moonDayCached(const LocalDay &d, double lat, double lon);
 // Tonight's cloud cover during astronomical darkness (-1 = unknown): the hourly values from the relay that overlap
 // [darkStart, darkEnd]; the relay's whole-night average when none overlap; unknown when that is null too.
 int nightCloudPercent(const WxData &w, int64_t darkStart, int64_t darkEnd);
 bool buildNightSky(const ScreenCtx &c, NightSkyView &v);
 void drawNightSky(Frame &f, const NightSkyView &v, int page);
+// The first moonrise or moonset in [from, to): epoch in `at`, rising or not; false = none (then `up`: the moon is
+// above the horizon in the middle of the window).
+bool moonEventIn(const Settings &s, double lat, double lon, int64_t from, int64_t to, int64_t &at, bool &rising,
+                 bool &up);
 
 // ---- bands (2 pages, the rating for now: day or night by the sun at the station) ----
 struct BandsView {

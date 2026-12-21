@@ -66,7 +66,7 @@ struct Settings {
   Units units = Units::Us;
   bool nwsAlerts = true;
   NwsLevel nwsLevel = NwsLevel::All;   // which NWS notices the severe screen shows
-  int imagingCloudMax = 30;
+  int imagingCloudMax = 15;   // 30 before 2026-12-20 (saved files keep theirs)
   // alerts
   int kThreshold = 5;
   char flareClass = 'M';   // 'C' 'M' 'X'

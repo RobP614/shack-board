@@ -169,10 +169,12 @@ for name, frac, wax, south, pct, word in (("new", 0.0, True, False, "0%", "NEW")
     add("moon_" + name, v2.sun_moon(frac=frac, waxing=wax, south=south, pct=pct, word=word), only={'_p2'})
 
 # ---- night_sky ----
-add("night_nogo", v2.night_sky(go=False, cloud="CLOUD 65%", cloud_col=RED, dark="UNTIL 5:41A", moon="MOON 100%",
-                               aurora="NO AURORA"))
+add("night_nogo", v2.night_sky(go=False, cloud="TOO CLOUDY", cloud_col=RED, dark="UNTIL 5:41A", moon="MOON 100%",
+                               event="RISE 12:42A", aurora="NO AURORA"))
 add("night_unknown", v2.night_sky(go=None, cloud="CLOUD --", cloud_col=GRY, dark="NO DARK", moon="MOON 0%",
-                                  aurora="AURORA --"))
+                                  event="STAYS DOWN", aurora="AURORA --"))
+add("night_avg", v2.night_sky(go=True, cloud="CLOUD 13%", cloud_col=GRN, dark="ALL NIGHT", moon="MOON 1%",
+                              event="STAYS UP", aurora="AURORA LOW"), only={''})
 
 # ---- severe ----
 add("severe_amber", v2.severe(event="WIND CHILL ADVISORY", until=("UNTIL", "FURTHER", "NOTICE"), col=AMB))

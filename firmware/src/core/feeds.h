@@ -45,6 +45,7 @@ enum FeedId : uint8_t { FEED_WX, FEED_ALERTS, FEED_BANDS, FEED_SPACE, FEED_POTA,
 const char *feedName(FeedId id);   // "wx" "alerts" "bands" "space" "pota" "dx" (the /api/status.feeds keys)
 
 constexpr int NIGHT_HOURS = 13;    // /v1/wx night.cloud: hourly 18:00 .. 06:00 local
+constexpr int WX_HOURLY = 48;      // /v1/wx hourly.cloud (optional, 2026-12-20): 48 h from 12:00 local yesterday
 constexpr int BAND_ROWS = 4;       // "80-40" "30-20" "17-15" "12-10"
 extern const char *const BAND_NAMES[BAND_ROWS];
 
@@ -73,6 +74,11 @@ struct WxData {
   int8_t cloud[NIGHT_HOURS];   // % per hour from 18:00 local, -1 = null
   int nCloud = 0;
   int cloudAvg = -1;           // -1 = null
+  // hourly.cloud: % per hour from hourlyT0 (epoch s), -1 = null; nHourly 0 = the relay did not send it (an older
+  // relay): night.cloud is used instead
+  int64_t hourlyT0 = 0;
+  int8_t hourly[WX_HOURLY];
+  int nHourly = 0;
   int32_t utcOffset = 0;
   bool haveOffset = false;
 };

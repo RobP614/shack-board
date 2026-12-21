@@ -148,9 +148,10 @@ static void test_forecast_sun_night_mockups() {
 
   NightSkyView nv;
   nv.go = 1;
-  setStr(nv.cloud, "CLOUD 12%");
+  setStr(nv.cloud, "CLEAR 19-05");
   setStr(nv.dark, "DARK 6:52P");
   setStr(nv.moon, "MOON 27%");
+  setStr(nv.event, "SETS 9:14P");
   setStr(nv.aurora, "AURORA LOW");
   nv.cloudColor = COLOR_GREEN;
   nv.auroraColor = COLOR_GRAY;
@@ -159,9 +160,10 @@ static void test_forecast_sun_night_mockups() {
   drawNightSky(f, nv, 1);
   assertFrameEquals(EXPECTED_night_sky_p2, f, "night_sky page 2");
   nv.go = 0;
-  setStr(nv.cloud, "CLOUD 65%");
+  setStr(nv.cloud, "TOO CLOUDY");
   setStr(nv.dark, "UNTIL 5:41A");
   setStr(nv.moon, "MOON 100%");
+  setStr(nv.event, "RISE 12:42A");
   setStr(nv.aurora, "NO AURORA");
   nv.cloudColor = COLOR_RED;
   drawNightSky(f, nv, 0);
@@ -172,12 +174,19 @@ static void test_forecast_sun_night_mockups() {
   setStr(nv.cloud, "CLOUD --");
   setStr(nv.dark, "NO DARK");
   setStr(nv.moon, "MOON 0%");
+  setStr(nv.event, "STAYS DOWN");
   setStr(nv.aurora, "AURORA --");
   nv.cloudColor = COLOR_GRAY;
   drawNightSky(f, nv, 0);
   assertFrameEquals(EXPECTED_night_unknown, f, "night_sky no cloud data");
   drawNightSky(f, nv, 1);
   assertFrameEquals(EXPECTED_night_unknown_p2, f, "night_sky no cloud data page 2");
+  nv.go = 1;
+  setStr(nv.cloud, "CLOUD 13%");
+  setStr(nv.dark, "ALL NIGHT");
+  nv.cloudColor = COLOR_GREEN;
+  drawNightSky(f, nv, 0);
+  assertFrameEquals(EXPECTED_night_avg, f, "night_sky without hourly values: the average");
 }
 
 static void test_bands_severe_space_mockups() {
@@ -584,6 +593,10 @@ static void test_full_path_sun_moon() {
   TEST_ASSERT_TRUE(v.south);
 }
 
+// Expected night-sky lines (core/astro is tested against published tables; these pin the screen wiring).
+static const char *const MOON_EVENT_T_WX = "STAYS DOWN";   // a day before new moon: down all night
+static const char *const RELAY_CLEAR = "CLEAR 22-06";   // 22:57 EST: the hours still to come, clear to dawn
+
 static void test_night_sky_rules() {
   const Settings s = settingsWith("{\"station\":{\"grid\":\"FN20\"}}");
   DataStore d;
@@ -594,21 +607,60 @@ static void test_night_sky_rules() {
   const ScreenCtx ctx{s, clockAt(T_WX), d, 0, false};
   TEST_ASSERT_TRUE(SCREEN_NIGHT_SKY.available(ctx));
   TEST_ASSERT_TRUE(buildNightSky(ctx, v));
-  TEST_ASSERT_EQUAL_STRING("CLOUD 13%", v.cloud);   // 18:00-06:00 hours overlapping 6:10P-5:4xA: 154 / 12
+  // night.cloud (no hourly block: an older relay) from 18:00: 20 15 12 10 12 12 10 12 14 12 10 15 20; the hours
+  // overlapping 6:10P-5:4xA are 18..05; at the default 15 % the 19:00-06:00 run is clear
+  TEST_ASSERT_EQUAL_STRING("CLEAR 19-06", v.cloud);
   TEST_ASSERT_EQUAL(1, v.go);
+  TEST_ASSERT_EQUAL_HEX32(COLOR_GREEN, v.cloudColor);
   TEST_ASSERT_EQUAL_STRING("AURORA LOW", v.aurora);
   TEST_ASSERT_EQUAL(0, strncmp(v.dark, "UNTIL 5:", 8));   // "DARK TIL 5:4xA" is too wide
   TEST_ASSERT_EQUAL_STRING("MOON 1%", v.moon);            // new moon 2026-12-09
+  TEST_ASSERT_EQUAL_STRING(MOON_EVENT_T_WX, v.event);
+  // a week later (2026-12-14 19:42 EST, waxing crescent): it sets during the dark hours
+  DataStore wk;
+  feed(wk, FEED_WX, SIM_WX_MOCKUP, T_WX + 7 * 86400);
+  const ScreenCtx cw{s, clockAt(T_WX + 7 * 86400), wk, 0, false};
+  TEST_ASSERT_TRUE(buildNightSky(cw, v));
+  TEST_ASSERT_EQUAL_STRING("SETS 9:49P", v.event);   // a 5-day moon, about 5 h after the sun
+  // full moon (2026-12-24 19:42 EST): up from before dark until after dawn
+  const ScreenCtx cf{s, clockAt(T_WX + 17 * 86400), wk, 0, false};
+  TEST_ASSERT_TRUE(buildNightSky(cf, v));
+  TEST_ASSERT_EQUAL_STRING("STAYS UP", v.event);
+  // a waning moon (2026-12-28 19:42 EST): it rises during the dark hours
+  const ScreenCtx cr{s, clockAt(T_WX + 21 * 86400), wk, 0, false};
+  TEST_ASSERT_TRUE(buildNightSky(cr, v));
+  TEST_ASSERT_EQUAL_STRING("RISE 10:28P", v.event);   // "RISES 10:28P" is 63 px
   // the afternoon: "DARK <dusk>"
   const ScreenCtx aft{s, clockAt(T_WX - 4 * 3600), d, 0, false};
   TEST_ASSERT_TRUE(buildNightSky(aft, v));
   TEST_ASSERT_EQUAL(0, strncmp(v.dark, "DARK 6:", 7));
-  // threshold below the cloud: NO IMAGING
+  // a stricter threshold: one-hour runs at 21, 00 and 04; the first of the longest wins
   const Settings strict = settingsWith("{\"station\":{\"grid\":\"FN20\"},\"location\":{\"imagingCloudMax\":10}}");
   const ScreenCtx c2{strict, clockAt(T_WX), d, 0, false};
   TEST_ASSERT_TRUE(buildNightSky(c2, v));
+  TEST_ASSERT_EQUAL(1, v.go);
+  TEST_ASSERT_EQUAL_STRING("CLEAR 21-22", v.cloud);
+  // below every hour: NO IMAGING, TOO CLOUDY
+  const Settings none9 = settingsWith("{\"station\":{\"grid\":\"FN20\"},\"location\":{\"imagingCloudMax\":9}}");
+  const ScreenCtx c9{none9, clockAt(T_WX), d, 0, false};
+  TEST_ASSERT_TRUE(buildNightSky(c9, v));
   TEST_ASSERT_EQUAL(0, v.go);
+  TEST_ASSERT_EQUAL_STRING("TOO CLOUDY", v.cloud);
   TEST_ASSERT_EQUAL_HEX32(COLOR_RED, v.cloudColor);
+  // the relay's hourly block (relay fixture, built 2026-12-07 22:17 EST): used instead of night.cloud
+  DataStore h;
+  feed(h, FEED_WX, RELAY_WX, 1796699820);
+  TEST_ASSERT_EQUAL(WX_HOURLY, h.wx.nHourly);
+  const ScreenCtx ch{s, clockAt(1796699820), h, 0, false};
+  TEST_ASSERT_TRUE(buildNightSky(ch, v));
+  TEST_ASSERT_EQUAL_STRING(RELAY_CLEAR, v.cloud);
+  TEST_ASSERT_EQUAL(1, v.go);
+  // the hourly block wins over night.cloud: all hours cloudy in hourly, clear in night.cloud
+  DataStore hc = h;
+  for (int i = 0; i < hc.wx.nHourly; i++) hc.wx.hourly[i] = 90;
+  const ScreenCtx chc{s, clockAt(1796699820), hc, 0, false};
+  TEST_ASSERT_TRUE(buildNightSky(chc, v));
+  TEST_ASSERT_EQUAL_STRING("TOO CLOUDY", v.cloud);
   // cloud unknown (null average, no hourly values in the dark) or stale weather: never GO
   DataStore n;
   feed(n, FEED_WX, "{\"v\":1,\"ts\":1796689800,\"night\":{\"cloud\":[],\"cloudAvg\":null},\"utcOffset\":-18000}", T_WX);

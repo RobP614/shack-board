@@ -47,8 +47,8 @@
     "nwsLevel": {"label": "Weather notices to show", "type": "enum", "default": "all",
       "enum": [{"v": "warnings", "l": "Warnings only"}, {"v": "watches", "l": "Warnings and watches"}, {"v": "all", "l": "All notices"}],
       "help": "Which National Weather Service notices the Severe weather alert screen shows. A warning means the hazard is happening or about to happen; a watch means conditions are right for it; all notices adds advisories and statements. Only warnings and watches interrupt the other screens."},
-    "imagingCloudMax": {"label": "Clear enough for astrophotography", "type": "int", "default": 30, "min": 0, "max": 100, "slider": true, "lowLabel": "0% (only perfectly clear)", "highLabel": "100%",
-      "help": "The night sky screen says IMAGING: GO when tonight's cloud cover, during full darkness, is at or below this percent. 30 is a good start."}
+    "imagingCloudMax": {"label": "Clear enough for astrophotography", "type": "int", "default": 15, "min": 0, "max": 100, "slider": true, "lowLabel": "0% (only perfectly clear)", "highLabel": "100%",
+      "help": "An hour counts as clear when its forecast cloud cover is at or below this percent. The Night sky screen shows the longest run of clear hours during tonight's full darkness (from the end of astronomical dusk to the start of astronomical dawn), such as CLEAR 23-03 for 23:00 to 03:00, and says IMAGING GO when there is at least one clear hour. TOO CLOUDY means no hour is clear. 15 when the board is new."}
   },
   "wsjtx": {
     "enabled": {"label": "Show WSJT-X on the board", "type": "bool", "default": true,

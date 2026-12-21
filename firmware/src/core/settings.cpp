@@ -701,7 +701,7 @@ void SettingsStore::rebuild() {
   s.nwsAlerts = lc["nwsAlerts"] | true;
   const char *nl = lc["nwsLevel"] | "all";
   s.nwsLevel = !strcmp(nl, "warnings") ? NwsLevel::Warnings : !strcmp(nl, "watches") ? NwsLevel::Watches : NwsLevel::All;
-  s.imagingCloudMax = lc["imagingCloudMax"] | 30;
+  s.imagingCloudMax = lc["imagingCloudMax"] | 15;
   JsonObjectConst al = doc_["alerts"];
   s.kThreshold = al["kThreshold"] | 5;
   const char *fc = al["flareClass"] | "M";

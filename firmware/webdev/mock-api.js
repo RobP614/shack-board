@@ -41,7 +41,7 @@ var SCREENS = [
 var settings = {
   v: 4,
   station: { call: 'W2MXL', prevCalls: ['WN2MXL', 'WA2MXL'], licensedDate: '1969-01-01', name: '', grid: '', tz: 'America/New_York', clock24: false, bigTime: 'utc', hostname: 'w2mxl' },
-  location: { lat: '', lon: '', units: 'us', nwsAlerts: true, nwsLevel: 'all', imagingCloudMax: 30 },
+  location: { lat: '', lon: '', units: 'us', nwsAlerts: true, nwsLevel: 'all', imagingCloudMax: 15 },
   screens: [
     { id: 'clock', enabled: true, order: 0, dwell: 20, options: {} },
     { id: 'boot', enabled: false, order: 1, dwell: 8, options: {} }
