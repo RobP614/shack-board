@@ -140,12 +140,19 @@ add("weather_si", v2.weather_now(kind="snow", temp="-12", unit="C", wind="N 30 K
 add("weather_hot", v2.weather_now(kind="clear", temp="104", wind="WNW 112 MPH", rh="HUMID 100%"))
 add("weather_cold", v2.weather_now(kind="clear_night", temp="-128", wind="WIND --", rh="HUMID --"))
 
-# ---- forecast ----
+# ---- weather_now with gusts and feels-like (2026-12-20): the real relay fixture, a gust too wide ----
+add("weather_gust", v2.weather_now(kind="clear_night", temp="42", wind="WNW 8 G24", rh="FEELS 34"))
+add("weather_feels_neg", v2.weather_now(kind="snow", temp="-2", unit="C", wind="N 30 G45", rh="FEELS -9"))
+
+# ---- forecast (no chance of precipitation from the relay: one page) ----
 add("forecast_kinds", v2.forecast(days=(("THU", "-5", "-12", "snow"), ("FRI", "70", "55", "thunder"),
-                                        ("SAT", "61", "48", "partly"))))
-add("forecast_two", v2.forecast(days=(("SUN", "50", "--", "fog"), ("MON", "52", "41", "drizzle"))))
+                                        ("SAT", "61", "48", "partly")), pops=None))
+add("forecast_two", v2.forecast(days=(("SUN", "50", "--", "fog"), ("MON", "52", "41", "drizzle")), pops=None))
 add("forecast_wide", v2.forecast(days=(("MON", "104", "78", "clear"), ("TUE", "-12", "-20", "snow"),
-                                       ("WED", "9", "-3", "cloudy"))))
+                                       ("WED", "9", "-3", "cloudy")), pops=None))
+# rain chance page: 100 %, a day without one, a snow day
+add("forecast_pops", v2.forecast(days=(("THU", "-5", "-12", "snow"), ("FRI", "70", "55", "thunder"),
+                                       ("SAT", "61", "48", "partly")), pops=("100%", "--", "5%")))
 
 # ---- sun_moon: 24 h, moon phases ----
 add("sun_moon_24h", v2.sun_moon(rise="07:15", set_="16:33", gray="15:50"), only={''})

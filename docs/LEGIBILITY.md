@@ -185,8 +185,8 @@ Mockups: `assets/mockups/v2/raw/` (64x32) and `v2/led/` (previews); comparisons 
 | clock | Callsign bar, B12 time with UTC label, local time row | Nothing |
 | clock_big (option) | B16 time, UTC and local time on one row | Callsign |
 | boot | Three calls in B8 lighting in turn, then W2MXL at 2x over SINCE 1969 | "LICENSED" becomes "SINCE" |
-| weather_now | 28x20 icon, B16 temperature; bottom row pages wind / humidity | Title, observation time; "RH" becomes "HUMID" |
-| forecast | One row per day: day, icon, high, low | Title. Columns become rows |
+| weather_now | 28x20 icon, B16 temperature; bottom row pages wind (with gusts) / feels-like or humidity | Title, observation time; "RH" becomes "HUMID" |
+| forecast | One row per day: day, icon, high, low; page 2 the chance of precipitation | Title. Columns become rows |
 | sun_moon | Page 1 RISE / SET / GRAY; page 2 moon disc, percent, WAXING | Grayline end time |
 | night_sky | Verdict bar (IMAGING GO green, NO IMAGING red); pages cloud + dark / moon + aurora | Moon picture, title |
 | severe | Event in three B8 rows between pulsing rails; page 2 UNTIL / time / day | "WEATHER ALERT" title |
@@ -282,10 +282,15 @@ What the implementation chose where the mockups left a gap, and the few changes 
   "4:34 PM EST" to "4:34P EST" to "4:34 PM" to "4:34P" ("12:34 PM EDT" is 63 px). A call too wide for the bar
   loses its /suffix, then whole glyphs.
 - **Forecast.** v2 drew the day at x 0 and the low ending at x 63; both moved 1 px in to keep the edge rule. A high
-  wider than 12 px ("104", "-12") would touch the icon, so that row drops its icon.
+  wider than 12 px ("104", "-12") would touch the icon, so that row drops its icon. Page 2 (2026-12-20, only when
+  the relay sends a chance of precipitation): the day, the rain icon (snow on a snow day) at x 22 and the chance
+  right-aligned at x 62 ("100%" leaves a 1-px gap to the icon); a day without one shows "--".
 - **Weather now.** Three-digit and negative temperatures use B12 (as designed); when even that is too wide with
   the unit ("-128"), the degree and unit drop. Wind "WNW 12 MPH" (KPH in Celsius mode) drops the unit when it does
   not fit; no wind data is "WIND --", no humidity "HUMID --". The temperature unit and humidity "100%" fit.
+  Gusts at least 5 above the wind show as "WNW 12 G24" (the unit drops; a 3-digit pair such as "WNW 112 G124",
+  64 px, falls back to the plain wind). Page 2 shows "FEELS 27" instead of the humidity when the feels-like
+  temperature is 3 or more from the temperature (2026-12-20).
 - **Sun and moon.** GRAY shows the start of the next grayline window, or NOW while one is in progress. The moon
   word is WAXING / WANING, NEW at 0 % and FULL at 100 %.
 - **Night sky.** No cloud data shows a dark grey bar with "IMAGING ?" (never GO). Long lines use fixed short

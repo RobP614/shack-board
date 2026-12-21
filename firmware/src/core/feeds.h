@@ -51,7 +51,7 @@ extern const char *const BAND_NAMES[BAND_ROWS];
 // ---- parsed payloads (missing fields keep the "unknown" values) ----
 struct WxCurrent {
   bool have = false;
-  bool haveT = false, haveRh = false, haveWind = false;
+  bool haveT = false, haveRh = false, haveWind = false, haveFeels = false, haveGust = false;
   float t = 0, feels = 0, rh = 0, wind = 0, gust = 0;
   char dir[4] = "";
   int code = -1;      // WMO weather code, -1 unknown

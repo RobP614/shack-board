@@ -253,10 +253,10 @@ static void parseWx(JsonObjectConst o, WxData &w) {
   if (!c.isNull()) {
     WxCurrent &cu = w.cur;
     cu.haveT = num(c["t"], cu.t);
-    num(c["feels"], cu.feels);
+    cu.haveFeels = num(c["feels"], cu.feels);
     cu.haveRh = num(c["rh"], cu.rh);
     cu.haveWind = num(c["wind"], cu.wind);
-    num(c["gust"], cu.gust);
+    cu.haveGust = num(c["gust"], cu.gust);
     copyUpper(cu.dir, sizeof cu.dir, c["dir"] | "");
     cu.code = intOr(c["code"], -1);
     cu.day = c["day"] | true;

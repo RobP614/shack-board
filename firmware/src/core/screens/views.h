@@ -51,25 +51,26 @@ void drawClock(Frame &f, const ClockView &v);
 void drawBootStage(Frame &f, const char *const *calls, int n, int stage, uint32_t primary);
 void drawBootEnd(Frame &f, const char *call, int year, uint32_t primary);
 
-// ---- weather_now (2 pages: wind, humidity) ----
+// ---- weather_now (2 pages: wind or wind + gusts; feels-like or humidity) ----
 struct WeatherNowView {
   const char *icon = "cloudy";   // v2.py ICON_KINDS
-  char temp[8] = "", unit[2] = "F", wind[24] = "", rh[16] = "";
+  char temp[8] = "", unit[2] = "F", wind[24] = "", rh[16] = "";   // rh: "FEELS 27" or "HUMID 71%"
 };
 bool buildWeatherNow(const ScreenCtx &c, WeatherNowView &v);
 void drawWeatherNow(Frame &f, const WeatherNowView &v, int page);
 
 // ---- forecast ----
 struct ForecastDay {
-  char dow[4] = "", hi[6] = "", lo[6] = "";
+  char dow[4] = "", hi[6] = "", lo[6] = "", pop[6] = "--";   // pop: chance of precipitation, "80%"
   const char *kind = "cloudy";
 };
 struct ForecastView {
   int n = 0;
   ForecastDay day[3];
+  bool havePop = false;   // any day has a chance of precipitation: page 2
 };
 bool buildForecast(const ScreenCtx &c, ForecastView &v);
-void drawForecast(Frame &f, const ForecastView &v);
+void drawForecast(Frame &f, const ForecastView &v, int page = 0);
 
 // ---- sun_moon (2 pages: rise / set / grayline, moon) ----
 struct SunMoonView {

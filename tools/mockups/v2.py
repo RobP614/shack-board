@@ -243,9 +243,11 @@ def boot(calls=("WN2MXL", "WA2MXL", "W2MXL"), year="1969", primary=AMB):
     pages.append(('_end', boot_end(calls[-1], year, primary), 2500))
     return [pages[n - 1]] + pages[:n - 1] + [pages[n]]   # page '' first for the stills; gif order fixed below
 
-def weather_now(kind='rain', temp='34', unit='F', wind='WNW 12 MPH', rh='HUMID 71%'):
+def weather_now(kind='rain', temp='34', unit='F', wind='WNW 12 G20', rh='FEELS 27'):
     """Temperature in B16 when it fits 23 px (two digits), else B12 (three digits, minus sign); the degree + unit
-    are dropped when the number and unit together would be wider than the 34 px right of the icon."""
+    are dropped when the number and unit together would be wider than the 34 px right of the icon.
+    wind (page 1): "WNW 12 G20" when the gusts are at least 5 above the wind (the unit drops), else "WNW 12 MPH".
+    rh (page 2): "FEELS 27" when the feels-like temperature is 3 or more from the temperature, else "HUMID 71%"."""
     pages = []
     for suf, line, col in (('', wind, WHT), ('_p2', rh, WHT)):
         cv = Canvas(); icon(cv, kind, 1, 1, 2)
@@ -262,9 +264,12 @@ def weather_now(kind='rain', temp='34', unit='F', wind='WNW 12 MPH', rh='HUMID 7
     return pages
 
 FC_ICON_X, FC_HI_R, FC_LO_R = 22, 48, 62
-def forecast(days=(("MON", "38", "27", 'clear'), ("TUE", "33", "22", 'cloudy'), ("WED", "41", "30", 'rain'))):
+def forecast(days=(("MON", "38", "27", 'clear'), ("TUE", "33", "22", 'cloudy'), ("WED", "41", "30", 'rain')),
+             pops=("0%", "10%", "80%")):
     """One row per day: day (grey), icon, high (white, right edge x48), low (teal, right edge x62). A high wider than
-    12 px ("-12", "100") would touch the icon: that row drops its icon (the temperatures matter more)."""
+    12 px ("-12", "100") would touch the icon: that row drops its icon (the temperatures matter more).
+    Page 2 (when the relay sent any chance of precipitation): the same days, the rain icon (snow on a snow day) and
+    the chance of precipitation (white, right edge x62; "--" for a day without one). pops None: one page."""
     cv = Canvas()
     for i, (d, hi, lo, k) in enumerate(days):
         y = 1 + i * 11
@@ -272,7 +277,15 @@ def forecast(days=(("MON", "38", "27", 'clear'), ("TUE", "33", "22", 'cloudy'), 
         if FC_HI_R + 1 - tw(hi) >= FC_ICON_X + 14 + 1: icon(cv, k, FC_ICON_X, y - 1)
         rtext(cv, hi, FC_HI_R, y, WHT)
         rtext(cv, lo, FC_LO_R, y, TEAL)
-    return [('', cv, 0)]
+    if pops is None:
+        return [('', cv, 0)]
+    cv2 = Canvas()
+    for i, ((d, _, _, k), pop) in enumerate(zip(days, pops)):
+        y = 1 + i * 11
+        cv2.text(d, 1, y, GRY)
+        icon(cv2, 'snow' if k == 'snow' else 'rain', FC_ICON_X, y - 1)
+        rtext(cv2, pop, FC_LO_R, y, WHT)
+    return [('', cv, 4000), ('_p2', cv2, 4000)]
 
 def sun_moon(rise='7:15A', set_='4:33P', gray='3:50P', frac=0.27, waxing=True, south=False, pct=None, word=None,
              primary=AMB):
@@ -875,6 +888,9 @@ def assert_fits(cv, what):
 
 def phase5_fit_tests():
     """Custom text: whole glyphs only, never at the edge columns, every offset of the longest lines."""
+    # weather (2026-12-20): gusts and feels-like, the forecast's rain chance
+    assert tw("WNW 12 G24") <= 62 and tw("WNW 99 G99") <= 62 and tw("FEELS -27") <= 62 and tw("FEELS 104") <= 62
+    assert FC_LO_R + 1 - tw("100%") >= FC_ICON_X + 14 + 1, "100% touches the rain icon"
     assert custom_clean("Q&A at 7:30 pm*") == "Q AND A AT 7:30 PM"
     for line in (CUSTOM_LONG, "W" * 64, "73 DE W2MXL", "1" * 64, "HAPPY 60TH ANNIVERSARY TO THE BEST OPERATOR ON THE BAND"):
         end = max(0, tw(custom_clean(line)) - 62)

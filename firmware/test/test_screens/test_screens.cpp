@@ -52,8 +52,8 @@ static void test_weather_now_mockup_and_icons() {
   WeatherNowView v;
   v.icon = "rain";
   setStr(v.temp, "34");
-  setStr(v.wind, "WNW 12 MPH");
-  setStr(v.rh, "HUMID 71%");
+  setStr(v.wind, "WNW 12 G20");
+  setStr(v.rh, "FEELS 27");
   drawWeatherNow(f, v, 0);
   assertFrameEquals(EXPECTED_weather_now, f, "weather_now page 1");
   drawWeatherNow(f, v, 1);
@@ -259,8 +259,11 @@ static void test_full_path_weather_forecast_bands() {
   render(f, SCREEN_WEATHER_NOW, s, d, T_WX, 1);
   assertFrameEquals(EXPECTED_weather_now_p2, f, "weather_now from wx_mockup.json, page 2");
   TEST_ASSERT_TRUE(SCREEN_FORECAST.available(ctx));
+  TEST_ASSERT_EQUAL(2, screenPages(&SCREEN_FORECAST, ctx));   // the relay sent the chance of precipitation
   render(f, SCREEN_FORECAST, s, d, T_WX);
   assertFrameEquals(EXPECTED_forecast, f, "forecast from wx_mockup.json");
+  render(f, SCREEN_FORECAST, s, d, T_WX, 1);
+  assertFrameEquals(EXPECTED_forecast_p2, f, "forecast rain chance from wx_mockup.json");
   // bands: 19:42 EST is after sunset at FN20 -> the night ratings and the moon; 13:42 -> day and the sun
   TEST_ASSERT_TRUE(SCREEN_BANDS.available(ctx));
   TEST_ASSERT_FALSE(bandsDaytime(ctx));
@@ -292,6 +295,8 @@ static void test_full_path_weather_forecast_bands() {
   assertFrameEquals(EXPECTED_weather_si_p2, f, "weather_now SI page 2");
   render(f, SCREEN_FORECAST, si, e, T_WX);
   assertFrameEquals(EXPECTED_forecast_two, f, "forecast with two days and a missing low");
+  const ScreenCtx ectx{si, clockAt(T_WX), e, 0, false};
+  TEST_ASSERT_EQUAL(1, screenPages(&SCREEN_FORECAST, ectx));   // no chance of precipitation: one page
 
   // the other forecast icons from WMO codes
   DataStore k;
@@ -299,6 +304,15 @@ static void test_full_path_weather_forecast_bands() {
                    "{\"dow\":\"FRI\",\"hi\":70,\"lo\":55,\"code\":95},{\"dow\":\"SAT\",\"hi\":61,\"lo\":48,\"code\":2}]}", T_WX);
   render(f, SCREEN_FORECAST, s, k, T_WX);
   assertFrameEquals(EXPECTED_forecast_kinds, f, "forecast snow / thunder / partly");
+  // with the chance of precipitation: 100 % (clamped), none for one day, the snow icon on the snow day
+  DataStore kp;
+  feed(kp, FEED_WX, "{\"v\":1,\"ts\":1796689800,\"daily\":[{\"dow\":\"THU\",\"hi\":-5,\"lo\":-12,\"code\":75,\"pop\":104},"
+                    "{\"dow\":\"FRI\",\"hi\":70,\"lo\":55,\"code\":95},{\"dow\":\"SAT\",\"hi\":61,\"lo\":48,\"code\":2,"
+                    "\"pop\":5}]}", T_WX);
+  render(f, SCREEN_FORECAST, s, kp, T_WX, 0);
+  assertFrameEquals(EXPECTED_forecast_pops, f, "forecast with rain chances, page 1");
+  render(f, SCREEN_FORECAST, s, kp, T_WX, 1);
+  assertFrameEquals(EXPECTED_forecast_pops_p2, f, "forecast rain chances 100% / -- / 5%");
 
   // the real relay fixture renders and has the clear-night icon
   DataStore r;
@@ -308,8 +322,38 @@ static void test_full_path_weather_forecast_bands() {
   TEST_ASSERT_TRUE(buildWeatherNow(rc, v));
   TEST_ASSERT_EQUAL_STRING("clear_night", v.icon);
   TEST_ASSERT_EQUAL_STRING("42", v.temp);
+  TEST_ASSERT_EQUAL_STRING("WNW 8 G24", v.wind);   // gusts 24 with wind 8
+  TEST_ASSERT_EQUAL_STRING("FEELS 34", v.rh);      // 42 F feels like 34
+  render(f, SCREEN_WEATHER_NOW, s, r, 1796699820, 0);
+  assertFrameEquals(EXPECTED_weather_gust, f, "weather_now gusts (relay fixture)");
+  render(f, SCREEN_WEATHER_NOW, s, r, 1796699820, 1);
+  assertFrameEquals(EXPECTED_weather_gust_p2, f, "weather_now feels-like (relay fixture)");
+  // gusts less than 5 above the wind, or feels-like within 2 of the temperature: wind with its unit, humidity
+  r.wx.cur.gust = 12.4f;
+  r.wx.cur.feels = 40;
+  TEST_ASSERT_TRUE(buildWeatherNow(rc, v));
   TEST_ASSERT_EQUAL_STRING("WNW 8 MPH", v.wind);
   TEST_ASSERT_EQUAL_STRING("HUMID 57%", v.rh);
+  r.wx.cur.gust = 13;
+  r.wx.cur.feels = 45;
+  TEST_ASSERT_TRUE(buildWeatherNow(rc, v));
+  TEST_ASSERT_EQUAL_STRING("WNW 8 G13", v.wind);
+  TEST_ASSERT_EQUAL_STRING("FEELS 45", v.rh);
+  r.wx.cur.wind = 112;   // "WNW 112 G124" is 64 px: the plain wind
+  r.wx.cur.gust = 124;
+  TEST_ASSERT_TRUE(buildWeatherNow(rc, v));
+  TEST_ASSERT_EQUAL_STRING("WNW 112 MPH", v.wind);
+  // a negative feels-like in SI (the golden variant)
+  DataStore sn = e;
+  sn.wx.cur.t = -2.2f;
+  sn.wx.cur.feels = -9;
+  sn.wx.cur.haveFeels = true;
+  sn.wx.cur.gust = 45;
+  sn.wx.cur.haveGust = true;
+  render(f, SCREEN_WEATHER_NOW, si, sn, T_WX, 0);
+  assertFrameEquals(EXPECTED_weather_feels_neg, f, "weather_now SI gusts");
+  render(f, SCREEN_WEATHER_NOW, si, sn, T_WX, 1);
+  assertFrameEquals(EXPECTED_weather_feels_neg_p2, f, "weather_now FEELS -9");
 
   // fallbacks: a 3-digit wind speed with a 3-letter direction in km/h does not fit -> the unit drops
   DataStore w = d;
@@ -323,6 +367,7 @@ static void test_full_path_weather_forecast_bands() {
   TEST_ASSERT_EQUAL_STRING("WNW 200", v.wind);       // "WNW 200 KPH" is 64 px
   w.wx.cur.dir[0] = 0;
   w.wx.cur.rh = 100;
+  w.wx.cur.haveFeels = false;
   w.wx.cur.t = -40.4f;
   TEST_ASSERT_TRUE(buildWeatherNow(wc, v));
   TEST_ASSERT_EQUAL_STRING("WIND 200", v.wind);         // "WIND 200 KPH" is 67 px
@@ -1645,7 +1690,7 @@ static void test_screen_registry_and_demo() {
                        "bands",  "severe", "space", "onair",       "decodes",     "decode_call", "logged",
                        "net_soon", "dx_watch", "pota_watch", "milestone", "pota", "dx_spot", "net", "contest", "logbook",
                        "custom_text", "anniversary"};
-  const int pages[] = {1, 1, TEST_PAGES, 2, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1};
+  const int pages[] = {1, 1, TEST_PAGES, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1};
   TEST_ASSERT_EQUAL(sizeof ids / sizeof ids[0], n);
   DataStore demo;
   demoFeedData(demo, DEMO_EPOCH);
