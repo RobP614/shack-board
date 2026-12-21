@@ -1,4 +1,10 @@
-/** /v1/wx: Open-Meteo forecast -> current conditions, 3-day forecast, tonight's hourly cloud cover. */
+/**
+ * /v1/wx: Open-Meteo forecast -> current conditions, 3-day forecast, tonight's hourly cloud cover.
+ * `night.cloud` (18:00..06:00 local, 13 values) is the original contract. `hourly` (added for the clear-hours
+ * window on the night sky screen) is optional and additive: 48 hourly values from 12:00 local yesterday with the
+ * UTC epoch of the first one, so the board can match any darkness window (dusk before 18:00, dawn after 06:00, the
+ * night in progress before dawn). Boards that do not know `hourly` ignore it.
+ */
 import { UpstreamError, fetchJson, isObj, numOrNull, reqNum } from "../http";
 import type { LatLon } from "../geo";
 
@@ -30,6 +36,9 @@ const DOW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 /** First night hour and how many hourly values: 18:00 through 06:00 local inclusive. */
 export const NIGHT_START_HOUR = 18;
 export const NIGHT_HOURS = 13;
+/** The `hourly` block: HOURLY_COUNT values starting at 12:00 local on the day before today. */
+export const HOURLY_START_HOUR = 12;
+export const HOURLY_COUNT = 48;
 
 export function compass(deg: number): string {
   return DIRS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
@@ -114,8 +123,26 @@ export function mapWx(raw: unknown) {
   }
   const known = cloud.filter((v): v is number => v !== null);
   const cloudAvg = known.length ? int(known.reduce((a, b) => a + b, 0) / known.length) : null;
+  const utcOffset = int(numOrNull(raw.utc_offset_seconds) ?? 0);
 
-  return { cur, daily, night: { cloud, cloudAvg }, utcOffset: int(numOrNull(raw.utc_offset_seconds) ?? 0) };
+  // Hourly cloud cover from 12:00 local yesterday, 48 values; `t0` = UTC epoch s of the first (local wall time minus
+  // the current offset). Left out when those hours are not in the reply.
+  let hourly: { t0: number; cloud: (number | null)[] } | undefined;
+  if (isObj(raw.hourly) && Array.isArray(raw.hourly.time) && Array.isArray(raw.hourly.cloud_cover)) {
+    const times = raw.hourly.time as unknown[], covers = raw.hourly.cloud_cover as unknown[];
+    const day = prevDate(today);
+    const start = times.indexOf(`${day}T${HOURLY_START_HOUR}:00`);
+    if (start >= 0 && times.length >= start + HOURLY_COUNT) {
+      const vals: (number | null)[] = [];
+      for (let i = start; i < start + HOURLY_COUNT; i++) {
+        const v = numOrNull(covers[i]);
+        vals.push(v === null ? null : int(Math.min(100, Math.max(0, v))));
+      }
+      const [y, m, d] = ymd(day)!;
+      hourly = { t0: Date.UTC(y, m - 1, d, HOURLY_START_HOUR) / 1000 - utcOffset, cloud: vals };
+    }
+  }
+  return { cur, daily, night: { cloud, cloudAvg }, utcOffset, ...(hourly ? { hourly } : {}) };
 }
 
 export async function fetchWx(q: LatLon, units: Units) {

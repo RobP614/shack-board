@@ -14,7 +14,7 @@ the same shape. CORS `*` on everything.
 
 | Path | TTL | Body (besides the envelope) | Upstream |
 |---|---|---|---|
-| `GET /v1/wx?lat&lon&units=us\|si` | 10 min | `cur{t,feels,rh,wind,gust,dir,code,day}`, `daily[3]{dow,hi,lo,code,pop}`, `night{cloud[13],cloudAvg}`, `utcOffset` | Open-Meteo |
+| `GET /v1/wx?lat&lon&units=us\|si` | 10 min | `cur{t,feels,rh,wind,gust,dir,code,day}`, `daily[3]{dow,hi,lo,code,pop}`, `night{cloud[13],cloudAvg}`, `utcOffset`, optional `hourly{t0,cloud[48]}` | Open-Meteo |
 | `GET /v1/alerts?lat&lon` | 3 min | `alerts[<=3]{event,sev,urg,onset,ends}` most severe first | NWS |
 | `GET /v1/bands` | 60 min | `sfi,a,k,updated,bands{"80-40":{d,n},...}` (`G`/`F`/`P`) | HamQSL (N0NBH) |
 | `GET /v1/space` | 15 min | `kp,kpMax24,xray,xrayMax6h,g,r` | NOAA SWPC |
@@ -27,6 +27,10 @@ the same shape. CORS `*` on everything.
   `units` defaults to `us` (°F, mph); `si` = °C, km/h.
 - `night.cloud`: hourly cloud cover % from 18:00 to 06:00 local inclusive (13 values; `null` if missing);
   tonight, or before 06:00 the night in progress. `cloudAvg` is their mean (`null` if none).
+- `hourly` (added 2026-12, optional and additive): 48 hourly cloud cover values (%, `null` if missing) from 12:00
+  local yesterday; `t0` is the UTC epoch (s) of the first. It covers the night in progress and tonight whatever
+  the darkness times are (the board's clear-hours window on the night sky screen). Left out when Open-Meteo does
+  not return those hours; boards from before it ignore it, and boards after it fall back to `night.cloud`.
 - `alerts[].ends`: epoch s, `0` when NWS gives no end ("until further notice"). Points outside the US get
   `alerts: []`. A stale copy drops alerts that have ended since it was cached.
 - A stale firmware manifest never carries `now: true`.

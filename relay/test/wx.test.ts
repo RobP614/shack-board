@@ -13,7 +13,50 @@ describe("mapWx (Open-Meteo, NYC capture 2026-12-07 22:15 local)", () => {
       ],
       night: { cloud: [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], cloudAvg: 0 },
       utcOffset: -18000,
+      hourly: {
+        t0: Date.parse("2026-12-06T17:00:00Z") / 1000, // 12:00 EST yesterday
+        cloud: [
+          100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+          100, 100, 0, 99, 6, 5, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4,
+        ],
+      },
     });
+  });
+
+  it("hourly: 48 values from 12:00 local yesterday; t0 is the UTC epoch of the first; night.cloud is a slice of it", () => {
+    const raw = fx.omUs();
+    const i = raw.hourly.time.indexOf("2026-12-06T12:00");
+    raw.hourly.cloud_cover = raw.hourly.cloud_cover.map((_: number, k: number) => Math.max(0, k - i)); // hours after t0
+    const r = mapWx(raw);
+    expect(r.hourly!.cloud).toHaveLength(48);
+    expect(r.hourly!.cloud[0]).toBe(0);
+    expect(r.hourly!.cloud[47]).toBe(47);
+    expect(r.hourly!.t0).toBe(Date.UTC(2026, 11, 6, 12) / 1000 + 5 * 3600);
+    // tonight 18:00 (Dec 7) is 30 hours after 12:00 yesterday: the same values as night.cloud
+    expect(r.night.cloud).toEqual(r.hourly!.cloud.slice(30, 43));
+  });
+
+  it("hourly: before dawn it still starts at 12:00 yesterday, so the night in progress is covered", () => {
+    const raw = fx.omUs();
+    raw.current.time = "2026-12-08T03:00";
+    raw.daily.time = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"];
+    const r = mapWx(raw);
+    expect(r.hourly!.t0).toBe(Date.UTC(2026, 11, 7, 12) / 1000 + 5 * 3600);
+    expect(r.hourly!.cloud).toHaveLength(48);
+  });
+
+  it("hourly: nulls stay null, out-of-range values are clamped, a short series leaves the block out", () => {
+    const raw = fx.omUs();
+    const i = raw.hourly.time.indexOf("2026-12-06T12:00");
+    raw.hourly.cloud_cover[i] = null;
+    raw.hourly.cloud_cover[i + 1] = 104;
+    const r = mapWx(raw);
+    expect(r.hourly!.cloud[0]).toBeNull();
+    expect(r.hourly!.cloud[1]).toBe(100);
+    const short = fx.omUs();
+    short.hourly.time = short.hourly.time.slice(0, i + 40);
+    short.hourly.cloud_cover = short.hourly.cloud_cover.slice(0, i + 40);
+    expect(mapWx(short)).not.toHaveProperty("hourly");
   });
 
   it("si units come straight from Open-Meteo (Celsius, km/h)", () => {
@@ -64,6 +107,7 @@ describe("mapWx (Open-Meteo, NYC capture 2026-12-07 22:15 local)", () => {
     const raw = fx.omUs();
     delete raw.hourly;
     expect(mapWx(raw).night).toEqual({ cloud: [], cloudAvg: null });
+    expect(mapWx(raw)).not.toHaveProperty("hourly");
   });
 
   it("optional fields fall back: gust -> wind, feels -> t, pop -> 0, direction -> empty", () => {

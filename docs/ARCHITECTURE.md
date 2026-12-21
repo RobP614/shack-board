@@ -168,7 +168,7 @@ Contact for upstreams that ask for one (NWS User-Agent): `shack-board (https://g
 
 | Endpoint | Body (besides v, ts, poll, stale) |
 |---|---|
-| `/v1/wx?lat&lon&units=us\|si` | `cur:{t, feels, rh, wind, gust, dir:"WNW", code (WMO), day:bool}`, `daily:[{dow:"MON", hi, lo, code, pop}]` x3 starting today (local), `night:{cloud:[%...]` hourly 18:00 to 06:00 local, `cloudAvg}`, `utcOffset` (s) |
+| `/v1/wx?lat&lon&units=us\|si` | `cur:{t, feels, rh, wind, gust, dir:"WNW", code (WMO), day:bool}`, `daily:[{dow:"MON", hi, lo, code, pop}]` x3 starting today (local), `night:{cloud:[%...]` hourly 18:00 to 06:00 local, `cloudAvg}`, `utcOffset` (s), optional `hourly:{t0, cloud:[%...]}` (48 hourly values from 12:00 local yesterday, `t0` = UTC epoch of the first) |
 | `/v1/alerts?lat&lon` | `alerts:[{event:"WINTER STORM WARNING", sev:"Extreme\|Severe\|Moderate\|Minor", urg, onset, ends (epoch s or 0)}]` sorted most severe first, max 3 |
 | `/v1/bands` | `sfi, a, k, updated` (epoch), `bands:{"80-40":{d,n}, "30-20":{d,n}, "17-15":{d,n}, "12-10":{d,n}}` with d/n = `"G"\|"F"\|"P"` (Good/Fair/Poor) |
 | `/v1/space` | `kp` (latest planetary K, 1 decimal), `kpMax24`, `xray:"M1.2"` (current GOES long-band class), `xrayMax6h:"X1.0"`, `g` (NOAA G scale 0-5), `r` (R scale 0-5) |
