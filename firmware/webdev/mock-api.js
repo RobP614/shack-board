@@ -39,7 +39,7 @@ var SCREENS = [
 
 /* ----- settings, with defaults for every SPEC section 7 key ----- */
 var settings = {
-  v: 3,
+  v: 4,
   station: { call: 'W2MXL', prevCalls: ['WN2MXL', 'WA2MXL'], licensedDate: '1969-01-01', name: '', grid: '', tz: 'America/New_York', clock24: false, bigTime: 'utc', hostname: 'w2mxl' },
   location: { lat: '', lon: '', units: 'us', nwsAlerts: true, imagingCloudMax: 30 },
   screens: [
@@ -55,8 +55,8 @@ var settings = {
   ], alertMin: 5 },
   contests: { builtin: true, own: [] },
   events: {},
-  display: { brightDay: 90, brightNight: 38, quietStart: '22:00', quietEnd: '07:00', quietAlerts: 'show', clockStyle: 'callsign', theme: 'amber', scrollSpeed: 3, customText: [] },
-  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 50, chimeCalling: true, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true }, messages: {},
+  display: { brightDay: 90, brightNight: 38, clockStyle: 'callsign', theme: 'amber', scrollSpeed: 3, customText: [] },
+  alerts: { kThreshold: 5, flareClass: 'M', chime: true, volume: 50, chimeCalling: true, chimeWatch: true, chimeNet: true, chimeSevere: true, chimeMilestone: true, silentStart: '22:00', silentEnd: '07:00' }, messages: {},
   system: { updateChannel: 'stable', pagePassword: '' }
 };
 var testPattern = false, demo = false, showNow = null;
@@ -136,8 +136,6 @@ function ctxVal(section, key, v, cur, schema) {
     case 'station.hostname': return typeof v === 'string' && /^[a-z0-9-]{1,24}$/.test(v) ? { value: v } : bad('Use 1 to 24 small letters, numbers or dashes.');
     case 'display.brightDay': return isInt(v) && v >= 1 && v <= 255 ? { value: Math.min(v, CAP) } : bad('Brightness must be 1 to 255.');
     case 'display.brightNight': return isInt(v) && v >= 1 && v <= 255 ? { value: v } : bad('Brightness must be 1 to 255.');
-    case 'display.quietStart': case 'display.quietEnd': return typeof v === 'string' && isTime(v) ? { value: v } : bad('Pick a time like 22:00.');
-    case 'display.quietAlerts': return ['show', 'chime', 'mute'].indexOf(v) >= 0 ? { value: v } : bad('Choose one of the three choices.');
     case 'display.clockStyle': return v === 'callsign' || v === 'big' ? { value: v } : bad('Choose call sign on top or giant time.');
     case 'display.theme': return ['amber', 'green', 'white'].indexOf(v) >= 0 ? { value: v } : bad('Choose amber, green or white.');
     case 'display.scrollSpeed': return isInt(v) && v >= 1 && v <= 5 ? { value: v } : bad('Speed must be 1 to 5.');

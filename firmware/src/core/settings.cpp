@@ -28,10 +28,10 @@ uint32_t themeColor(Theme t) {
   return COLOR_AMBER;
 }
 
-bool quietHoursAt(const Settings &s, bool haveTime, int64_t epoch) {
+bool silentHoursAt(const Settings &s, bool haveTime, int64_t epoch) {
   if (!haveTime) return false;
   const LocalTime t = tzLocal(s.tzRule, epoch);
-  return inQuietHours(t.hour * 60 + t.minute, s.quietStartMin, s.quietEndMin);
+  return inTimeWindow(t.hour * 60 + t.minute, s.silentStartMin, s.silentEndMin);
 }
 
 const ScreenCfg *Settings::screen(const char *id) const {
@@ -332,7 +332,31 @@ static void migrateV2(JsonObject root) {
   JsonArray t = dp["customText"];
   while (!t.isNull() && t.size() > 5) t.remove(t.size() - 1);
 }
-static const SettingsMigration MIGRATIONS[] = {{0, migrateV0}, {1, migrateV1}, {2, migrateV2}};
+// v3 -> v4: the quiet hours (night brightness, clock only, display.quietAlerts) are gone: brightness follows the sun
+// and the rotation runs all night. Their times become the silent hours for chimes (alerts.silentStart / silentEnd).
+// quietAlerts "chime" (chimes at night) = silent hours off (end = start); "show" / "mute" = silent hours on. Keys
+// already in alerts win. Also run on every POST / restore (a v3 backup or an old page), with `cur` = the settings in
+// use, so an old file restores the same choice.
+static void foldQuietHours(JsonObject root, JsonObjectConst cur) {
+  JsonObject dp = root["display"];
+  if (dp.isNull() || !(hasKey(dp, "quietStart") || hasKey(dp, "quietEnd") || hasKey(dp, "quietAlerts"))) return;
+  if (!root["alerts"].is<JsonObject>()) root["alerts"].to<JsonObject>();
+  JsonObject al = root["alerts"];
+  const bool haveStart = hasKey(al, "silentStart"), haveEnd = hasKey(al, "silentEnd");
+  if (!haveStart && dp["quietStart"].is<const char *>()) al["silentStart"] = dp["quietStart"].as<const char *>();
+  if (!haveEnd && dp["quietEnd"].is<const char *>()) al["silentEnd"] = dp["quietEnd"].as<const char *>();
+  const char *qa = dp["quietAlerts"] | "";
+  if (!strcmp(qa, "chime") && !haveEnd) {   // chimes all night: silent hours off
+    const std::string start = al["silentStart"] | (cur["alerts"]["silentStart"] | "22:00");
+    al["silentStart"] = start;
+    al["silentEnd"] = start;
+  }
+  dp.remove("quietStart");
+  dp.remove("quietEnd");
+  dp.remove("quietAlerts");
+}
+static void migrateV3(JsonObject root) { foldQuietHours(root, root); }
+static const SettingsMigration MIGRATIONS[] = {{0, migrateV0}, {1, migrateV1}, {2, migrateV2}, {3, migrateV3}};
 
 bool migrateSettings(JsonDocument &doc, const SettingsMigration *steps, size_t n, int current) {
   JsonObject root = doc.as<JsonObject>();
@@ -597,6 +621,7 @@ SettingsStore::ApplyResult SettingsStore::apply(const char *json, size_t len, bo
     return r;
   }
   foldChimeNightMute(in.as<JsonObject>());   // a v1 backup or page
+  foldQuietHours(in.as<JsonObject>(), doc_.as<JsonObjectConst>());   // a v1-v3 backup or page
   JsonDocument cand(jsonAllocator());
   cand.set(doc_);
   JsonObject root = cand.as<JsonObject>();
@@ -751,13 +776,11 @@ void SettingsStore::rebuild() {
   s.chimeNet = al["chimeNet"] | true;
   s.chimeSevere = al["chimeSevere"] | true;
   s.chimeMilestone = al["chimeMilestone"] | true;
+  s.silentStartMin = parseHHMM(al["silentStart"] | "22:00");
+  s.silentEndMin = parseHHMM(al["silentEnd"] | "07:00");
   JsonObjectConst dp = doc_["display"];
   s.brightDay = (uint8_t)std::min<int>(dp["brightDay"] | (int)BRIGHTNESS_DAY_DEFAULT, BRIGHTNESS_CAP);
   s.brightNight = (uint8_t)std::min<int>(dp["brightNight"] | (int)BRIGHTNESS_NIGHT_DEFAULT, s.brightDay);
-  s.quietStartMin = parseHHMM(dp["quietStart"] | "22:00");
-  s.quietEndMin = parseHHMM(dp["quietEnd"] | "07:00");
-  const char *qa = dp["quietAlerts"] | "show";
-  s.quietAlerts = !strcmp(qa, "mute") ? QuietAlerts::Mute : !strcmp(qa, "chime") ? QuietAlerts::Chime : QuietAlerts::Show;
   const char *th = dp["theme"] | "amber";
   s.theme = !strcmp(th, "green") ? Theme::Green : !strcmp(th, "white") ? Theme::White : Theme::Amber;
   s.clockStyle = strcmp(dp["clockStyle"] | "callsign", "big") == 0 ? ClockStyle::Big : ClockStyle::Callsign;

@@ -1281,69 +1281,49 @@ static void test_rotation_live_tier() {
   for (int i = 0; i < 40; i++, t += 4000) TEST_ASSERT_TRUE(strcmp(g.at(t).def->id, "decodes") != 0);
 }
 
-// Quiet hours (display.quietStart..quietEnd, crossing midnight or not): the clock alone, live screens skipped, alerts
-// per display.quietAlerts (show / chime: interrupt once, ON AIR holds; mute: none).
+// Silent hours (alerts.silentStart..silentEnd, crossing midnight or not): chimes only; start == end = never.
 static void test_quiet_hours_window() {
   const Settings s = settingsWith(nullptr);   // 22:00-07:00 America/New_York
   const int64_t at2159 = 1797217140;         // 2026-12-14 02:59 UTC = 21:59 EST (Sunday 13th)
-  TEST_ASSERT_FALSE(quietHoursAt(s, true, at2159));
-  TEST_ASSERT_TRUE(quietHoursAt(s, true, at2159 + 60));              // 22:00
-  TEST_ASSERT_TRUE(quietHoursAt(s, true, at2159 + 60 + 150 * 60));   // 00:30, past midnight
-  TEST_ASSERT_TRUE(quietHoursAt(s, true, at2159 + 9 * 3600));        // 06:59
-  TEST_ASSERT_FALSE(quietHoursAt(s, true, at2159 + 9 * 3600 + 60));  // 07:00
-  TEST_ASSERT_FALSE(quietHoursAt(s, false, at2159 + 3600));          // time not known: never quiet
-  const Settings day = settingsWith("{\"display\":{\"quietStart\":\"13:00\",\"quietEnd\":\"14:30\"}}");
-  TEST_ASSERT_FALSE(quietHoursAt(day, true, at2159 + 60));
-  TEST_ASSERT_TRUE(quietHoursAt(day, true, at2159 + 60 + 15 * 3600));        // 13:00 Monday
-  TEST_ASSERT_FALSE(quietHoursAt(day, true, at2159 + 60 + 16 * 3600 + 1800));   // 14:30
-  const Settings off = settingsWith("{\"display\":{\"quietStart\":\"22:00\",\"quietEnd\":\"22:00\"}}");
-  for (int h = 0; h < 24; h++) TEST_ASSERT_FALSE(quietHoursAt(off, true, at2159 + 60 + h * 3600));
+  TEST_ASSERT_FALSE(silentHoursAt(s, true, at2159));
+  TEST_ASSERT_TRUE(silentHoursAt(s, true, at2159 + 60));              // 22:00
+  TEST_ASSERT_TRUE(silentHoursAt(s, true, at2159 + 60 + 150 * 60));   // 00:30, past midnight
+  TEST_ASSERT_TRUE(silentHoursAt(s, true, at2159 + 9 * 3600));        // 06:59
+  TEST_ASSERT_FALSE(silentHoursAt(s, true, at2159 + 9 * 3600 + 60));  // 07:00
+  TEST_ASSERT_FALSE(silentHoursAt(s, false, at2159 + 3600));          // time not known: never silent
+  const Settings day = settingsWith("{\"alerts\":{\"silentStart\":\"13:00\",\"silentEnd\":\"14:30\"}}");
+  TEST_ASSERT_FALSE(silentHoursAt(day, true, at2159 + 60));
+  TEST_ASSERT_TRUE(silentHoursAt(day, true, at2159 + 60 + 15 * 3600));        // 13:00 Monday
+  TEST_ASSERT_FALSE(silentHoursAt(day, true, at2159 + 60 + 16 * 3600 + 1800));   // 14:30
+  const Settings off = settingsWith("{\"alerts\":{\"silentStart\":\"22:00\",\"silentEnd\":\"22:00\"}}");
+  for (int h = 0; h < 24; h++) TEST_ASSERT_FALSE(silentHoursAt(off, true, at2159 + 60 + h * 3600));
 }
 
+// The rotation runs day and night: inside the silent hours (19:00-07:00 here; T_WX is 19:42 EST) every screen that is
+// switched on and has data still comes round, live screens included, alerts interrupt and ON AIR holds.
 static void test_rotation_quiet_hours() {
-  // T_WX is 19:42 EST; 19:00-07:00 crosses midnight
-  static const char *const modes[] = {"show", "chime", "mute"};
-  for (const char *mode : modes) {
-    Rig g;
-    char j[200];
-    snprintf(j, sizeof j,
-             "{\"display\":{\"quietStart\":\"19:00\",\"quietEnd\":\"07:00\",\"quietAlerts\":\"%s\"},"
-             "\"screens\":[{\"id\":\"clock\",\"enabled\":false}]}",
-             mode);
-    TEST_ASSERT_TRUE(g.st.post(j, strlen(j)).ok);
-    const bool mute = !strcmp(mode, "mute");
-    // the clock alone, even though it is switched off; WSJT-X decodes (live) are skipped
-    uint32_t t = 0;
-    for (int i = 0; i < 40; i++, t += 4000) {
-      g.wsjtx(hdr(WSJTX_HEARTBEAT), t);
-      if (i % 4 == 0) g.wsjtx(decodePkt("CQ JA1XYZ PM95", -12), t);
-      TEST_ASSERT_EQUAL_STRING_MESSAGE("clock", g.at(t).def->id, mode);
-    }
-    // a severe weather alert: show / chime interrupt once, then the clock; it does not come round again
-    feed(g.d, FEED_ALERTS, SIM_ALERTS_MOCKUP, T_WX);
-    TEST_ASSERT_EQUAL_STRING_MESSAGE(mute ? "clock" : "severe", g.at(t).def->id, mode);
-    t += 30000;
-    for (int i = 0; i < 30; i++, t += 4000) TEST_ASSERT_EQUAL_STRING_MESSAGE("clock", g.at(t).def->id, mode);
-    // ON AIR: holds in show / chime, never in mute
-    g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), t);
-    TEST_ASSERT_EQUAL_STRING_MESSAGE(mute ? "clock" : "onair", g.at(t).def->id, mode);
-    TEST_ASSERT_EQUAL_STRING_MESSAGE(mute ? "clock" : "onair", g.at(t + 20000).def->id, mode);
-    g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", false, "", false), t + 21000);
-    TEST_ASSERT_EQUAL_STRING_MESSAGE("clock", g.at(t + 21000).def->id, mode);
-    // quiet hours over (the window moves to 20:00-07:00): the playlist is back, alerts first
-    t += 30000;
-    const char *later = "{\"display\":{\"quietStart\":\"20:00\"}}";
-    TEST_ASSERT_TRUE(g.st.post(later, strlen(later)).ok);
-    bool sawSevere = false, sawWeather = false, sawClock = false;
-    for (int i = 0; i < 30; i++, t += 5000) {
-      const char *id = g.at(t).def->id;
-      sawSevere |= !strcmp(id, "severe");
-      sawWeather |= !strcmp(id, "weather_now");
-      sawClock |= !strcmp(id, "clock");
-    }
-    TEST_ASSERT_TRUE_MESSAGE(sawSevere && sawWeather, mode);
-    TEST_ASSERT_FALSE_MESSAGE(sawClock, mode);   // switched off outside the quiet hours
+  Rig g;
+  const char *j = "{\"alerts\":{\"silentStart\":\"19:00\",\"silentEnd\":\"07:00\"},"
+                  "\"screens\":[{\"id\":\"clock\",\"enabled\":false}]}";
+  TEST_ASSERT_TRUE(g.st.post(j, strlen(j)).ok);
+  bool sawDecodes = false, sawWeather = false, sawClock = false;
+  uint32_t t = 0;
+  for (int i = 0; i < 60; i++, t += 2000) {
+    g.wsjtx(hdr(WSJTX_HEARTBEAT), t);
+    if (i % 4 == 0) g.wsjtx(decodePkt("CQ JA1XYZ PM95", -12), t);
+    const char *id = g.at(t).def->id;
+    sawDecodes |= !strcmp(id, "decodes");
+    sawWeather |= !strcmp(id, "weather_now");
+    sawClock |= !strcmp(id, "clock");
   }
+  TEST_ASSERT_TRUE(sawDecodes && sawWeather);
+  TEST_ASSERT_FALSE(sawClock);   // switched off: it stays off at night too
+  feed(g.d, FEED_ALERTS, SIM_ALERTS_MOCKUP, T_WX);
+  TEST_ASSERT_EQUAL_STRING("severe", g.at(t).def->id);
+  t += 30000;
+  g.wsjtx(statusPkt("WSJT-X", 14074000, "FT8", true), t);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(t).def->id);
+  TEST_ASSERT_EQUAL_STRING("onair", g.at(t + 20000).def->id);
 }
 
 
@@ -1409,11 +1389,6 @@ static void test_rotation_pin() {
   x += 1000;
   while (!strcmp(k.at(x).def->id, "severe")) x += 500;
   for (uint32_t v = x; v < x + 60000; v += 1000) TEST_ASSERT_EQUAL_STRING(id3.c_str(), k.at(v).def->id);
-  // quiet hours start: the pin ends, the clock alone
-  const char *quiet = "{\"display\":{\"quietStart\":\"19:00\",\"quietEnd\":\"07:00\"}}";
-  TEST_ASSERT_TRUE(k.st.post(quiet, strlen(quiet)).ok);
-  TEST_ASSERT_EQUAL_STRING("clock", k.at(x + 61000).def->id);
-  TEST_ASSERT_NULL(k.r.pinned());
   // nothing to show any more (WSJT-X decodes pinned, then WSJT-X goes quiet): the pin ends
   Rig m;
   for (uint32_t v = 0; v <= 15000; v += 15000) {

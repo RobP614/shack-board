@@ -86,7 +86,7 @@ Special: in 2029 show a one-time "60 YEARS LICENSED" screen on his license anniv
 | 1 Alerts | ON AIR, severe weather, space weather, decode calling him, watched DX/POTA, net soon (`nets.alertMin` before, default 5 min), logbook milestone | Interrupt now. ON AIR holds for the whole QSO (CALLING YOU, LOGGED and severe weather interrupt it; the others wait until it ends and show then if still current); others 10 s, flash, optional chime, each once per occurrence |
 | 2 Live | FT8 decodes, POTA, DX | In rotation only while WSJT-X active / fresh spots exist (one spot per turn); 2× frequency |
 | 3 Ambient | Clock, weather, forecast, sun & moon, night sky, bands, logbook, net/contest countdowns (contest off by default), custom text | Dad's playlist order and dwell times (default 8 s, clock 20 s) |
-- Quiet hours: dim clock only; alerts allowed or muted (setting).
+- Night (owner decision 2026-12-20, replaces quiet hours): brightness follows the sun (day level, fading to the night level between sunset and the end of civil twilight, and back up from civil dawn to sunrise); the full rotation runs day and night; silent hours (default 22:00-07:00) silence chimes only.
 - BOOT button: double-press = pin current screen; hold 5 s = WiFi setup portal; 3 quick power-cycles = WiFi setup too.
 - Stale/missing data → screen drops out of rotation.
 

@@ -1,14 +1,20 @@
 #pragma once
 // Night dimming, ported from the Bills Board (model/brightness). Portable: no clock reads.
-// Change from Bills: the night window is the settings' quiet hours (display.quietStart/quietEnd) in station.tz,
-// and the day/night levels come from display.brightDay/brightNight. Never above BRIGHTNESS_CAP.
+// Change from Bills: the level follows the sun at the station (display.brightDay / brightNight, never above
+// BRIGHTNESS_CAP): the day level while the sun is up, fading to the night level between sunset and the end of civil
+// twilight (sun 6 degrees below the horizon, when it is dark outside), and back up between the start of civil dawn and
+// sunrise. Linear in the sun's altitude, so the fades take about 30 min at mid latitudes and follow the seasons; polar
+// day and night need no special case. No location: night level from 18:00 to 06:00 local (the bands screen's rule).
 #include <stdint.h>
 
 // true if minute-of-day `m` is inside [start, end) (wraps midnight when start > end; start == end = never).
-bool inQuietHours(int m, int startMin, int endMin);
-// Target for a local time (`haveTime` false = clock not known yet: day level).
-uint8_t brightnessTarget(bool haveTime, int localMinuteOfDay, uint8_t day, uint8_t night, int quietStartMin,
-                         int quietEndMin);
+bool inTimeWindow(int m, int startMin, int endMin);
+// Sun altitudes where the fade starts and ends (sunset / sunrise, end / start of civil twilight).
+constexpr double BRIGHT_DAY_ALT = -0.833, BRIGHT_NIGHT_ALT = -6.0;
+// Target for the sun's geometric altitude at the station (degrees).
+uint8_t brightnessForSun(double sunAltDeg, uint8_t day, uint8_t night);
+// No location: day 06:00-17:59 local, night otherwise. `haveTime` false = clock not known yet: day level.
+uint8_t brightnessForClock(bool haveTime, int localMinuteOfDay, uint8_t day, uint8_t night);
 
 // Linear fade between targets over BRIGHTNESS_FADE_MS. Call update() every loop with the current target.
 class BrightnessFader {

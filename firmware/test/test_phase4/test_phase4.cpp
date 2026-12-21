@@ -1150,27 +1150,30 @@ static int countId(Board &b, const char *id, uint32_t from, uint32_t to, uint32_
 
 static void test_anniversary_alert_once_then_ambient() {
   const char *cfg = "{\"station\":{\"licensedDate\":\"1969-03-15\"}}";
-  const int64_t t0 = daysFromCivil(2029, 3, 15) * 86400 + 10 * 3600 + 59 * 60;   // 06:59 EDT: quiet hours
+  // 06:59 EDT, inside the silent hours (22:00-07:00): the alert comes up at once, without its chime
+  const int64_t t0 = daysFromCivil(2029, 3, 15) * 86400 + 10 * 3600 + 59 * 60;
   chimes.clear();
-  Board b(cfg, t0);
-  // quiet hours: raised, but the clock alone until 07:00
-  TEST_ASSERT_EQUAL_STRING("clock", b.at(0).c_str());
-  TEST_ASSERT_EQUAL(60, b.app.data.ev.anniversaryYears);
-  TEST_ASSERT_TRUE(b.app.data.ev.anniversary.active);
-  TEST_ASSERT_EQUAL(0, countId(b, "anniversary", 500, 60000));
+  {
+    Board q(cfg, t0);
+    TEST_ASSERT_EQUAL_STRING("anniversary", q.at(0).c_str());
+    TEST_ASSERT_EQUAL(0, countChimes(ChimeKind::Milestone));
+  }
   // 07:00: the alert, with the milestone chime and the pulsing bar; the year is kept for a restart
-  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(60000).c_str());
+  chimes.clear();
+  Board b(cfg, t0 + 60);
+  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(0).c_str());
+  TEST_ASSERT_EQUAL(60, b.app.data.ev.anniversaryYears);
   assertFrameEquals(EXPECTED_anniversary, b.app.frame, "anniversary alert, bright");
   TEST_ASSERT_EQUAL(1, countChimes(ChimeKind::Milestone));
   TEST_ASSERT_EQUAL(2029, b.app.logbook.anniversaryYear());
   TEST_ASSERT_TRUE(b.app.logbook.dirty());
-  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(60700).c_str());
+  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(700).c_str());
   assertFrameEquals(EXPECTED_anniversary_dim, b.app.frame, "anniversary alert, dim");
-  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(69999).c_str());
-  TEST_ASSERT_TRUE(b.at(70000) != "anniversary");   // its 10 s are over (not straight back as an ambient turn)
+  TEST_ASSERT_EQUAL_STRING("anniversary", b.at(9999).c_str());
+  TEST_ASSERT_TRUE(b.at(10000) != "anniversary");   // its 10 s are over (not straight back as an ambient turn)
   TEST_ASSERT_FALSE(b.app.data.ev.anniversary.active);
   // the rest of the day: an ambient screen in the rotation, steady bar, no chime
-  uint32_t ms = 70000;
+  uint32_t ms = 10000;
   while (b.at(ms) != "anniversary" && ms < 600000) ms += 500;
   TEST_ASSERT_EQUAL_STRING("anniversary", b.app.screenId().c_str());
   b.at(ms + 700);

@@ -4,7 +4,7 @@
 //     and the yellow bar pulsing; the year it was shown is kept in /logbook.json (Logbook::anniversaryYear), so a
 //     restart does not show it as an alert again
 //   - for the rest of the day it is an ambient screen in the rotation (steady bar)
-// Ambient tier, so quiet hours hold the alert until they end (the clock alone, core/rotation.cpp). Demo mode: 60 years.
+// Demo mode: 60 years.
 #include "views.h"
 
 void drawAnniversary(Frame &f, int years, int sinceYear, uint32_t primary, bool bright) {

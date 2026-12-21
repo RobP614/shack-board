@@ -9,16 +9,14 @@
 //                    queue in registry order. While available they also come first in the playlist.
 //   tier 2 (Live)    in the playlist, by `order`, only while available (decodes while WSJT-X is active).
 //   tier 3 (Ambient) the playlist.
-// Quiet hours (display.quietStart..quietEnd in station.tz, settings.h quietHoursAt): the playlist is the clock alone
-// (even when it is switched off), live screens are skipped, and alerts follow display.quietAlerts: Show / Chime =
-// they interrupt as in the day (and ON AIR holds) but do not come round again in the playlist; Mute = no alerts.
+// The rotation is the same day and night (brightness follows the sun, core/brightness.h; the silent hours only
+// silence chimes, core/chime.h).
 // After an interrupt the playlist resumes where it left off: the interrupted screen comes back with the time it had
 // left (and on the page it was on). The greeting and "show now" are never interrupted; alerts that arrive meanwhile
 // wait and show afterwards if still available. A screen with several pages shows them in turn within its dwell
 // (registry.h). Pinned (BOOT pressed twice, pin()): the playlist is the pinned screen alone, a new turn every time
 // its dwell is over (pages and spots keep moving); alerts still interrupt and then it comes back. The pin ends after
-// PIN_MS, on unpin(), or as soon as the screen has nothing to show or the quiet hours start (then the clock alone, as
-// usual). Portable; the caller passes millis().
+// PIN_MS, on unpin(), or as soon as the screen has nothing to show. Portable; the caller passes millis().
 #include <stdint.h>
 
 #include <string>
@@ -72,7 +70,6 @@ class Rotation {
     since_ = nowMs;
     turn_++;
   }
-  bool quiet_ = false;   // inside the quiet hours (set at the start of each update)
   bool booting_ = false;
   bool showing_ = false;
   bool interrupt_ = false;

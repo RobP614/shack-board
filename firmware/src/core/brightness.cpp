@@ -7,19 +7,28 @@ static uint8_t capped(int v) {
   return v > BRIGHTNESS_CAP ? BRIGHTNESS_CAP : (uint8_t)v;
 }
 
-bool inQuietHours(int m, int startMin, int endMin) {
+bool inTimeWindow(int m, int startMin, int endMin) {
   if (startMin < 0 || endMin < 0 || startMin == endMin) return false;
   if (startMin < endMin) return m >= startMin && m < endMin;
   return m >= startMin || m < endMin;
 }
 
-uint8_t brightnessTarget(bool haveTime, int localMinuteOfDay, uint8_t day, uint8_t night, int quietStartMin,
-                         int quietEndMin) {
+uint8_t brightnessForSun(double alt, uint8_t day, uint8_t night) {
+  const uint8_t d = capped(day);
+  uint8_t n = capped(night);
+  if (n > d) n = d;
+  if (alt >= BRIGHT_DAY_ALT) return d;
+  if (alt <= BRIGHT_NIGHT_ALT) return n;
+  const double f = (alt - BRIGHT_NIGHT_ALT) / (BRIGHT_DAY_ALT - BRIGHT_NIGHT_ALT);   // 0 dark .. 1 sunset
+  return capped((int)(n + (d - n) * f + 0.5));
+}
+
+uint8_t brightnessForClock(bool haveTime, int localMinuteOfDay, uint8_t day, uint8_t night) {
   const uint8_t d = capped(day);
   uint8_t n = capped(night);
   if (n > d) n = d;
   if (!haveTime) return d;
-  return inQuietHours(localMinuteOfDay, quietStartMin, quietEndMin) ? n : d;
+  return localMinuteOfDay >= 6 * 60 && localMinuteOfDay < 18 * 60 ? d : n;
 }
 
 void BrightnessFader::jumpTo(uint8_t value) { cur_ = from_ = to_ = capped(value); }

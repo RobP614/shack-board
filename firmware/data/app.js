@@ -578,7 +578,7 @@ function ScreensView() {
   }
   saveBtn = h('button', { class: 'btn primary', type: 'button', onclick: save }, 'Save');
   note = h('span', { class: 'dirtynote' });
-  root.appendChild(h('p', { class: 'help' }, 'These are the screens the board goes through, in this order. Use the arrows to move one up or down. Switch a screen off to skip it. "Show on board now" lets you look at one right away. To keep the screen that is on the panel, press the button labelled BOOT on the controller board twice quickly (the second press within 0.4 seconds of letting go of the first). The panel shows PINNED for 2 seconds and then keeps that screen for up to 1 hour. Alerts still come up over it, and the pinned screen comes back after them. Press BOOT twice quickly again to go back to the rotation (the panel shows UNPINNED). The pin also ends when quiet hours start (Display tab) or when the screen has nothing left to show.'));
+  root.appendChild(h('p', { class: 'help' }, 'These are the screens the board goes through, in this order. Use the arrows to move one up or down. Switch a screen off to skip it. "Show on board now" lets you look at one right away. To keep the screen that is on the panel, press the button labelled BOOT on the controller board twice quickly (the second press within 0.4 seconds of letting go of the first). The panel shows PINNED for 2 seconds and then keeps that screen for up to 1 hour. Alerts still come up over it, and the pinned screen comes back after them. Press BOOT twice quickly again to go back to the rotation (the panel shows UNPINNED). The pin also ends when the screen has nothing left to show.'));
   root.appendChild(list);
   root.appendChild(h('div', { class: 'savebar' }, saveBtn, note));
   draw();
@@ -789,6 +789,8 @@ function alertsLayout(L) {
     L.field('chime'), L.field('volume'),
     h('div', { class: 'field stack' }, h('div', { class: 'lbl' }, 'Hear it'), h('p', { class: 'help' }, 'Plays the chime at the volume above so you can set it.'), testBtn),
     L.field('chimeCalling'), L.field('chimeWatch'), L.field('chimeNet'), L.field('chimeSevere'), L.field('chimeMilestone'),
+    h('h2', null, 'Silent hours'),
+    L.field('silentStart'), L.field('silentEnd'),
     L.general, L.bar
   ];
 }

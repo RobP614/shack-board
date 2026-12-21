@@ -70,7 +70,7 @@ class App {
   // Id of what is on the panel ("clock", "boot", "test", "wifi-setup", "no-wifi", "safe-mode", "updating", "address",
   // "boot-hold", "resetting").
   const std::string &screenId() const { return screenId_; }
-  // Day/night brightness target from the settings and the clock (1..BRIGHTNESS_CAP).
+  // Brightness target from the settings, the clock and the sun at the station (core/brightness.h; 1..BRIGHTNESS_CAP).
   uint8_t brightnessTarget(const Clock &clock) const;
 
  private:

@@ -184,12 +184,13 @@ static void test_request() {
   TEST_ASSERT_EQUAL(3, (int)played.size());
 }
 
-// Night mute (display.quietAlerts "show", the default, and "mute"): silent inside the quiet hours (22:00-07:00
-// America/New_York by default); "chime" chimes as in the day; an unknown time is never night; Test still plays.
+// Silent hours (alerts.silentStart..silentEnd, 22:00-07:00 America/New_York by default): no chimes inside them; an
+// unknown time is never silent; Test still plays. The same start and end turns them off.
 static void test_night_mute() {
   SettingsStore st;
   const Settings &s = st.get();
-  TEST_ASSERT_TRUE(s.quietAlerts == QuietAlerts::Show);
+  TEST_ASSERT_EQUAL(22 * 60, s.silentStartMin);
+  TEST_ASSERT_EQUAL(7 * 60, s.silentEndMin);
   const int64_t at2159 = 1797217140, at2200 = 1797217200;   // 2026-12-14 02:59 / 03:00 UTC = 21:59 / 22:00 EST
   const int64_t at0659 = 1797249540, at0700 = 1797249600;   // 11:59 / 12:00 UTC = 06:59 / 07:00 EST
   TEST_ASSERT_FALSE(chimeNightOf(s, true, at2159));
@@ -198,13 +199,16 @@ static void test_night_mute() {
   TEST_ASSERT_FALSE(chimeNightOf(s, true, at0700));
   TEST_ASSERT_FALSE(chimeNightOf(s, false, at2200));   // time not known yet
   for (ChimeKind k : kAll) TEST_ASSERT_EQUAL(k == ChimeKind::Test, chimeAllowed(k, s, true));
-  // the quiet hours follow the Display tab
-  const Settings late = settingsFrom("{\"display\":{\"quietStart\":\"23:30\",\"quietEnd\":\"06:00\"}}");
+  // the silent hours follow the Alerts tab
+  const Settings late = settingsFrom("{\"alerts\":{\"silentStart\":\"23:30\",\"silentEnd\":\"06:00\"}}");
   TEST_ASSERT_FALSE(chimeNightOf(late, true, at2200));
   TEST_ASSERT_TRUE(chimeNightOf(late, true, at2200 + 90 * 60));
-  // "Show them with a chime": chimes at night too; "Do not show them": silent
-  const Settings off = settingsFrom("{\"display\":{\"quietAlerts\":\"chime\"}}");
+  const Settings off = settingsFrom("{\"alerts\":{\"silentStart\":\"22:00\",\"silentEnd\":\"22:00\"}}");
   TEST_ASSERT_FALSE(chimeNightOf(off, true, at2200));
+  TEST_ASSERT_FALSE(chimeNightOf(off, true, at0659));
+  // old pages and backups: quiet hours "Show them with a chime" = silent hours off; "show" / "mute" = on
+  const Settings chimeOld = settingsFrom("{\"display\":{\"quietAlerts\":\"chime\"}}");
+  TEST_ASSERT_FALSE(chimeNightOf(chimeOld, true, at2200));
   const Settings mute = settingsFrom("{\"display\":{\"quietAlerts\":\"mute\"}}");
   TEST_ASSERT_TRUE(chimeNightOf(mute, true, at2200));
   TEST_ASSERT_FALSE(chimeNightOf(mute, true, at0700));

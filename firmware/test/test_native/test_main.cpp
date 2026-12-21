@@ -12,6 +12,7 @@
 #include "../gen/tz_cases.h"
 #include "config.h"
 #include "core/api.h"
+#include "core/astro.h"
 #include "core/app.h"
 #include "core/base64.h"
 #include "core/block_guard.h"
@@ -480,8 +481,8 @@ static void test_settings_defaults() {
   TEST_ASSERT_EQUAL_STRING("w2mxl", s.hostname.c_str());
   TEST_ASSERT_EQUAL(90, s.brightDay);
   TEST_ASSERT_EQUAL(38, s.brightNight);
-  TEST_ASSERT_EQUAL(22 * 60, s.quietStartMin);
-  TEST_ASSERT_EQUAL(7 * 60, s.quietEndMin);
+  TEST_ASSERT_EQUAL(22 * 60, s.silentStartMin);
+  TEST_ASSERT_EQUAL(7 * 60, s.silentEndMin);
   TEST_ASSERT_TRUE(s.theme == Theme::Amber);
   TEST_ASSERT_TRUE(s.bigTime == BigTime::Utc);
   TEST_ASSERT_EQUAL_STRING(SB_CHANNEL, s.updateChannel.c_str());   // build default
@@ -541,7 +542,7 @@ static void test_settings_load_per_key_fallback() {
   TEST_ASSERT_EQUAL_STRING("FN31PR", s.grid.c_str());  // upper-cased (schema "upper")
   for (const char *k : {"station.prevCalls", "station.licensedDate", "station.clock24", "station.tz", "station.hostname",
                         "display.brightDay", "display.brightNight", "display.scrollSpeed", "display.theme",
-                        "display.quietStart", "display.customText", "system.updateChannel"})
+                        "alerts.silentStart", "display.customText", "system.updateChannel"})
     TEST_ASSERT_TRUE_MESSAGE(hasError(r.errors, k), k);
   TEST_ASSERT_EQUAL(12, (int)r.errors.size());
   // ... and fall back to their defaults
@@ -554,7 +555,7 @@ static void test_settings_load_per_key_fallback() {
   TEST_ASSERT_EQUAL(38, s.brightNight);
   TEST_ASSERT_EQUAL(3, s.scrollSpeed);
   TEST_ASSERT_TRUE(s.theme == Theme::Amber);
-  TEST_ASSERT_EQUAL(22 * 60, s.quietStartMin);
+  TEST_ASSERT_EQUAL(22 * 60, s.silentStartMin);   // the v1 file's quiet hours became the silent hours (v4)
   TEST_ASSERT_EQUAL(0, (int)s.customText.size());
   TEST_ASSERT_EQUAL_STRING(SB_CHANNEL, s.updateChannel.c_str());
   // messages are plain English and name the setting
@@ -811,32 +812,45 @@ static void test_settings_migrate() {
   TEST_ASSERT_EQUAL(1, f["station"]["newKey"].as<int>());
 }
 
-// v1 -> v2: alerts.chimeNightMute (on = silent at night) became display.quietAlerts ("show" / "chime"); a v1 backup
-// restored later means the same; an explicit quietAlerts wins.
+// v1 -> v2: alerts.chimeNightMute (on = silent at night) became display.quietAlerts ("show" / "chime"); v3 -> v4: the
+// quiet hours became the silent hours for chimes (alerts.silentStart / silentEnd), and quietAlerts "chime" (chimes at
+// night) means silent hours off (end = start). A backup restored later means the same; keys in alerts win.
 static void test_settings_migrate_chime_night_mute() {
   struct {
     const char *file;
-    QuietAlerts want;
-  } cases[] = {{"{\"v\":1,\"alerts\":{\"chimeNightMute\":false,\"volume\":30}}", QuietAlerts::Chime},
-               {"{\"v\":1,\"alerts\":{\"chimeNightMute\":true}}", QuietAlerts::Show},
-               {"{\"v\":1,\"alerts\":{\"volume\":30}}", QuietAlerts::Show},
-               {"{\"v\":1,\"alerts\":{\"chimeNightMute\":false},\"display\":{\"quietAlerts\":\"mute\"}}", QuietAlerts::Mute}};
+    int start, end;   // minutes; start == end = off
+  } cases[] = {{"{\"v\":1,\"alerts\":{\"chimeNightMute\":false,\"volume\":30}}", 22 * 60, 22 * 60},
+               {"{\"v\":1,\"alerts\":{\"chimeNightMute\":true}}", 22 * 60, 7 * 60},
+               {"{\"v\":1,\"alerts\":{\"volume\":30}}", 22 * 60, 7 * 60},
+               {"{\"v\":1,\"alerts\":{\"chimeNightMute\":false},\"display\":{\"quietAlerts\":\"mute\"}}", 22 * 60, 7 * 60},
+               {"{\"v\":3,\"display\":{\"quietStart\":\"23:15\",\"quietEnd\":\"06:30\",\"quietAlerts\":\"show\"}}", 23 * 60 + 15, 6 * 60 + 30},
+               {"{\"v\":3,\"display\":{\"quietStart\":\"23:15\",\"quietEnd\":\"06:30\",\"quietAlerts\":\"mute\"}}", 23 * 60 + 15, 6 * 60 + 30},
+               {"{\"v\":3,\"display\":{\"quietStart\":\"23:15\",\"quietEnd\":\"06:30\",\"quietAlerts\":\"chime\"}}", 23 * 60 + 15, 23 * 60 + 15},
+               {"{\"v\":3,\"display\":{\"quietStart\":\"21:00\"},\"alerts\":{\"silentStart\":\"20:00\"}}", 20 * 60, 7 * 60}};
   for (const auto &c : cases) {
     SettingsStore st;
     const SettingsStore::LoadResult r = loadS(st, c.file);
     TEST_ASSERT_TRUE_MESSAGE(r.migrated && r.needsSave && r.errors.empty(), c.file);
-    TEST_ASSERT_TRUE_MESSAGE(st.get().quietAlerts == c.want, c.file);
+    TEST_ASSERT_EQUAL_MESSAGE(c.start, st.get().silentStartMin, c.file);
+    TEST_ASSERT_EQUAL_MESSAGE(c.end, st.get().silentEndMin, c.file);
     JsonDocument f = parse(st.toJson(SettingsJson::File));
     TEST_ASSERT_EQUAL(SETTINGS_VERSION, f["v"].as<int>());
-    TEST_ASSERT_FALSE_MESSAGE(f["alerts"]["chimeNightMute"].is<bool>(), c.file);   // the old key is gone
+    TEST_ASSERT_FALSE_MESSAGE(f["alerts"]["chimeNightMute"].is<bool>(), c.file);   // the old keys are gone
+    for (const char *k : {"quietStart", "quietEnd", "quietAlerts"}) TEST_ASSERT_TRUE_MESSAGE(f["display"][k].isNull(), k);
   }
   SettingsStore st;
   TEST_ASSERT_TRUE(st.restore("{\"alerts\":{\"chimeNightMute\":false}}", 35).ok);
-  TEST_ASSERT_TRUE(st.get().quietAlerts == QuietAlerts::Chime);
+  TEST_ASSERT_EQUAL(st.get().silentStartMin, st.get().silentEndMin);
   TEST_ASSERT_FALSE(parse(st.toJson(SettingsJson::File))["alerts"]["chimeNightMute"].is<bool>());
-  TEST_ASSERT_FALSE(postS(st, "{\"display\":{\"quietAlerts\":\"loud\"}}").ok);
-  TEST_ASSERT_TRUE(postS(st, "{\"display\":{\"quietAlerts\":\"mute\"}}").ok);
-  TEST_ASSERT_TRUE(st.get().quietAlerts == QuietAlerts::Mute);
+  // an old page or v3 backup posting the quiet-hours keys
+  TEST_ASSERT_TRUE(postS(st, "{\"display\":{\"quietStart\":\"21:30\",\"quietEnd\":\"06:00\",\"quietAlerts\":\"show\"}}").ok);
+  TEST_ASSERT_EQUAL(21 * 60 + 30, st.get().silentStartMin);
+  TEST_ASSERT_EQUAL(6 * 60, st.get().silentEndMin);
+  TEST_ASSERT_TRUE(postS(st, "{\"display\":{\"quietAlerts\":\"chime\"}}").ok);   // keeps the start, turns them off
+  TEST_ASSERT_EQUAL(21 * 60 + 30, st.get().silentStartMin);
+  TEST_ASSERT_EQUAL(21 * 60 + 30, st.get().silentEndMin);
+  TEST_ASSERT_TRUE(parse(st.toJson(SettingsJson::File))["display"]["quietAlerts"].isNull());
+  TEST_ASSERT_FALSE(postS(st, "{\"alerts\":{\"silentStart\":\"25:00\"}}").ok);
 }
 
 // ---- Phase 4 settings: logbook, spots, nets, contests, chimes
@@ -2902,22 +2916,69 @@ static void test_ota_schedule_fires_once_per_night_and_retries() {
 }
 
 static void test_brightness_quiet_hours() {
-  TEST_ASSERT_TRUE(inQuietHours(22 * 60, 22 * 60, 7 * 60));
-  TEST_ASSERT_TRUE(inQuietHours(0, 22 * 60, 7 * 60));
-  TEST_ASSERT_TRUE(inQuietHours(7 * 60 - 1, 22 * 60, 7 * 60));
-  TEST_ASSERT_FALSE(inQuietHours(7 * 60, 22 * 60, 7 * 60));
-  TEST_ASSERT_FALSE(inQuietHours(22 * 60 - 1, 22 * 60, 7 * 60));
-  TEST_ASSERT_TRUE(inQuietHours(13 * 60, 12 * 60, 14 * 60));   // a daytime window
-  TEST_ASSERT_FALSE(inQuietHours(14 * 60, 12 * 60, 14 * 60));
-  TEST_ASSERT_FALSE(inQuietHours(600, 600, 600));               // start == end: never
-  TEST_ASSERT_EQUAL(90, brightnessTarget(true, 12 * 60, 90, 38, 22 * 60, 7 * 60));
-  TEST_ASSERT_EQUAL(38, brightnessTarget(true, 23 * 60, 90, 38, 22 * 60, 7 * 60));
-  TEST_ASSERT_EQUAL(90, brightnessTarget(false, 23 * 60, 90, 38, 22 * 60, 7 * 60));   // no clock: day
-  TEST_ASSERT_EQUAL(BRIGHTNESS_CAP, brightnessTarget(true, 12 * 60, 255, 38, 22 * 60, 7 * 60));
-  TEST_ASSERT_EQUAL(20, brightnessTarget(true, 23 * 60, 20, 38, 22 * 60, 7 * 60));     // night never above day
-  TEST_ASSERT_EQUAL(1, brightnessTarget(true, 12 * 60, 0, 0, 22 * 60, 7 * 60));
+  TEST_ASSERT_TRUE(inTimeWindow(22 * 60, 22 * 60, 7 * 60));
+  TEST_ASSERT_TRUE(inTimeWindow(0, 22 * 60, 7 * 60));
+  TEST_ASSERT_TRUE(inTimeWindow(7 * 60 - 1, 22 * 60, 7 * 60));
+  TEST_ASSERT_FALSE(inTimeWindow(7 * 60, 22 * 60, 7 * 60));
+  TEST_ASSERT_FALSE(inTimeWindow(22 * 60 - 1, 22 * 60, 7 * 60));
+  TEST_ASSERT_TRUE(inTimeWindow(13 * 60, 12 * 60, 14 * 60));   // a daytime window
+  TEST_ASSERT_FALSE(inTimeWindow(14 * 60, 12 * 60, 14 * 60));
+  TEST_ASSERT_FALSE(inTimeWindow(600, 600, 600));               // start == end: never
+  // the sun: day level above the horizon, night level from 6 degrees below, linear in between
+  TEST_ASSERT_EQUAL(90, brightnessForSun(30, 90, 38));
+  TEST_ASSERT_EQUAL(90, brightnessForSun(-0.833, 90, 38));
+  TEST_ASSERT_EQUAL(38, brightnessForSun(-6, 90, 38));
+  TEST_ASSERT_EQUAL(38, brightnessForSun(-40, 90, 38));
+  TEST_ASSERT_EQUAL(64, brightnessForSun((-0.833 - 6) / 2, 90, 38));   // halfway: (90 + 38) / 2
+  int prev = 90;
+  for (double alt = -0.833; alt >= -6; alt -= 0.1) {   // never brighter as it gets darker
+    const int v = brightnessForSun(alt, 90, 38);
+    TEST_ASSERT_TRUE(v <= prev);
+    prev = v;
+  }
+  TEST_ASSERT_EQUAL(BRIGHTNESS_CAP, brightnessForSun(10, 255, 38));
+  TEST_ASSERT_EQUAL(20, brightnessForSun(-10, 20, 38));   // night never above day
+  TEST_ASSERT_EQUAL(1, brightnessForSun(10, 0, 0));
+  // no location: 06:00-17:59 day, else night; no clock: day
+  TEST_ASSERT_EQUAL(90, brightnessForClock(true, 12 * 60, 90, 38));
+  TEST_ASSERT_EQUAL(38, brightnessForClock(true, 18 * 60, 90, 38));
+  TEST_ASSERT_EQUAL(38, brightnessForClock(true, 5 * 60 + 59, 90, 38));
+  TEST_ASSERT_EQUAL(90, brightnessForClock(false, 23 * 60, 90, 38));
   TEST_ASSERT_EQUAL(90, BRIGHTNESS_CAP);
   TEST_ASSERT_EQUAL(38, BRIGHTNESS_NIGHT_DEFAULT);
+}
+
+// App::brightnessTarget follows sunset and civil dusk at the station (FN20, 2026-12-14: sunset about 16:30 EST, civil
+// dusk about 17:00), and the clock rule without a location.
+static void test_brightness_follows_the_sun() {
+  App a;
+  Clock c;
+  c.source = TimeSource::Ntp;
+  c.epoch = et(2026, 12, 14, 12, 0);
+  TEST_ASSERT_EQUAL(90, a.brightnessTarget(c));   // no location, noon
+  c.epoch = et(2026, 12, 14, 19, 0);
+  TEST_ASSERT_EQUAL(38, a.brightnessTarget(c));   // no location, 19:00
+  TEST_ASSERT_TRUE(postS(a.settings, "{\"station\":{\"grid\":\"FN20\"}}").ok);
+  const Settings &s = a.settings.get();
+  const SunDay sd = sunDay(et(2026, 12, 14, 0, 0), et(2026, 12, 15, 0, 0), s.lat, s.lon);
+  c.epoch = et(2026, 12, 14, 12, 0);
+  TEST_ASSERT_EQUAL(90, a.brightnessTarget(c));
+  c.epoch = sd.set - 60;
+  TEST_ASSERT_EQUAL(90, a.brightnessTarget(c));   // before sunset: day
+  c.epoch = (sd.set + sd.civilDusk) / 2;
+  const int mid = a.brightnessTarget(c);
+  TEST_ASSERT_TRUE(mid > 45 && mid < 85);         // fading
+  c.epoch = sd.civilDusk + 60;
+  TEST_ASSERT_EQUAL(38, a.brightnessTarget(c));   // dark: night level
+  c.epoch = et(2026, 12, 15, 2, 0);
+  TEST_ASSERT_EQUAL(38, a.brightnessTarget(c));
+  c.epoch = (sd.civilDawn + sd.rise) / 2;
+  const int morning = a.brightnessTarget(c);
+  TEST_ASSERT_TRUE(morning > 45 && morning < 85);
+  c.epoch = sd.rise + 60;
+  TEST_ASSERT_EQUAL(90, a.brightnessTarget(c));
+  c.source = TimeSource::None;
+  TEST_ASSERT_EQUAL(90, a.brightnessTarget(c));   // no clock yet: day
 }
 
 static void test_brightness_fader() {
@@ -3083,6 +3144,7 @@ int main() {
   RUN_TEST(test_ota_schedule);
   RUN_TEST(test_ota_schedule_fires_once_per_night_and_retries);
   RUN_TEST(test_brightness_quiet_hours);
+  RUN_TEST(test_brightness_follows_the_sun);
   RUN_TEST(test_brightness_fader);
   RUN_TEST(test_feed_age);
   RUN_TEST(test_pcf85063_codec);

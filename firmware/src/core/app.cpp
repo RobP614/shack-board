@@ -1,5 +1,6 @@
 #include "app.h"
 
+#include "astro.h"
 #include "brightness.h"
 #include "config.h"
 #include "screens/system.h"
@@ -149,10 +150,11 @@ void App::tick(uint32_t nowMs, const Clock &clock) {
 uint8_t App::brightnessTarget(const Clock &clock) const {
   const Settings &s = settings.get();
   const bool have = clock.valid();
+  if (have && s.haveLocation) return brightnessForSun(sunAltitude(clock.epoch, s.lat, s.lon), s.brightDay, s.brightNight);
   int minute = 0;
   if (have) {
     const LocalTime t = tzLocal(s.tzRule, clock.epoch);
     minute = t.hour * 60 + t.minute;
   }
-  return ::brightnessTarget(have, minute, s.brightDay, s.brightNight, s.quietStartMin, s.quietEndMin);
+  return brightnessForClock(have, minute, s.brightDay, s.brightNight);
 }

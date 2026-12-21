@@ -20,16 +20,14 @@
 #include "timeutil.h"
 
 // 2: alerts.chimeNightMute folded into display.quietAlerts. 3: display.scrollSpeed 1-10 became 1-5 (halved, rounded
-// up); display.customText keeps its first 5 lines.
-constexpr int SETTINGS_VERSION = 3;
+// up); display.customText keeps its first 5 lines. 4: quiet hours (display.quietStart / quietEnd / quietAlerts) became
+// the silent hours for chimes only (alerts.silentStart / silentEnd; quietAlerts "chime" = silent hours off).
+constexpr int SETTINGS_VERSION = 4;
 
 enum class Theme : uint8_t { Amber, Green, White };
 enum class BigTime : uint8_t { Utc, Local };
 enum class ClockStyle : uint8_t { Callsign, Big };   // display.clockStyle: v2 clock / clock_big
 enum class Units : uint8_t { Us, Si };   // location.units: Fahrenheit + mph / Celsius + km/h
-// display.quietAlerts: alert screens during the quiet hours. Show = they interrupt as in the day, no chime; Chime = as
-// in the day, chimes included; Mute = no alert screens (ON AIR included) and no chimes.
-enum class QuietAlerts : uint8_t { Show, Chime, Mute };
 uint32_t themeColor(Theme t);   // primary text color: amber 255,150,0 / green 0,210,70 / white 230,230,230
 
 struct NetCfg {   // nets.list[]: one regular net (time is local)
@@ -80,6 +78,8 @@ struct Settings {
   bool chime = true;
   int volume = 50;   // 0-100
   bool chimeCalling = true, chimeWatch = true, chimeNet = true, chimeSevere = true, chimeMilestone = true;
+  // alerts.silentStart..silentEnd (local, may cross midnight; start == end = never): no chimes. Screens are not affected.
+  int silentStartMin = 22 * 60, silentEndMin = 7 * 60;
   // logbook: the board counts on its own (source "manual"); WSJT-X-logged QSOs are added on top of startTotal
   std::string logbookSource = "manual";
   int startTotal = 0, startConfirmed = 0, milestone = 10000;
@@ -98,8 +98,6 @@ struct Settings {
   std::vector<OwnContest> ownContests;
   std::vector<ScreenCfg> screens;   // document order; unknown ids included (rotation ignores them)
   uint8_t brightDay = 90, brightNight = 38;
-  int quietStartMin = 22 * 60, quietEndMin = 7 * 60;   // quiet hours: night brightness, clock only (core/rotation.h)
-  QuietAlerts quietAlerts = QuietAlerts::Show;
   Theme theme = Theme::Amber;
   ClockStyle clockStyle = ClockStyle::Callsign;
   int scrollSpeed = 3;   // 1-5: custom text moves 4 px/s per step (screens/views.h SCROLL_PX_PER_STEP)
@@ -109,9 +107,9 @@ struct Settings {
   const ScreenCfg *screen(const char *id) const;
 };
 
-// True when the local time (station.tz) is inside the quiet hours (display.quietStart..quietEnd, which may cross
-// midnight; start == end = never). An unknown time (`haveTime` false) is never quiet.
-bool quietHoursAt(const Settings &s, bool haveTime, int64_t epoch);
+// True when the local time (station.tz) is inside the silent hours (alerts.silentStart..silentEnd, which may cross
+// midnight; start == end = never). An unknown time (`haveTime` false) is never silent.
+bool silentHoursAt(const Settings &s, bool haveTime, int64_t epoch);
 
 struct SettingsError {
   std::string key;   // dotted path: "station.call", "screens[3].dwell"; "" = the whole body

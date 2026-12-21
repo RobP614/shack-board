@@ -172,7 +172,7 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   double-press window). **BOOT pressed twice** (the second press starting less than 400 ms after the first is let go)
   pins the screen on the panel (`Rotation::pin`): PINNED / SCREEN / FOR 1 HOUR for 2 s, then that screen alone, a new
   turn each dwell; alerts still interrupt and it comes back. It ends on the next double press (UNPINNED / BACK TO THE /
-  ROTATION), after 60 min, when the screen has nothing to show, or when quiet hours start. With an alert up, the
+  ROTATION), after 60 min, or when the screen has nothing to show. With an alert up, the
   playlist screen behind it is pinned. Ignored during the greeting, demo mode, the test card and the system overlays.
 - **Three quick power-cycles** (`core/quick_power.*`): a power-on boot that stays on 2-10 s counts (NVS `sb`/`qpc`,
   written at 2 s and cleared at 10 s); any other reset (OTA or self-heal restart, crash, brownout, reset button)
@@ -196,11 +196,15 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   share `app.data` / `app.settings` under one recursive mutex (`DataLock`).
 - **Alert screens** (severe, space, CALLING YOU, LOGGED) interrupt the rotation when they newly come on; ON AIR
   stays up while WSJT-X transmits. The interrupted screen then resumes with the time it had left.
-- **Quiet hours** (`display.quietStart`..`quietEnd` in `station.tz`, may cross midnight): the clock alone (even when
-  switched off on the Screens tab) at `display.brightNight`; live screens are skipped. `display.quietAlerts`: `show`
-  (default) = alerts interrupt as in the day without a chime and do not come round again in the playlist; `chime` =
-  the same with their chimes; `mute` = no alerts (and no ON AIR). Replaces `alerts.chimeNightMute` (settings v2:
-  `false` -> `chime`, `true` -> `show`).
+- **Brightness** (`core/brightness.*`, `App::brightnessTarget`): follows the sun at the station (`display.brightDay`
+  / `brightNight`, never above the cap): the day level while the sun is above -0.833 deg (sunrise / sunset), the night
+  level once it is 6 deg below (end of civil twilight), linear in the sun's altitude in between (about 30 min at mid
+  latitudes), the same in the morning. No location: night level 18:00-06:00 local. No clock: day level. The rotation
+  is the same day and night (settings v4 removed the quiet hours: clock only, `display.quietAlerts`).
+- **Silent hours** (`alerts.silentStart`..`silentEnd` in `station.tz`, may cross midnight, default 22:00-07:00; the
+  same time twice = off): no chimes. Screens and alerts are not affected. Settings v4 migrated the quiet hours:
+  `quietStart` / `quietEnd` became the silent hours; `quietAlerts` `chime` = silent hours off (end = start), `show` /
+  `mute` = on. Old backups and pages posting those keys are folded the same way.
 - **Text color** (`display.theme` amber / green / white): every text that is amber by default and is not an alert
   level: the call sign (clock, greeting, safe mode), the frequency (ON AIR, POTA, DX, nets and their alert versions),
   SET on sun and moon, QSOS on the logbook, the compact decodes header, custom text and LICENSED. Alert and meaning
@@ -213,7 +217,7 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   in other years) when the years licensed are a multiple of 5 and at least 50. Ambient tier with
   `ScreenDef::alertNow`: once that day it interrupts like an alert for its dwell (pulsing bar, milestone chime), the
   year kept in `/logbook.json` (`anniversaryShown`) so a restart does not repeat it; then it is in the rotation until
-  midnight. Quiet hours hold it until they end.
+  midnight.
 - **WSJT-X**: listens on 224.0.0.1:2237 (or unicast) per the WSJT-X tab; see `docs/ARCHITECTURE.md` section 9.
 - **OTA**: manifest from the relay (`/v1/firmware/<channel>.json`) first; on any non-2xx or a bad body it falls back
   to `https://github.com/RobP614/shack-board/releases/download/channels/<channel>.json`. Nightly from

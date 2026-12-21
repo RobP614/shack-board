@@ -28,7 +28,7 @@ struct MilestoneAlert {
 };
 
 // The license anniversary (screens/anniversary.cpp): raised once on the day, unless /logbook.json says this year's was
-// already shown; it waits (quiet hours, other alerts) until the day ends.
+// already shown; it waits (other alerts) until the day ends.
 struct AnniversaryAlert {
   bool active = false, shown = false;
   uint32_t shownMs = 0;

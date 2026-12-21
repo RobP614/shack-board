@@ -29,10 +29,6 @@ ScreenPick Rotation::pick(const ScreenDef *d, uint32_t el, const ScreenCtx &prob
 }
 
 bool Rotation::inPlaylist(const ScreenDef *d, const ScreenCtx &probe) const {
-  if (quiet_) {
-    if (d == &SCREEN_CLOCK) return true;   // the quiet-hours clock, even when switched off in the Screens tab
-    if (d->tier != Tier::Alert || probe.s.quietAlerts == QuietAlerts::Mute) return false;
-  }
   const ScreenCfg *c = probe.s.screen(d->id);
   return c && c->enabled && d->available(probe);
 }
@@ -58,7 +54,7 @@ const ScreenDef *Rotation::holding(const ScreenCtx &probe) const {
 
 // Playlist = settings.screens entries that are enabled, registered and available: alert screens first (holding ones
 // excluded: they only ever show as an interrupt), then live and ambient screens, each group by `order`.
-// Empty playlist -> the clock (the board never goes blank). Quiet hours: the clock alone (alerts only interrupt).
+// Empty playlist -> the clock (the board never goes blank).
 const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) const {
   std::vector<const ScreenCfg *> cfgs;
   for (const ScreenCfg &c : probe.s.screens) cfgs.push_back(&c);
@@ -67,7 +63,7 @@ const ScreenDef *Rotation::next(const ScreenCtx &probe, const ScreenDef *after) 
   for (int pass = 0; pass < 2; pass++)
     for (const ScreenCfg *c : cfgs) {
       const ScreenDef *d = findScreen(c->id.c_str());
-      if (d && !d->holds && (d->tier == Tier::Alert) == (pass == 0) && !(quiet_ && pass == 0) && inPlaylist(d, probe))
+      if (d && !d->holds && (d->tier == Tier::Alert) == (pass == 0) && inPlaylist(d, probe))
         list.push_back(d);
     }
   if (list.empty()) return &SCREEN_CLOCK;
@@ -122,7 +118,6 @@ void Rotation::resume(uint32_t nowMs, const ScreenCtx &probe) {
 
 ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
   const Settings &s = probe.s;
-  quiet_ = quietHoursAt(s, probe.now.valid(), probe.now.epoch);
   if (pinned_ && (nowMs - pinnedAt_ >= PIN_MS || !pinHolds(probe))) pinned_ = nullptr;
   // Alerts that just became available queue up; ones that went away leave the queue.
   const uint32_t mask = alertMask(probe);
@@ -204,9 +199,8 @@ ScreenPick Rotation::update(uint32_t nowMs, const ScreenCtx &probe) {
 }
 
 // A pinned screen needs something to show (its own available()); the Screens tab switch does not matter (it may be a
-// "show now" of a switched-off screen). Quiet hours: only the clock.
+// "show now" of a switched-off screen).
 bool Rotation::pinHolds(const ScreenCtx &probe) const {
-  if (quiet_) return pinned_ == &SCREEN_CLOCK;
   return pinned_ == &SCREEN_CLOCK || pinned_->available(probe);
 }
 
