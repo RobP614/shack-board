@@ -732,8 +732,8 @@ void SettingsStore::rebuild() {
   s.countWsjtx = lb["countWsjtx"] | true;
   s.qrzKey = lb["qrzKey"] | "";
   JsonObjectConst sp = doc_["spots"];
-  s.potaEnabled = sp["potaEnabled"] | true;
-  s.dxEnabled = sp["dxEnabled"] | true;
+  s.potaEnabled = sp["potaEnabled"] | false;
+  s.dxEnabled = sp["dxEnabled"] | false;
   s.spotBands.clear();
   for (JsonVariantConst b : sp["bands"].as<JsonArrayConst>()) s.spotBands.push_back(atoi(b.as<const char *>()));
   s.spotModeCw = s.spotModeSsb = s.spotModeData = false;

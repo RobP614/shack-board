@@ -862,7 +862,7 @@ static void test_p4_defaults() {
   TEST_ASSERT_EQUAL(10000, s.milestone);
   TEST_ASSERT_TRUE(s.showConfirmed);
   TEST_ASSERT_TRUE(s.countWsjtx);
-  TEST_ASSERT_TRUE(s.potaEnabled && s.dxEnabled);
+  TEST_ASSERT_FALSE(s.potaEnabled || s.dxEnabled);   // off when new (2026-12-20)
   TEST_ASSERT_FALSE(s.hideRbn);
   TEST_ASSERT_EQUAL(7, (int)s.spotBands.size());
   TEST_ASSERT_EQUAL(40, s.spotBands[0]);
@@ -979,7 +979,7 @@ static void test_p4_spots() {
     TEST_ASSERT_TRUE_MESSAGE(d.spotModeCw && d.spotModeSsb && d.spotModeData, bad);
     TEST_ASSERT_TRUE_MESSAGE(d.potaWatch.empty() && d.dxWatchCalls.empty() && d.dxWatchDxcc.empty(), bad);
     TEST_ASSERT_EQUAL_MESSAGE(15, d.maxSpotAgeMin, bad);
-    TEST_ASSERT_TRUE_MESSAGE(d.potaEnabled && !d.hideRbn, bad);
+    TEST_ASSERT_TRUE_MESSAGE(!d.potaEnabled && !d.hideRbn, bad);
   }
   std::string many = "{\"spots\":{\"potaWatch\":[";
   for (int i = 0; i < 21; i++) many += (i ? ",\"US-1234\"" : "\"US-1234\"");

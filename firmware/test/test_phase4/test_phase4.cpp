@@ -298,6 +298,9 @@ static void test_text_helpers_match_v2() {
   TEST_ASSERT_EQUAL_STRING("999", out);
 }
 
+// The POTA and DX spot feeds are off when the board is new (spots.potaEnabled / dxEnabled); spot tests switch them on.
+static const char *const SPOTS_ON = "{\"spots\":{\"potaEnabled\":true,\"dxEnabled\":true}}";
+
 // ---------------------------------------------------------------- full path: relay JSON -> screens
 // A moment on the board: owns its clock, so the ScreenCtx it hands out (references) never dangles. Assignable.
 struct At {
@@ -317,7 +320,7 @@ struct At {
 };
 
 static void test_full_path_spots_and_cycle() {
-  const Settings s = settingsWith(nullptr);
+  const Settings s = settingsWith(SPOTS_ON);
   DataStore d;
   feed(d, FEED_POTA, RELAY_POTA, SPOT_TS);
   feed(d, FEED_DX, RELAY_DX, SPOT_TS);
@@ -390,6 +393,7 @@ struct Board {
   App app;
   int64_t t0;
   explicit Board(const char *settings, int64_t epoch = SPOT_TS) : t0(epoch) {
+    TEST_ASSERT_TRUE(app.settings.post(SPOTS_ON, strlen(SPOTS_ON)).ok);   // the spot feeds are off when new
     if (settings) TEST_ASSERT_TRUE_MESSAGE(app.settings.post(settings, strlen(settings)).ok, settings);
     chimeBind(&app.settings, recordChime);
     app.begin(0, false);
@@ -569,7 +573,7 @@ static void test_severe_chime_warnings_only() {
 }
 
 static void test_pota_watch_call_and_park() {
-  const Settings s = settingsWith("{\"spots\":{\"potaWatch\":[\"K3CBK\",\"US-0660\"]}}");
+  const Settings s = settingsWith("{\"spots\":{\"potaEnabled\":true,\"potaWatch\":[\"K3CBK\",\"US-0660\"]}}");
   DataStore d;
   feed(d, FEED_POTA, RELAY_POTA, SPOT_TS);
   Logbook lb;
@@ -817,6 +821,7 @@ static void test_playlist_defaults_and_append() {
 // ---------------------------------------------------------------- ScreenPick::turn
 static void test_rotation_turns() {
   SettingsStore st;
+  TEST_ASSERT_TRUE(st.post(SPOTS_ON, strlen(SPOTS_ON)).ok);
   DataStore d;
   feed(d, FEED_POTA, RELAY_POTA, SPOT_TS);
   Rotation r;

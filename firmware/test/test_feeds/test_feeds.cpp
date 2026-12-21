@@ -403,28 +403,30 @@ static void test_spot_payload_edges() {
 
 static void test_spot_paths() {
   char p[FEED_PATH_MAX];
-  const Settings def = settingsWith(nullptr);
+  TEST_ASSERT_FALSE(feedPath(FEED_POTA, settingsWith(nullptr), p, sizeof p));   // the spot feeds are off when new
+  TEST_ASSERT_FALSE(feedPath(FEED_DX, settingsWith(nullptr), p, sizeof p));
+  const Settings def = settingsWith("{\"spots\":{\"potaEnabled\":true,\"dxEnabled\":true}}");
   TEST_ASSERT_TRUE(feedPath(FEED_POTA, def, p, sizeof p));
   TEST_ASSERT_EQUAL_STRING("/v1/pota?bands=40,30,20,17,15,12,10&modes=CW,SSB,DATA&rbn=1", p);
   TEST_ASSERT_TRUE(feedPath(FEED_DX, def, p, sizeof p));
   TEST_ASSERT_EQUAL_STRING("/v1/dx?bands=40,30,20,17,15,12,10&modes=CW,SSB,DATA", p);
   // watch lists: POTA calls + parks; DX calls (spots + WSJT-X watch calls, no duplicates) and prefixes (pfx=)
   const Settings w = settingsWith(
-      "{\"spots\":{\"bands\":[\"20\",\"160\"],\"modes\":[\"CW\"],\"hideRbn\":true,\"potaWatch\":[\"K3CBK\",\"US-0660\"],"
+      "{\"spots\":{\"potaEnabled\":true,\"dxEnabled\":true,\"bands\":[\"20\",\"160\"],\"modes\":[\"CW\"],\"hideRbn\":true,\"potaWatch\":[\"K3CBK\",\"US-0660\"],"
       "\"dxWatchCalls\":[\"VP8PJ\",\"ZL4TT\"],\"dxWatchDxcc\":[\"JA\",\"VK9\"]},\"wsjtx\":{\"watchCalls\":[\"ZL4TT\",\"3Y0K\"]}}");
   TEST_ASSERT_TRUE(feedPath(FEED_POTA, w, p, sizeof p));
   TEST_ASSERT_EQUAL_STRING("/v1/pota?bands=20,160&modes=CW&rbn=0&calls=K3CBK,US-0660", p);
   TEST_ASSERT_TRUE(feedPath(FEED_DX, w, p, sizeof p));
   TEST_ASSERT_EQUAL_STRING("/v1/dx?bands=20,160&modes=CW&calls=VP8PJ,ZL4TT,3Y0K&pfx=JA,VK9", p);
   // off, or nothing picked: no feed
-  const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false}}");
+  const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false,\"dxEnabled\":true}}");
   TEST_ASSERT_FALSE(feedPath(FEED_POTA, off, p, sizeof p));
   TEST_ASSERT_TRUE(feedPath(FEED_DX, off, p, sizeof p));
   const Settings none = settingsWith("{\"spots\":{\"bands\":[]}}");
   TEST_ASSERT_FALSE(feedPath(FEED_POTA, none, p, sizeof p));
   TEST_ASSERT_FALSE(feedPath(FEED_DX, none, p, sizeof p));
   // the longest possible path fits: 20 + 20 calls (30 sent), 20 prefixes, every band
-  std::string big = "{\"spots\":{\"bands\":[\"160\",\"80\",\"60\",\"40\",\"30\",\"20\",\"17\",\"15\",\"12\",\"10\",\"6\"],"
+  std::string big = "{\"spots\":{\"dxEnabled\":true,\"bands\":[\"160\",\"80\",\"60\",\"40\",\"30\",\"20\",\"17\",\"15\",\"12\",\"10\",\"6\"],"
                     "\"dxWatchCalls\":[";
   for (int i = 0; i < 20; i++) big += (i ? ",\"" : "\"") + std::string("VP2V/K") + std::to_string(i) + "AB\"";
   big += "],\"dxWatchDxcc\":[";
@@ -442,7 +444,7 @@ static void test_spot_paths() {
 }
 
 static void test_spot_schedule_freshness_and_status() {
-  Settings s = settingsWith("{\"spots\":{\"maxSpotAgeMin\":5}}");
+  Settings s = settingsWith("{\"spots\":{\"maxSpotAgeMin\":5,\"potaEnabled\":true,\"dxEnabled\":true}}");
   DataStore d;
   FeedRunner r;
   FeedRequest q;
@@ -466,7 +468,7 @@ static void test_spot_schedule_freshness_and_status() {
   // feed data older than 15 min: nothing
   TEST_ASSERT_EQUAL(0, freshSpots(d, s, SpotKind::Pota, SPOT_TS + 15 * 60 + 1, o));
   // turned off: nothing, and the list goes on the next scheduling pass
-  const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false}}");
+  const Settings off = settingsWith("{\"spots\":{\"potaEnabled\":false,\"dxEnabled\":true}}");
   TEST_ASSERT_EQUAL(0, freshSpots(d, off, SpotKind::Pota, SPOT_TS, o));
   r.due(off, d, 60000, q);
   TEST_ASSERT_EQUAL(0, d.pota.n);
@@ -478,7 +480,7 @@ static void test_spot_schedule_freshness_and_status() {
   TEST_ASSERT_EQUAL(20, st["dx"]["spots"] | -1);
   TEST_ASSERT_EQUAL(20, st["dx"]["fresh"] | -1);   // default 15 min
   TEST_ASSERT_EQUAL_STRING("", st["dx"]["err"] | "?");
-  TEST_ASSERT_FALSE(deserializeJson(st, feedsStatusJson(settingsWith("{\"spots\":{\"modes\":[]}}"), d, SPOT_TS)));
+  TEST_ASSERT_FALSE(deserializeJson(st, feedsStatusJson(settingsWith("{\"spots\":{\"dxEnabled\":true,\"modes\":[]}}"), d, SPOT_TS)));
   TEST_ASSERT_EQUAL_STRING("no band or mode picked", st["dx"]["err"] | "?");
 }
 

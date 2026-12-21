@@ -86,7 +86,7 @@ struct Settings {
   bool showConfirmed = true, countWsjtx = true;
   std::string qrzKey;   // secret, unused until QRZ support
   // spots (POTA + DX cluster)
-  bool potaEnabled = true, dxEnabled = true, hideRbn = false;
+  bool potaEnabled = false, dxEnabled = false, hideRbn = false;   // off when new (owner decision 2026-12-20)
   std::vector<int> spotBands = {40, 30, 20, 17, 15, 12, 10};   // meters
   bool spotModeCw = true, spotModeSsb = true, spotModeData = true;
   std::vector<std::string> potaWatch, dxWatchCalls, dxWatchDxcc;
