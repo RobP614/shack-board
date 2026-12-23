@@ -179,6 +179,30 @@ HttpReply apiHandle(App &app, Platform &pf, const std::string &method, const std
     hp["psramLargest"] = st.heap.psramLargest;
     hp["tlsInPsram"] = st.heap.tlsInPsram;
     d["selfHealRestarts"] = st.selfHealRestarts;
+    {
+      const PanelStatus &ps = st.panel;
+      JsonObject pn = d["panel"].to<JsonObject>();
+      pn["ok"] = ps.ok;
+      pn["restarts"] = ps.restarts;
+      pn["timerRestarts"] = ps.timerRestarts;
+      pn["healthRestarts"] = ps.healthRestarts;
+      pn["manualRestarts"] = ps.manualRestarts;
+      pn["inPlace"] = ps.inPlace;
+      pn["failed"] = ps.failed;
+      pn["lastResult"] = ps.lastResult;
+      pn["lastDarkUs"] = ps.lastDarkUs;
+      pn["maxDarkUs"] = ps.maxDarkUs;
+      if (ps.lastRestartAgoS >= 0) pn["lastRestartAgoS"] = ps.lastRestartAgoS;
+      else pn["lastRestartAgoS"] = nullptr;
+      pn["bootTest"] = ps.bootTest;
+      pn["healthOk"] = ps.healthOk;
+      pn["health"] = ps.health;
+      pn["healthChecks"] = ps.healthChecks;
+      pn["healthFails"] = ps.healthFails;
+      pn["lastFail"] = ps.lastFail;
+      if (ps.lastFailAgoS >= 0) pn["lastFailAgoS"] = ps.lastFailAgoS;
+      else pn["lastFailAgoS"] = nullptr;
+    }
     return jsonReply(d);
   }
   if (get && path == "/api/frame") {

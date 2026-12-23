@@ -1638,6 +1638,60 @@ static void test_api_password() {
   TEST_ASSERT_EQUAL(200, call(app, pf, "GET", "/api/frame").status);
 }
 
+// /api/status "panel": the self-heal counters (the only panel telemetry from a board without USB).
+static void test_api_status_panel() {
+  App app;
+  FakePlatform pf;
+  pf.st.clock = clockAt(T_MOCK);
+  app.begin(0, false);
+  JsonDocument d = parse(call(app, pf, "GET", "/api/status").body);
+  JsonObjectConst p = d["panel"];
+  TEST_ASSERT_FALSE(p.isNull());   // defaults (the simulator): nothing yet, nulls for "never"
+  TEST_ASSERT_FALSE(p["ok"].as<bool>());
+  TEST_ASSERT_EQUAL(0, p["restarts"].as<int>());
+  TEST_ASSERT_TRUE(p["lastRestartAgoS"].isNull());
+  TEST_ASSERT_TRUE(p["lastFailAgoS"].isNull());
+  TEST_ASSERT_EQUAL_STRING("", p["lastResult"]);
+  pf.st.panel.ok = true;
+  pf.st.panel.restarts = 290;
+  pf.st.panel.timerRestarts = 287;
+  pf.st.panel.healthRestarts = 2;
+  pf.st.panel.manualRestarts = 1;
+  pf.st.panel.inPlace = 3;
+  pf.st.panel.failed = 0;
+  pf.st.panel.lastResult = "rebuilt";
+  pf.st.panel.lastDarkUs = 15012;
+  pf.st.panel.maxDarkUs = 18340;
+  pf.st.panel.lastRestartAgoS = 120;
+  pf.st.panel.bootTest = "rebuilt";
+  pf.st.panel.healthOk = true;
+  pf.st.panel.health = "ok";
+  pf.st.panel.healthChecks = 86400;
+  pf.st.panel.healthFails = 4;
+  pf.st.panel.lastFail = "GPIO2 routed to signal 256 / IO_MUX func 1 (want 154 / 1)";
+  pf.st.panel.lastFailAgoS = 3600;
+  d = parse(call(app, pf, "GET", "/api/status").body);
+  p = d["panel"];
+  TEST_ASSERT_TRUE(p["ok"].as<bool>());
+  TEST_ASSERT_EQUAL(290, p["restarts"].as<int>());
+  TEST_ASSERT_EQUAL(287, p["timerRestarts"].as<int>());
+  TEST_ASSERT_EQUAL(2, p["healthRestarts"].as<int>());
+  TEST_ASSERT_EQUAL(1, p["manualRestarts"].as<int>());
+  TEST_ASSERT_EQUAL(3, p["inPlace"].as<int>());
+  TEST_ASSERT_EQUAL(0, p["failed"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("rebuilt", p["lastResult"]);
+  TEST_ASSERT_EQUAL(15012, p["lastDarkUs"].as<int>());
+  TEST_ASSERT_EQUAL(18340, p["maxDarkUs"].as<int>());
+  TEST_ASSERT_EQUAL(120, p["lastRestartAgoS"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("rebuilt", p["bootTest"]);
+  TEST_ASSERT_TRUE(p["healthOk"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("ok", p["health"]);
+  TEST_ASSERT_EQUAL(86400, p["healthChecks"].as<int>());
+  TEST_ASSERT_EQUAL(4, p["healthFails"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("GPIO2 routed to signal 256 / IO_MUX func 1 (want 154 / 1)", p["lastFail"]);
+  TEST_ASSERT_EQUAL(3600, p["lastFailAgoS"].as<int>());
+}
+
 static void test_api_status_frame_screens_and_actions() {
   App app;
   FakePlatform pf;
@@ -3173,6 +3227,7 @@ int main() {
   RUN_TEST(test_app_priorities_and_brightness);
   RUN_TEST(test_api_settings_and_schema);
   RUN_TEST(test_api_password);
+  RUN_TEST(test_api_status_panel);
   RUN_TEST(test_api_status_frame_screens_and_actions);
   RUN_TEST(test_base64);
   RUN_TEST(test_semver_parse);

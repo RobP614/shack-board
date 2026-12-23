@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "app.h"
+#include "panel_reinit.h"
 
 struct HttpReply {
   int status = 200;
@@ -36,6 +37,7 @@ struct PlatformStatus {
   std::string wsjtxListen;   // what the WSJT-X listener is bound to ("224.0.0.1:2237"), "" = not listening
   bool audioOk = false;      // codec + I2S came up (hal/audio)
   std::string audioError;    // why not, or the last playback error ("" = none)
+  PanelStatus panel;         // panel self-heal counters and the latest register check (core/panel_reinit.h)
 };
 
 // What only the platform can do. Reboot / factory reset / update check are requests: the platform acts after the

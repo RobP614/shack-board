@@ -93,6 +93,26 @@ constexpr int CRASH_LIMIT = 3;                            // abnormal resets ...
 constexpr uint32_t CRASH_WINDOW_S = 10 * 60;              // ... within this window = safe mode
 constexpr uint32_t SAFE_EXIT_S = 30 * 60;                 // safe mode ends after this long without a crash
 
+// ---- Panel self-heal (Bills Board, core/panel_reinit.h) ----
+// The panel has gone dark while the controller kept running (both boards; cause not found). Every PANEL_REINIT_MS the
+// display is fully restarted (panel object deleted and rebuilt: FM6126A init, LCD_CAM + GDMA setup, frame buffers)
+// and the last frame redrawn. Deferred while the power-on greeting plays; never during an OTA download or in safe
+// mode. Dark for about 15 ms (Bills bench). 0 = off.
+constexpr uint32_t PANEL_REINIT_MS = 5UL * 60 * 1000;
+// Register health check (LCD_CAM clock on and running, every HUB75 pin still routed to its LCD signal) every
+// PANEL_HEALTH_CHECK_MS. PANEL_HEALTH_FAILS failed checks in a row = restart now (not deferred by the greeting: the
+// panel is already dark), at most once per PANEL_HEALTH_MIN_GAP_MS; never during OTA or in safe mode.
+constexpr uint32_t PANEL_HEALTH_CHECK_MS = 1000;
+constexpr int PANEL_HEALTH_FAILS = 2;
+constexpr uint32_t PANEL_HEALTH_MIN_GAP_MS = 60UL * 1000;
+// A rebuild frees and re-allocates about 35 KB of internal DMA RAM. Below these (measured before the teardown) the
+// restart is done in place instead (no allocation: DMA stop/start, FM6126A init, control bits rebuilt).
+constexpr uint32_t PANEL_REBUILD_MIN_FREE = 48UL * 1024;
+constexpr uint32_t PANEL_REBUILD_MIN_BLOCK = 16UL * 1024;
+// Serial `I <n>`: n restarts back to back (heap before / after shows a leak).
+constexpr int PANEL_STRESS_DEFAULT = 100;
+constexpr int PANEL_STRESS_MAX = 500;
+
 // ---- Screens ----
 constexpr uint32_t BOOT_STAGE_MS = 900;        // v2.py boot(): each call lights for 900 ms ...
 constexpr uint32_t BOOT_END_MS = 2500;         // ... then the call at 2x over SINCE <year> (boot_end)

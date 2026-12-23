@@ -70,6 +70,8 @@ class App {
   // Id of what is on the panel ("clock", "boot", "test", "wifi-setup", "no-wifi", "safe-mode", "updating", "address",
   // "boot-hold", "resetting").
   const std::string &screenId() const { return screenId_; }
+  // The power-on greeting is playing (the panel self-heal timer waits for it to end, core/panel_reinit.h).
+  bool greetingPlaying() const { return rotation_.booting(); }
   // Brightness target from the settings, the clock and the sun at the station (core/brightness.h; 1..BRIGHTNESS_CAP).
   uint8_t brightnessTarget(const Clock &clock) const;
 
