@@ -26,6 +26,7 @@
 #include "hal/memory.h"
 #include "hal/net.h"
 #include "hal/ota.h"
+#include "hal/panel_heal.h"
 #include "hal/rtc.h"
 #include "hal/storage.h"
 #include "hal/timekeeper.h"
@@ -54,7 +55,6 @@ static App &makeApp() {
 static App &app = makeApp();
 static Frame &shown = *psramNew<Frame>();   // what is on the panel now (present only on change)
 static bool haveShown = false;
-static bool displayOk = false;
 static uint32_t lastTickMs = 0;
 static const uint32_t TICK_MS = 50;
 
@@ -113,6 +113,7 @@ class BoardPlatform : public Platform {
     st.wsjtxListen = wsjtxUdpListen();
     st.audioOk = audioOk();
     st.audioError = audioLastError();
+    st.panel = panelHealStatus(millis());
     return st;
   }
   bool saveSettings(const std::string &json) override {
@@ -227,10 +228,15 @@ static void printHelp() {
   Serial.println("  a          play the test chime at the saved volume (ignores the chime switches)");
   Serial.println("  v          version, channel, running partition, OTA state");
   Serial.println("  u          check for a firmware update now (Enter); u! forces past the guards (Enter)");
+  Serial.println("  p          restart the display now (self-heal: also every 5 min, and when the health check fails)");
+  Serial.println("  I <n>      stress: n display restarts back to back (default 100, max 500), heap before/after (Enter)");
+  Serial.println("  k          panel health check now (LCD_CAM running, pins routed)");
   Serial.println("  W          erase saved WiFi and reboot into the setup portal (BOOT held 5 s also clears the page password)");
   Serial.println("  R          reboot");
 #ifdef SB_DEV_TOOLS
   Serial.println("  P / H      dev only: panic reset / hang the loop 40 s (watchdog + crash guard tests)");
+  Serial.println("  K / J      dev only: dark panel: steal the OE pin (health check fixes it in ~2 s) / FM6126A output");
+  Serial.println("             off (only the 5-min timer or p fixes it)");
 #endif
 }
 
@@ -275,6 +281,8 @@ static void printStatus() {
   Serial.println(fb);
   healthDescribeSelfHeal(fb, sizeof fb);
   Serial.println(fb);
+  panelHealDescribe(fb, sizeof fb);
+  Serial.println(fb);
 }
 
 static void showCalibration() {
@@ -318,11 +326,16 @@ static void calStep(int delta) {
   showCalibration();
 }
 
-static void handleLine(char *line) {   // "u" or "u!"
+static void handleLine(char *line) {   // "u", "u!" or "I <n>"
   char *arg = line + 1;
   while (*arg == ' ') arg++;
   char *end = arg + strlen(arg);
   while (end > arg && (end[-1] == ' ' || end[-1] == '\r')) *--end = 0;
+  if (line[0] == 'I') {
+    panelHealStress(arg);
+    haveShown = false;
+    return;
+  }
   if (!*arg) otaRequestCheck(false);
   else if (!strcmp(arg, "!")) otaRequestCheck(true);
   else Serial.println("usage: u | u!");
@@ -345,6 +358,14 @@ static void handleChar(char c) {
       Serial.flush();
       { const uint32_t t0 = millis(); while (millis() - t0 < 40000) { } }
       Serial.println("dev: hang ended WITHOUT a watchdog reset (unexpected)");
+      break;
+    case 'K':
+      Serial.println("dev: OE pin taken from LCD_CAM and held high (panel dark); the health check should restart it");
+      displayInjectFault(1);
+      break;
+    case 'J':
+      Serial.println("dev: FM6126A registers rewritten with output enable OFF; expect dark until the timer or p");
+      displayInjectFault(2);
       break;
 #endif
     case 'd':
@@ -409,6 +430,11 @@ static void handleChar(char c) {
       break;
     }
     case 'v': otaPrintInfo(); break;
+    case 'p':
+      panelHealRestartNow();
+      haveShown = false;
+      break;
+    case 'k': panelHealPrintHealth(); break;
     case 'W': netEraseAndReboot(); break;
     case 'R':
       Serial.println("rebooting");
@@ -420,7 +446,7 @@ static void handleChar(char c) {
   }
 }
 
-// Single keys act immediately (the monitor sends each keystroke); 'u' starts a line that ends at Enter. Reading
+// Single keys act immediately (the monitor sends each keystroke); 'u' and 'I' start a line that ends at Enter. Reading
 // only what is available never blocks, so a host that closes the port (tools/serial_cmd.py) cannot stall the loop.
 static void pollSerial() {
   static char line[16];
@@ -429,7 +455,7 @@ static void pollSerial() {
   while (Serial.available()) {
     const char c = (char)Serial.read();
     if (!lineMode) {
-      if (c == 'u') {
+      if (c == 'u' || c == 'I') {
         lineMode = true;
         len = 0;
         line[len++] = c;
@@ -456,7 +482,7 @@ static void pollSerial() {
 
 // ---------------------------------------------------------------- drawing
 static void presentIfChanged() {
-  if (!displayOk) return;
+  if (!displayReady()) return;   // no panel object: nothing to draw, and the OTA gate must not count a screen
   if (!haveShown || memcmp(app.frame.rgb, shown.rgb, sizeof shown.rgb) != 0) {
     displayPresent(app.frame);
     memcpy(shown.rgb, app.frame.rgb, sizeof shown.rgb);
@@ -580,9 +606,10 @@ void setup() {
   healthLogBoot();
   memLogBoot();    // mbedTLS + JSON in PSRAM (installed during static init, before the App); heap figures
 
-  displayOk = displayBegin();
-  // No panel is no reason to stop: WiFi, the setup page and OTA keep working, so a fix can still arrive.
-  if (!displayOk) Serial.println("ERROR: display init failed (DMA buffer allocation?) - continuing without the panel");
+  // No panel is no reason to stop: WiFi, the setup page and OTA keep working, so a fix can still arrive. The panel
+  // self-heal tries to build one again (health check: "no panel").
+  if (!displayBegin()) Serial.println("ERROR: display init failed (DMA buffer allocation?) - continuing without the panel");
+  panelHealBegin(healthSafeMode());   // one test restart before this image can validate, then a health check
 
   storageBegin();
   loadSettings();
@@ -635,5 +662,12 @@ void loop() {
     lastTickMs = now;
     drawFrame(now);
   }
+  // Panel self-heal (hal/panel_heal.h), after this pass's frame is on the panel so a restart redraws the current
+  // screen. The display keeps its own copy of the last frame; haveShown = false redraws from the App as well.
+  PanelHealBlocks blocks;
+  blocks.animating = app.greetingPlaying();
+  blocks.otaBusy = otaUpdating(nullptr);
+  blocks.safeMode = healthSafeMode();
+  if (panelHealLoop(millis(), blocks)) haveShown = false;
   delay(5);
 }
