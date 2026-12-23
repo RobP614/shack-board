@@ -150,7 +150,13 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
 `h` help, `s` status (includes one feeds line: relay URL, polls, failures, each feed's age and last error, plus the `mem:` and `self-heal:` lines), `S` health (heap, crash and self-heal counters), `d` demo on/off, `t` test card (each press: next page, then off), `w` full-white calibration,
 `+` / `-` brightness (never above the cap), `c` cap and levels, `x` back to normal, `i` I2C scan + RTC,
 `v` version / partition / OTA state, `u` + Enter check for an update (`u!` forces), `W` forget WiFi,
-`R` reboot. Dev builds only: `P` panic reset, `H` hang the loop 40 s (watchdog test).
+`R` reboot, `p` restart the display now (refused during an OTA download; prints rebuilt / in place, dark time and
+time with redraw), `I <n>` + Enter n display restarts back to back (default 100, max 500; prints free heap, DMA heap
+and largest DMA block before and after, so a leak shows as a drop), `k` panel health check now (`ok`, or the first
+thing that is off). `s` also prints a `panel:` line with the restart counters and the latest health result.
+Dev builds only: `P` panic reset, `H` hang the loop 40 s (watchdog test), `K` take the OE pin away from LCD_CAM
+(dark panel; the health check restarts it within about 2 s), `J` turn the FM6126A output off (dark panel; only the
+5-minute timer or `p` restores it).
 
 ## How it behaves
 
@@ -241,6 +247,15 @@ otadata keep the same offsets forever so WiFi and settings survive every later r
   never counted as a crash). At most one restart per reason per hour, kept in RTC memory across the restart, so a
   relay that is really down cannot cause a loop. Never during an update download, a pending-verify image or the
   WiFi portal. The next boot logs `previous restart: self-heal (...)`.
+- **Panel self-heal** (`core/panel_reinit.*`, `hal/panel_heal.*`, `hal/display.*`; from the Bills Board): the
+  panel has gone dark while the controller kept running (cause not found). Every 5 min the display is restarted:
+  the panel object is deleted and rebuilt (FM6126A init, LCD_CAM and GDMA setup, frame buffers), the brightness is
+  restored and the last frame redrawn; the panel is dark for about 15 ms. If internal DMA RAM is low (under 48 KB
+  free or no 16 KB block), it restarts in place without freeing or allocating anything. A register check runs every
+  second (LCD_CAM clock on, out of reset and running; every HUB75 pin routed to its LCD signal); two failures in a
+  row restart the display at once, at most once a minute. The timer waits for the power-on greeting to end. Neither
+  runs during an OTA download or in safe mode. One test restart runs at boot, before a new image can validate, so a
+  rebuild that crashes rolls the update back. Counters and the latest check result are in `/api/status` as `panel`.
 - **Memory** (`hal/memory.*`): mbedTLS (its 16 KB record buffers) and every ArduinoJson document allocate from PSRAM;
   the App and the shown frame live in PSRAM too. Internal RAM is left to WiFi, lwIP and task stacks. `s` / `S`
   print a `mem:` line (internal free, largest block, low-water mark, PSRAM, TLS allocation counters); it is also
@@ -331,7 +346,9 @@ Copied and adapted (no cross-repo imports):
   7.4.2, WiFiManager 2.0.17), the same 32 MB partition table, `tools/version.py` (`SB_VERSION`,
   `SB_FAIL_VALIDATION`), and both GitHub workflows (envs `dev` / `gift` instead of `dev` / `mom`).
 - **Display**: `display.*` unchanged in substance (FM6126A, double buffer, cap 90, ROTATE_180), pin map from the
-  same Waveshare demo. Night level 38.
+  same Waveshare demo. Night level 38. The panel self-heal (Bills commit 092ef8e) is the same code, with these
+  differences: the scheduling runs from `hal/panel_heal.*` instead of `main.cpp`; no automatic restarts in safe mode;
+  one test restart at boot; the kept last frame is in PSRAM; serial `p` instead of Bills' `i` (here the I2C scan).
 - **WiFi**: `net.*` portal flow, verified-SSID guard, BOOT 5 s reset and `WifiRecovery` rules unchanged; SSID
   W2MXL-BOARD, NVS namespace `sb`, hostname from settings. NTP moved into `timekeeper.*` (with the RTC). Changed:
   the portal for a never-verified network opens after 2 min (Bills: 3 min) and, unlike Bills, closes again when
