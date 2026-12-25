@@ -92,7 +92,7 @@
     <caption><span class="tabnum"></span> The screens, by kind</caption>
     <thead><tr><th style="width:1.25in">Kind</th><th style="width:2.1in">When it shows</th><th>Screens</th></tr></thead>
     <tbody>
-      <tr><td><b>Regular screens</b></td><td>In the rotation, in the order you choose, whenever they have something to show. Severe weather alert, Space weather alert and License anniversary also interrupt once when there is something new.</td><td>Clock · Weather now · Forecast · Sun and moon · Night sky · Severe weather alert · Band conditions · Space weather alert · My station today (while WSJT-X has something to show) · Next net · Next contest (off until you turn it on) · Logbook total · My own messages (while you have entered some) · License anniversary (on the anniversary only)</td></tr>
+      <tr><td><b>Regular screens</b></td><td>In the rotation, in the order you choose, whenever they have something to show. Severe weather alert, Space weather alert and License anniversary also interrupt once when there is something new.</td><td>Clock · Weather now · Forecast · Sun and moon · Night sky · Severe weather alert · Band conditions · Space weather alert · My station today (while it has a contact or a station heard to show) · Next net · Next contest (off until you turn it on) · Logbook total · My own messages (while you have entered some) · License anniversary (on the anniversary only)</td></tr>
       <tr><td><b>Live screens</b></td><td>Join the rotation only while they have current data to show.</td><td>FT8 decodes (while WSJT-X runs) · Parks on the Air spots (off as supplied) · DX cluster spots (off as supplied)</td></tr>
       <tr><td><b>Alert screens</b></td><td>Interrupt the rotation when an event occurs, at any hour.</td><td>ON AIR · Calling you · QSO logged · Watched DX station or country · Watched POTA park or station · Net starting soon · Logbook milestone</td></tr>
     </tbody>
@@ -229,7 +229,7 @@
     <thead><tr><th style="width:0.65in">Section</th><th style="width:2.35in">Step</th><th style="width:1.2in">Where you do it</th><th>What it switches on</th></tr></thead>
     <tbody>
       <tr><td><a class="xref num" href="#sec-power-on"></a></td><td>Power on</td><td>At the board</td><td>The Wi-Fi setup screen</td></tr>
-      <tr><td><a class="xref num" href="#sec-join-wifi"></a></td><td>Join the board to your Wi-Fi</td><td>Phone</td><td>Clock, band conditions, POTA and DX spots</td></tr>
+      <tr><td><a class="xref num" href="#sec-join-wifi"></a></td><td>Join the board to your Wi-Fi</td><td>Phone</td><td>Clock, band conditions</td></tr>
       <tr><td><a class="xref num" href="#sec-open-page"></a></td><td>Open the setup page</td><td>Phone or computer</td><td>—</td></tr>
       <tr><td><a class="xref num" href="#sec-tour"></a></td><td>Learn the parts of the setup page</td><td>Phone or computer</td><td>—</td></tr>
       <tr><td><a class="xref num" href="#sec-password"></a></td><td>Set a page password</td><td>Setup page</td><td>—</td></tr>
@@ -237,7 +237,7 @@
       <tr><td><a class="xref num" href="#sec-location"></a></td><td>Set your location: exact position, units</td><td>Setup page</td><td>Weather and alerts for your exact position</td></tr>
       <tr><td><a class="xref num" href="#sec-wsjtx"></a></td><td>Connect WSJT-X</td><td>Shack computer, then setup page</td><td>ON AIR, FT8 decodes, Calling you, QSO logged</td></tr>
       <tr><td><a class="xref num" href="#sec-logbook"></a></td><td>Enter your logbook total</td><td>Setup page</td><td>Logbook total, milestone alert</td></tr>
-      <tr><td><a class="xref num" href="#sec-spots"></a></td><td>Choose spots and watch lists</td><td>Setup page</td><td>Watched DX and POTA alerts</td></tr>
+      <tr><td><a class="xref num" href="#sec-spots"></a></td><td>Choose spots and watch lists</td><td>Setup page</td><td>Parks on the Air spots, DX cluster spots, watched DX and POTA alerts</td></tr>
       <tr><td><a class="xref num" href="#sec-nets"></a></td><td>Enter your nets</td><td>Setup page</td><td>Next net, net starting soon</td></tr>
       <tr><td><a class="xref num" href="#sec-finish"></a></td><td>Check the setup and save a backup</td><td>Setup page</td><td>—</td></tr>
     </tbody>
@@ -326,9 +326,9 @@
       <figure><img src="img/board/boot_2.png" alt=""><div class="cap">The current call sign lights.</div></figure>
       <figure><img src="img/board/boot_end.png" alt=""><div class="cap">Last view: the current call sign and the year first licensed.</div></figure>
     </div>
-    <figcaption><span class="fignum"></span> The power-on greeting. It plays each time the board starts and takes about 5 seconds.</figcaption>
+    <figcaption><span class="fignum"></span> The power-on greeting. It takes about 5 seconds. It plays when the board starts, except in safe mode and after a restart that the board makes to recover from a fault.</figcaption>
   </figure>
-  <p>The Clock screen shows <span class="led">--:--</span> until the board has set its clock from the internet, usually within a few seconds. Band conditions and spots follow within a minute. The weather screens stay out of the rotation until you enter your grid square. See <a class="xref" href="#sec-station"></a>.</p>
+  <p>The Clock screen shows <span class="led">--:--</span> until the board has set its clock from the internet, usually within a few seconds. Band conditions follow within a minute. The weather screens stay out of the rotation until you enter your grid square. See <a class="xref" href="#sec-station"></a>.</p>
   <p>This section is needed once. The board keeps the network name and password when it is unplugged. If you change the router or the Wi-Fi password, follow <a class="xref" href="#sec-task-wifi"></a>.</p>
 
   <!-- ............................................................ 3.3 -->
@@ -365,7 +365,7 @@
             <li><span class="ui">WSJT-X</span>: appears while the board hears WSJT-X.</li>
           </ul>
         </li>
-        <li><b>Chime volume.</b> Slide to set the volume; <span class="ui">Test</span> plays a chime. See <a class="xref" href="#sec-volume"></a>.</li>
+        <li><b>Chime volume.</b> Slide to set the volume. A chime plays when you release the slider, and <span class="ui">Test</span> plays it again. See <a class="xref" href="#sec-volume"></a>.</li>
         <li><b>Password reminder.</b> Shown until you set a page password or tap <span class="ui">Not now</span>, which hides the reminder on this device for 30 days. To set a password, follow <a class="xref" href="#sec-password"></a>.</li>
         <li><b>The ten tabs.</b> The amber tab is the one that is open. Its settings are below, with a <span class="ui">Save</span> button at the foot of the screen.</li>
       </ol>
@@ -398,18 +398,25 @@
       <figcaption><span class="fignum"></span> A change on the <span class="ui">Logbook</span> tab that has not been saved.</figcaption>
     </figure>
   </div>
-  <p>Three controls act at once, without <span class="ui">Save</span>: the <span class="ui">Chime volume</span> slider at the top of the page, <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, and the buttons under <span class="ui">Tools</span> on the <span class="ui">System</span> tab.</p>
+  <p>These controls act at once, without <span class="ui">Save</span>:</p>
+  <ul>
+    <li>the <span class="ui wrap">Chime volume</span> slider and the <span class="ui">Test</span> button at the top of the page;</li>
+    <li><span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab;</li>
+    <li><span class="ui wrap">Test chime</span> on the <span class="ui">Alerts</span> tab;</li>
+    <li><span class="ui wrap">Check for update now</span>, and the buttons under <span class="ui">Tools</span>, on the <span class="ui">System</span> tab.</li>
+  </ul>
 
   <!-- ............................................................ 3.5 -->
   <h2 id="sec-password">Set a page password</h2>
-  <p>Without a password, anyone on your home Wi-Fi can change the board's settings. With one, anyone on your network can still look at the page, but saving a change needs the password.</p>
+  <p>Without a password, anyone on your home Wi-Fi can change the board's settings. With one, anyone on your network can still open and read the page, but the password is needed to save a change or to use a control that acts on the board.</p>
   <div class="with-fig">
     <div>
       <ol class="steps">
         <li>In the password reminder near the top of the page, tap <span class="ui">Set one</span>.
           <p class="result">The <span class="ui">System</span> tab opens, with the cursor in an empty box under <span class="ui wrap">Password for this page</span>.</p>
+          <p class="ifnot">If the reminder is not shown, open the <span class="ui">System</span> tab and scroll to <span class="ui wrap">Page password</span>. Beside <span class="ui wrap">No password</span>, tap <span class="ui wrap">Set a password</span>.</p>
         </li>
-        <li>Type a password of up to 32 characters <span class="c">1</span>. The page shows dots, not the letters.</li>
+        <li>Type a password of up to 32 characters <span class="c">1</span> (<a class="xref near" href="#fig-password"></a>). The page shows dots, not the letters.</li>
         <li>Tap <span class="ui">Save</span> <span class="c">2</span>.
           <p class="result">The page confirms <span class="ui wrap">Saved — on the board now</span>, and the box is replaced by <span class="ui wrap">A password is set</span> with two buttons, <span class="ui">Change</span> and <span class="ui">Remove</span>. The reminder at the top of the page is no longer shown.</p>
         </li>
@@ -421,7 +428,7 @@
       <figcaption><span class="fignum"></span> Typing the new password on the <span class="ui">System</span> tab.</figcaption>
     </figure>
   </div>
-  <p>The next time you save anything, the browser asks you to sign in. The user name is <kbd>admin</kbd>. The password is the one you set. Most browsers then remember both until you close them. The browser asks only when a change is saved. Opening and reading the page does not need the password.</p>
+  <p>The next time you save a change or use a control that acts on the board, the browser asks you to sign in. The user name is <kbd>admin</kbd>. The password is the one you set. Most browsers then remember both until you close them. The controls that need the password are <span class="ui">Save</span>, the <span class="ui wrap">Chime volume</span> slider, <span class="ui">Test</span>, <span class="ui wrap">Test chime</span>, <span class="ui wrap">Show on board now</span>, <span class="ui wrap">Check for update now</span>, demo mode, the test pattern, and the restore, restart and factory reset buttons. Opening and reading the page never needs it.</p>
   <div class="note">
     <p><span class="kicker">Note</span> <b>What the password does and does not protect</b></p>
     <p>The setup page and the password travel over the home network without encryption. The password prevents accidental and casual changes. It does not protect against a person who can monitor the network. Do not use a password that you use for anything else. If you forget the password, remove it by following <a class="xref" href="#sec-boot-hold"></a>.</p>
@@ -562,7 +569,7 @@
     <div>
       <ol class="steps cont">
         <li>Open the <span class="ui">WSJT-X</span> tab and look under <span class="ui wrap">Right now</span> (<a class="xref near" href="#fig-wsjtx-now"></a>).
-          <p class="result">Within 15 seconds, <span class="ui wrap">Hearing WSJT-X</span> reads <span class="ui">Yes</span> <span class="c">1</span>, and <span class="ui wrap">Mode and band</span> shows what WSJT-X is set to, for example <span class="ui wrap">FT8 20M (14.074 MHz)</span>. The FT8 decodes screen joins the rotation when WSJT-X next decodes a CQ.</p>
+          <p class="result">Within 15 seconds, <span class="ui wrap">Hearing WSJT-X</span> reads <span class="ui">Yes</span> <span class="c">1</span>, and <span class="ui wrap">Mode and band</span> shows what WSJT-X is set to, for example <span class="ui wrap">FT8 20M (14.074 MHz)</span>. The FT8 decodes screen joins the rotation when WSJT-X next decodes a station that it lists, such as one calling CQ.</p>
           <p class="ifnot">Follow the checks in <a class="xref" href="#sec-t-wsjtx"></a>.</p>
         </li>
       </ol>
@@ -662,7 +669,7 @@
         <li>Tap <span class="ui wrap">+ Add a net</span>.
           <p class="result">A card headed <span class="ui wrap">Net 1</span> appears (<a class="xref near" href="#fig-nets"></a>).</p>
         </li>
-        <li>Type the net's <span class="ui">Name</span> <span class="c">1</span>, up to 16 characters. About 10 characters fit on one row of the panel. A longer name is split over two rows between words.</li>
+        <li>Type the net's <span class="ui">Name</span> <span class="c">1</span>, up to 16 characters. About 10 characters fit on one row of the panel. A longer name is split over two rows between words, and the screen then leaves out the tone.</li>
         <li>Choose the <span class="ui">Day</span> <span class="c">2</span>: a day of the week, or <span class="ui wrap">Every day</span>.</li>
         <li>Set the <span class="ui">Time</span> <span class="c">3</span> the net starts, in your local time.</li>
         <li>Type the <span class="ui wrap">Frequency (MHz)</span> <span class="c">4</span>, for example <kbd>146.940</kbd> or <kbd>3.950</kbd>.</li>
@@ -713,7 +720,7 @@
   <h2 id="sec-rotation">How the rotation works</h2>
   <ul>
     <li><b>Order.</b> The board shows its screens in the order listed on the <span class="ui">Screens</span> tab, then starts again. The tab lists the screens in five groups, and the rotation goes through the groups in the order shown (<a class="xref near" href="#tab-screens"></a>). To change the order within a group, follow <a class="xref" href="#sec-task-screens"></a>.</li>
-    <li><b>Time on screen.</b> Each screen stays for its own number of seconds: 20 for the Clock and 8 for the others, unless you change them.</li>
+    <li><b>Time on screen.</b> Each screen stays for its own number of seconds. As supplied, the Clock stays for 20 seconds and the others for 6 to 10 seconds, as listed in <a class="xref" href="#tab-screens"></a>.</li>
     <li><b>Views.</b> A screen with two views shows each for half of its time, and never for less than 4 seconds. A screen set to 8 seconds shows view 1 for 4 seconds and view 2 for 4 seconds.</li>
     <li><b>Skipping.</b> A screen leaves the rotation when it has nothing current to show, and returns without action from you when it does. The board does not show data that is older than the limits in <a class="xref near" href="#tab-fresh"></a>.</li>
     <li><b>Alerts.</b> An alert screen interrupts the screen that is showing. The interrupted screen then resumes with the time it had left. Severe weather alert, Space weather alert and License anniversary are regular screens that interrupt in the same way, once, when there is something new (<a class="xref" href="#sec-alert-rules"></a>).</li>
@@ -862,6 +869,7 @@
       <h3>Next net</h3>
       <p>The next net on your list. The top bar gives the day: <span class="led">TODAY</span>, <span class="led">TMRW</span>, or the day of the week. View 1 gives the name and the start time. In the last hour the time becomes a countdown, such as <span class="led">IN 45 MIN</span>, and for the first 10 minutes of the net it reads <span class="led">ON NOW</span>.</p>
       <p>View 2 gives the frequency, with the repeater offset (+ or −) after it, and the tone as <span class="led">PL 100.0</span>. A net with no offset and no tone shows the frequency alone.</p>
+      <p>When the name needs two rows, view 1 gives the name only, and view 2 gives the time or countdown and the frequency. The tone is then not shown.</p>
       <p class="when"><b>Needs:</b> at least one net on the <span class="ui">Nets</span> tab.</p>
     </div>
   </div>
@@ -870,7 +878,7 @@
     <div class="panel-row"><figure><img src="img/board/contest.png" alt=""><div class="cap">Before a contest</div></figure><figure><img src="img/board/contest_live.png" alt=""><div class="cap">During a contest</div></figure></div>
     <div>
       <h3>Next contest</h3>
-      <p>The next major HF contest, or one of your own events, from 30 days before it starts: its name and how long until it begins. While a contest is running, the bar turns green and reads <span class="led">CONTEST ON</span>, with the time left.</p>
+      <p>The next major HF contest, or one of your own events, from 30 days before it starts: its name and how long until it begins. While a contest is running, the bar turns green and reads <span class="led">CONTEST ON</span>, with the time left. When the name needs two rows, view 1 gives the name and view 2 gives the time.</p>
       <p class="when"><b>This screen is off as supplied.</b> To turn it on, follow <a class="xref" href="#sec-task-screens"></a>. The contests are listed in <a class="xref" href="#sec-ref-nets"></a>.</p>
     </div>
   </div>
@@ -880,7 +888,7 @@
     <div>
       <h3>Logbook total</h3>
       <p>Your QSO total, how many contacts remain to your next goal (here 8,766 to 10,000), and a bar showing progress toward it. View 2 replaces the middle row with your confirmed count, marked <span class="led">CFM</span>.</p>
-      <p>With <span class="ui wrap">Show the confirmed count</span> off, the screen has one view.</p>
+      <p>The screen has view 2 only when <span class="ui wrap">Show the confirmed count</span> is on and <span class="ui wrap">Confirmed so far (optional)</span> is above 0.</p>
       <p class="when"><b>Needs:</b> a total above zero on the <span class="ui">Logbook</span> tab.</p>
     </div>
   </div>
@@ -921,7 +929,7 @@
         <li><b>View 2, <span class="led">LAST 15 MIN</span>.</b> The number of different stations heard on the band WSJT-X is using in the last 15 minutes, followed by <span class="led">HEARD</span>, and the farthest of them that sent a grid square, for example <span class="led">FAR 6,759MI</span>. The distance is from your location to the center of that station's grid square, in miles or in kilometers (<span class="led">KM</span>) according to <span class="ui">Units</span> on the <span class="ui">Location</span> tab. When no station sent a grid square, or no location is set, the row gives the band, such as <span class="led">ON 20M</span>. A station is counted once however often it is heard. Your own call sign and doubtful decodes are not counted.</li>
       </ul>
       <p>A view that has nothing to show is left out. When neither view has anything, the screen is out of the rotation.</p>
-      <p class="when"><b>Needs:</b> WSJT-X running and heard by the board, with <span class="ui wrap">Show WSJT-X on the board</span> on. The list of stations heard starts empty each time the board restarts.</p>
+      <p class="when"><b>Needs:</b> <span class="ui wrap">Show WSJT-X on the board</span> on, and either a contact logged today or a station heard in the last 15 minutes. The count of contacts is kept when WSJT-X closes and when the board restarts. The list of stations heard starts empty each time the board restarts.</p>
     </div>
   </div>
 
@@ -1025,9 +1033,33 @@
       <h3>UPDATING</h3>
       <p>The board is installing new software. <b>Do not unplug it.</b> The bar shows progress. When the bar is full the board restarts and plays its greeting.</p>
       <h3>Wi-Fi setup, power-on greeting and test card</h3>
-      <p>The Wi-Fi setup screen (<a class="xref" href="#fig-wifi-setup"></a>) shows until the board has a home network. When the saved network has never connected, it is preceded by the screen described under <a class="xref" href="#scr-wifi-failed"></a>. The power-on greeting (<a class="xref" href="#fig-greeting"></a>) plays at every start. The test pattern, described in <a class="xref" href="#sec-ref-system"></a>, shows while <span class="ui wrap">Test pattern</span> is on. It is one picture: shapes, sample lettering and color bars. The Test card screen on the <span class="ui">Screens</span> tab holds that picture and three more, and <span class="ui wrap">Show on board now</span> plays all four views.</p>
+      <p>The Wi-Fi setup screen (<a class="xref" href="#fig-wifi-setup"></a>) shows until the board has a home network. When the saved network has never connected, it is preceded by the screen described under <a class="xref" href="#scr-wifi-failed"></a>. The power-on greeting (<a class="xref" href="#fig-greeting"></a>) plays when the board starts, with the exceptions given there. The test pattern, described in <a class="xref" href="#sec-ref-system"></a>, shows while <span class="ui wrap">Test pattern</span> is on. It is one picture: shapes, sample lettering and color bars. The Test card screen on the <span class="ui">Screens</span> tab holds that picture and three more, and <span class="ui wrap">Show on board now</span> plays all four views.</p>
     </div>
   </div>
+
+  <h3 id="sec-empty" data-label="What a screen shows when it has nothing to show">What a screen shows when it has nothing to show</h3>
+  <p>A screen with nothing current to show is left out of the rotation. If <span class="ui wrap">Show on board now</span> puts it on the panel, it shows a message in gray. <a class="xref cap near" href="#tab-empty"></a> lists the messages.</p>
+  <table class="keep" id="tab-empty">
+    <caption><span class="tabnum"></span> Messages from screens with nothing to show</caption>
+    <thead><tr><th style="width:2.2in">Screen</th><th style="width:2.1in">Message</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Weather now</td><td><span class="led">NO WEATHER YET</span></td><td>No current weather data.</td></tr>
+      <tr><td>Sun and moon, Night sky</td><td><span class="led">SET YOUR GRID</span></td><td>No location is set, or the clock is not set.</td></tr>
+      <tr><td>Severe weather alert</td><td><span class="led">NO ALERTS</span></td><td>No notice is in force.</td></tr>
+      <tr><td>ON AIR</td><td><span class="led">NO WSJT-X</span></td><td>The board does not hear WSJT-X.</td></tr>
+      <tr><td>FT8 decodes</td><td><span class="led">NO DECODES</span></td><td>No station to list.</td></tr>
+      <tr><td>My station today</td><td><span class="led">NOTHING YET</span></td><td>No contact today and no station heard in the last 15 minutes.</td></tr>
+      <tr><td>Next net</td><td><span class="led">NO NETS SET UP</span></td><td>No net is saved, or the clock is not set.</td></tr>
+      <tr><td>Net starting soon</td><td><span class="led">NO NET SOON</span></td><td>No net is within the warning time.</td></tr>
+      <tr><td>Next contest</td><td><span class="led">NO CONTEST SOON</span></td><td>No contest within 30 days.</td></tr>
+      <tr><td>Logbook total</td><td><span class="led">NO QSOS YET</span></td><td>The total is 0.</td></tr>
+      <tr><td>Parks on the Air spots</td><td><span class="led">NO POTA SPOTS</span></td><td>No current spot.</td></tr>
+      <tr><td>DX cluster spots</td><td><span class="led">NO DX SPOTS</span></td><td>No current spot.</td></tr>
+      <tr><td>Watched POTA park or station</td><td><span class="led">NO WATCHED POTA SPOT</span></td><td>No current spot matches a watch list.</td></tr>
+      <tr><td>Watched DX station or country</td><td><span class="led">NO WATCHED DX SPOT</span></td><td>No current spot matches a watch list.</td></tr>
+      <tr><td>My own messages</td><td><span class="led">NO MESSAGES</span></td><td>No message is entered.</td></tr>
+    </tbody>
+  </table>
 </section>
 
 <!-- ====================================================================== 5 -->
@@ -1041,10 +1073,10 @@
     <p>Do not rely on the board for warnings that protect life or property. Use a weather radio or an official alerting service. Weather alerts reach the board through the internet, the relay and your Wi-Fi network, and can be late or absent if any of these fails.</p>
   </div>
   <ul>
-    <li><b>An alert shows at once,</b> in place of the screen that was showing. When it ends, the interrupted screen resumes.</li>
-    <li><b>Net starting soon returns while its cause lasts.</b> Until the net has started, that alert screen takes the first place in each pass through the rotation. The other alert screens show once for their time.</li>
+    <li><b>An alert shows at once,</b> in place of the screen that was showing. When it ends, the interrupted screen resumes. An alert that occurs during the power-on greeting, or during a turn started with <span class="ui wrap">Show on board now</span>, waits until that turn ends.</li>
+    <li><b>Each alert shows once for its time.</b> Net starting soon shows once for each net. After it, the Next net screen gives the countdown in its place in the rotation.</li>
     <li><b>Two alerts at once</b> show one after the other, in the order of <a class="xref near" href="#tab-alerts"></a>.</li>
-    <li><b>ON AIR holds the panel</b> for the whole of a QSO. Calling you, QSO logged and a new severe weather warning or watch still interrupt it. The other alerts, space weather included, wait until the QSO ends, and show then if they are still current.</li>
+    <li><b>ON AIR holds the panel</b> for the whole of a QSO. QSO logged and a new severe weather warning or watch still interrupt it. The other alerts, space weather included, wait until the QSO ends, and show then if they are still current.</li>
     <li><b>Severe weather and space weather interrupt once.</b> The Severe weather alert and Space weather alert screens are regular screens. Each interrupts the rotation once, when a notice is new or has risen in severity or level. It then takes its place in the rotation, in its group on the <span class="ui">Screens</span> tab, for as long as the notice is in effect. Advisories and statements from the National Weather Service never interrupt; they only join the rotation. Only warnings sound a chime.</li>
     <li><b>Silent hours stop chimes only.</b> During the silent hours an alert screen comes up as by day. No chime sounds (<a class="xref" href="#sec-silent"></a>).</li>
     <li><b>Each alert can be turned off</b> on the <span class="ui">Screens</span> tab, like any other screen. An alert screen that is set to <span class="ui">Skipped</span> does not show and does not chime.</li>
@@ -1055,10 +1087,10 @@
     <thead><tr><th style="width:1.6in">Alert (name on the Screens tab)</th><th>Cause</th><th style="width:0.85in">Stays for</th><th style="width:1.45in">Chime</th></tr></thead>
     <tbody>
       <tr><td><b>Severe weather alert</b></td><td>The National Weather Service has a notice in effect for your location, and the notice is new or has been raised to a higher severity. Advisories and statements do not interrupt.</td><td>10 s when it interrupts; then in the rotation</td><td>Three low-high pairs, once per new or raised warning. None for watches, advisories or statements.</td></tr>
-      <tr><td><b>Space weather alert</b></td><td>The Kp index or the solar X-ray flux has first reached the level you set on the <span class="ui">Alerts</span> tab, or has risen to a higher whole Kp number or a higher flare class.</td><td>10 s when it interrupts; then in the rotation</td><td>A falling three-note pattern, once per interrupt. Off when the board is new.</td></tr>
-      <tr><td><b>Calling you (WSJT-X)</b></td><td>WSJT-X decodes a message addressed to your call sign, and WSJT-X has not transmitted for 3 minutes.</td><td>10 s</td><td>Two rising notes. Off when the board is new.</td></tr>
+      <tr><td><b>Space weather alert</b></td><td>The Kp index or the solar X-ray flux has first reached the level you set on the <span class="ui">Alerts</span> tab, or has risen to a higher whole Kp number or a higher flare class.</td><td>10 s when it interrupts; then in the rotation</td><td>A falling three-note pattern, once per interrupt. Off as supplied.</td></tr>
+      <tr><td><b>Calling you (WSJT-X)</b></td><td>WSJT-X decodes a message addressed to your call sign, and WSJT-X has not transmitted for 3 minutes.</td><td>10 s</td><td>Two rising notes. Off as supplied.</td></tr>
       <tr><td><b>QSO logged (WSJT-X)</b></td><td>WSJT-X logs a contact.</td><td>6 s</td><td>None</td></tr>
-      <tr><td><b>Net starting soon</b></td><td>A net on your list starts within the warning time you set.</td><td>10 s, each pass</td><td>Falling two-tone, once per net</td></tr>
+      <tr><td><b>Net starting soon</b></td><td>A net on your list starts within the warning time you set.</td><td>10 s, once for each net</td><td>Falling two-tone, once per net</td></tr>
       <tr><td><b>Watched DX station or country</b></td><td>A DX cluster spot matches one of your watch lists.</td><td>10 s</td><td>Three quick notes, once per spot</td></tr>
       <tr><td><b>Watched POTA park or station</b></td><td>A POTA spot matches your watch list.</td><td>10 s</td><td>Three quick notes, once per spot</td></tr>
       <tr><td><b>Logbook milestone</b></td><td>A contact logged by WSJT-X brings your total to a multiple of your goal, or past one.</td><td>10 s</td><td>A short fanfare</td></tr>
@@ -1092,7 +1124,7 @@
     <div class="panel-row"><figure><img src="img/board/severe.png" alt=""><div class="cap">View 1: the alert</div></figure><figure><img src="img/board/severe_p2.png" alt=""><div class="cap">View 2: when it ends</div></figure></div>
     <div>
       <h3>Severe weather alert</h3>
-      <p>The name of a National Weather Service notice in force for your location, between two rails. View 2 gives the time it ends, or <span class="led">UNTIL FURTHER NOTICE</span>.</p>
+      <p>The name of a National Weather Service notice in force for your location, between two rails. View 2 gives <span class="led">UNTIL</span> and the time it ends, or <span class="led">UNTIL FURTHER NOTICE</span>. For a notice that is not yet in effect, view 2 gives <span class="led">FROM</span> and the time it starts.</p>
       <p>Red rails and red lettering mark a notice the Weather Service rates Severe or Extreme. Amber marks one rated Moderate or Minor, such as most advisories. The notices shown depend on <span class="ui wrap">Weather notices to show</span> on the <span class="ui">Location</span> tab: warnings only; warnings and watches; or all notices, which adds advisories and statements (as supplied). If several are in force, the board shows up to three, one after another.</p>
       <p>A new warning or watch, or one raised to a higher severity, interrupts the rotation once. The rails pulse for the first 10 seconds. After that the screen appears in the rotation, with steady rails, for as long as a notice is in effect. Advisories and statements never interrupt. The chime sounds only when a new or raised warning, such as a Tornado Warning, interrupts.</p>
       <p class="when"><b>Needs:</b> a location in the United States. <b>Turn it off:</b> <span class="ui wrap">Severe weather alerts</span>, on the <span class="ui">Location</span> tab.</p>
@@ -1103,7 +1135,7 @@
     <div class="panel-row"><figure><img src="img/board/space.png" alt=""><div class="cap">View 1: the geomagnetic field</div></figure><figure><img src="img/board/space_p2.png" alt=""><div class="cap">View 2: the sun</div></figure></div>
     <div>
       <h3>Space weather alert</h3>
-      <p>View 1: the planetary Kp index, the NOAA storm level (G1 to G5) and a word for it, from <span class="led">QUIET</span> to <span class="led">EXTREME</span>. View 2: the class of the current solar X-ray flare, and the chance of aurora. The bar is amber, and turns red at G3 and above.</p>
+      <p>View 1: the planetary Kp index, the NOAA storm level (G0 to G5; G0 means that Kp is below 5) and a word for it, from <span class="led">QUIET</span> to <span class="led">EXTREME</span>. View 2: the class of the current solar X-ray flare, and the chance of aurora. The bar is amber, and turns red at G3 and above.</p>
       <p>The screen interrupts the rotation once when the Kp index first reaches <span class="ui wrap">Geomagnetic storm alert at Kp</span>, and again only if Kp reaches a higher whole number. It does the same when the solar X-ray flux first reaches <span class="ui wrap">Solar flare alert at class</span>, and again for a higher class, such as M to X. The bar pulses while it interrupts. After that the screen appears in the rotation for as long as either level is reached. When Kp has been below the alert level for 6 hours, the next storm counts as new.</p>
       <p class="when"><b>Shows when:</b> Kp reaches <span class="ui wrap">Geomagnetic storm alert at Kp</span>, or the X-ray flux reaches <span class="ui wrap">Solar flare alert at class</span>. Both are on the <span class="ui">Alerts</span> tab. <b>Chime:</b> <span class="ui wrap">Chime for space weather</span> on the <span class="ui">Alerts</span> tab, which is off as supplied.</p>
     </div>
@@ -1114,7 +1146,7 @@
     <div>
       <h3>Watched DX station or country</h3>
       <h3 style="margin-top:0">Watched POTA park or station</h3>
-      <p>A spot has matched one of your watch lists. These screens are laid out like the ordinary spot screens, with three differences: the top bar is purple and carries a white star, the item that matched is in purple, and the screen pulses.</p>
+      <p>A spot has matched one of your watch lists. These screens are laid out like the ordinary spot screens, with three differences: the top bar is purple and carries a white star, part of the text is in purple, and the screen pulses. On the POTA screen the purple text is the call sign or the park number, whichever matched. On the DX screen it is always the call sign. The country stays blue-green, even when the country prefix is what matched.</p>
       <p>Each spot raises the alert once. The same station on a different frequency counts as a new spot.</p>
       <p class="when"><b>Set the lists:</b> <span class="ui wrap">Parks to watch (POTA)</span> and <span class="ui wrap">DX countries to watch for (call prefixes)</span> on the <span class="ui">Spots</span> tab (<a class="xref" href="#sec-spots"></a>), and <span class="ui wrap">Stations to watch</span> on the <span class="ui">WSJT-X</span> tab (<a class="xref" href="#sec-watch-calls"></a>).</p>
     </div>
@@ -1124,7 +1156,7 @@
     <div class="panel-row"><figure><img src="img/board/net_soon.png" alt=""><div class="cap">View 1: which net, and how soon</div></figure><figure><img src="img/board/net_soon_p2.png" alt=""><div class="cap">View 2: where</div></figure></div>
     <div>
       <h3>Net starting soon</h3>
-      <p>A net on your list is about to start. View 1 gives its name and a countdown in yellow; at the start time the countdown reads <span class="led">STARTING</span>. View 2 gives the frequency, offset and tone.</p>
+      <p>A net on your list is about to start. View 1 gives its name and a countdown in yellow; at the start time the countdown reads <span class="led">STARTING</span>. View 2 gives the frequency, offset and tone. When the name needs two rows, view 1 gives the name only, and view 2 gives the countdown and the frequency, without the tone.</p>
       <p class="when"><b>Shows:</b> from <span class="ui wrap">Warn me before a net (minutes)</span> before the start, on the <span class="ui">Nets</span> tab. Setting 0 turns the alert off.</p>
     </div>
   </div>
@@ -1141,7 +1173,7 @@
   <h2 id="sec-chimes">Chimes</h2>
   <p>The speaker plays a short pattern of notes when certain alerts first appear. Each kind has its own pattern, listed in <a class="xref near" href="#tab-alerts"></a>, so that an alert can be recognized by its sound.</p>
   <ul>
-    <li><b>One chime per event.</b> An alert that returns in later cycles does not chime again.</li>
+    <li><b>One chime per event.</b> A regular screen that has interrupted and then appears in the rotation does not chime again.</li>
     <li><b>Chimes are spaced out.</b> The same kind of chime sounds at most once a minute, and any two chimes are at least 10 seconds apart. An alert that arrives sooner than that shows without its chime.</li>
     <li><b>The ON AIR and QSO logged alerts have no chime.</b> Two chimes are off as supplied: <span class="ui wrap">Chime when someone calls me</span> and <span class="ui wrap">Chime for space weather</span>.</li>
     <li><b>No chime sounds during the silent hours.</b> They run from 10:00 PM to 7:00 AM as supplied, and are set with <span class="ui wrap">Silent hours start</span> and <span class="ui wrap">Silent hours end</span> on the <span class="ui">Alerts</span> tab. <span class="ui">Test</span> and <span class="ui wrap">Test chime</span> still play. See <a class="xref" href="#sec-silent"></a>.</li>
@@ -1152,7 +1184,9 @@
     <div>
       <ol class="steps">
         <li>Open the setup page. The <span class="ui wrap">Chime volume</span> row is near the top, on every tab (<a class="xref near" href="#fig-volume"></a>).</li>
-        <li>Drag the slider <span class="c">1</span>. The number beside it <span class="c">2</span> runs from 0 (silent) to 100. When you release the slider, the board stores the new volume. The <span class="ui">Save</span> button is not used.</li>
+        <li>Drag the slider <span class="c">1</span>. The number beside it <span class="c">2</span> runs from 0 (silent) to 100.
+          <p class="result">When you release the slider, the board stores the new volume and plays a chime at it. The <span class="ui">Save</span> button is not used.</p>
+        </li>
         <li>To hear the chime again, tap <span class="ui">Test</span> <span class="c">3</span>.</li>
       </ol>
     </div>
@@ -1201,10 +1235,11 @@
       <tr><td><span class="ui wrap">Time: not set yet</span></td><td>The board does not have the time. The Clock screen shows <span class="led">--:--</span>.</td></tr>
       <tr><td><span class="ui">Software</span></td><td>The version of the board's software.</td></tr>
       <tr><td><span class="ui">Showing</span></td><td>The name of the screen on the panel now.</td></tr>
-      <tr><td><span class="ui wrap">Weather: 4 min old</span></td><td>The age of the newest data of that kind. The same form is used for <span class="ui">Alerts</span>, <span class="ui">Bands</span>, <span class="ui wrap">Space weather</span>, <span class="ui">POTA</span> and <span class="ui">DX</span>. Ages read <span class="ui wrap">just now</span>, then minutes, then hours.</td></tr>
+      <tr><td><span class="ui wrap">Weather: 4 min old</span></td><td>The age of the newest data of that kind. The same form is used for <span class="ui">Alerts</span>, <span class="ui">Bands</span>, <span class="ui wrap">Space weather</span>, <span class="ui">POTA</span> and <span class="ui">DX</span>. Ages read <span class="ui wrap">just now</span>, then minutes (<span class="ui wrap">4 min old</span>), hours (<span class="ui wrap">3 h old</span>) and days (<span class="ui wrap">2 days old</span>). A feed that is switched off in the settings is left out of the status line.</td></tr>
+      <tr><td><span class="ui wrap">POTA: 3 spots, 2 min old</span></td><td>For <span class="ui">POTA</span> and <span class="ui">DX</span>, the number of current spots comes before the age.</td></tr>
+      <tr><td><span class="ui wrap">no data yet</span></td><td>Nothing of that kind has arrived since the board started.</td></tr>
       <tr><td><span class="ui wrap">(source is late)</span></td><td>The relay reached the board, but the original source has not supplied new data to the relay on time.</td></tr>
       <tr><td><span class="ui wrap">no location set</span></td><td>The board has no grid square and no latitude and longitude. Weather and alerts are not requested.</td></tr>
-      <tr><td><span class="ui wrap">turned off</span></td><td>The feed is switched off in the settings.</td></tr>
       <tr><td><span class="ui wrap">no band or mode picked</span></td><td>Every band or every mode is turned off on the <span class="ui">Spots</span> tab, so no spots are requested.</td></tr>
       <tr><td><span class="ui wrap">no connection to the relay</span></td><td>The board could not reach the relay on its last attempt. It tries again within a minute.</td></tr>
       <tr><td><span class="ui wrap">relay answered</span> and a number</td><td>The relay replied with an error. The number identifies the error for the builder.</td></tr>
@@ -1288,7 +1323,7 @@
       <tr><td>Add contacts WSJT-X logs</td><td>On adds one to the total each time WSJT-X logs a contact. The same call sign on the same band within 2 minutes is counted once.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Your QSO total today</td><td>The starting total. The board adds WSJT-X contacts to it. Saving a new number here replaces the board's running total with that number. Restoring a backup file also sets it (see <a class="xref" href="#sec-task-backup"></a>).</td><td>0</td><td>0 to 999,999</td></tr>
       <tr><td>Confirmed so far (optional)</td><td>The confirmed count shown on view 2 of the Logbook total screen. The board does not change it.</td><td>0</td><td>0 to 999,999</td></tr>
-      <tr><td>Show the confirmed count</td><td>On gives the Logbook total screen its second view, with the confirmed count.</td><td>On</td><td>On, Off</td></tr>
+      <tr><td>Show the confirmed count</td><td>On gives the Logbook total screen its second view, with the confirmed count, when that count is above 0.</td><td>On</td><td>On, Off</td></tr>
       <tr><td>Next big goal</td><td>The Logbook total screen counts down to the next multiple of this number: with 10000, first to 10,000, then to 20,000. The Logbook milestone alert appears when a WSJT-X contact brings the total to a multiple of it, or past one.</td><td>10000</td><td>100 to 1,000,000</td></tr>
     </tbody>
   </table>
@@ -1407,10 +1442,10 @@
       <tr><td>Parks on the Air spots</td><td>Live</td><td>8</td><td>In rotation</td><td>2</td></tr>
       <tr><td>DX cluster spots</td><td>Live</td><td>8</td><td>In rotation</td><td>2</td></tr>
       <tr><td>Next net</td><td>Regular</td><td>8</td><td>In rotation</td><td>2</td></tr>
-      <tr><td>Next contest</td><td>Regular</td><td>8</td><td>Skipped</td><td>1</td></tr>
+      <tr><td>Next contest</td><td>Regular</td><td>8</td><td>Skipped</td><td>1 or 2</td></tr>
     </tbody>
   </table>
-  <p>The Clock has one view until the board has the time. Forecast has its second view only when the weather data includes the chance of precipitation. My station today has the views that have something to show. The position of an alert screen in the list has no effect on when it interrupts, and neither does the position of the three regular screens that interrupt. The power-on greeting plays at every start whether its switch is on or off; the switch adds it to the rotation as well. For the ON AIR screen, <span class="ui">Seconds</span> sets how fast its two views alternate, because the screen stays for the whole QSO. The My own messages screen is in the rotation only while the <span class="ui">Display</span> tab holds at least one message, and it stays until every message has been shown once, even when that is longer than its <span class="ui">Seconds</span>. The License anniversary screen is in the rotation only on an anniversary.</p>
+  <p>The Clock has one view until the board has the time. Logbook total has its second view only when a confirmed count above 0 is entered and shown. Next contest has a second view when the name of the contest needs two rows. Forecast has its second view only when the weather data includes the chance of precipitation. My station today has the views that have something to show. The position of an alert screen in the list has no effect on when it interrupts, and neither does the position of the three regular screens that interrupt. The power-on greeting plays when the board starts whether its switch is on or off. The switch adds it to the rotation as well. For the ON AIR screen, <span class="ui">Seconds</span> sets how fast its two views alternate, because the screen stays for the whole QSO. The My own messages screen is in the rotation only while the <span class="ui">Display</span> tab holds at least one message, and it stays until every message has been shown once, even when that is longer than its <span class="ui">Seconds</span>. The License anniversary screen is in the rotation only on an anniversary.</p>
   <p>To keep one screen on the panel without changing these settings, press the <b>BOOT</b> button twice quickly. See <a class="xref" href="#sec-task-pin"></a>.</p>
 
   <h2 id="sec-ref-display">Display tab</h2>
@@ -1492,19 +1527,19 @@
       <tr><td>Password for this page</td><td>When set, the board asks for it before it saves a change or carries out an action. The user name is <kbd>admin</kbd>. Viewing the page does not need the password. If you forget it, see <a class="xref" href="#sec-boot-hold"></a>. Turning the board off and on three times (<a class="xref short" href="#sec-power-cycle"></a>) clears the saved Wi-Fi network but keeps this password.</td><td>No password</td><td>Up to 32 characters</td></tr>
       <tr><td>Download backup</td><td>Saves the settings to a file named <kbd>shack-board-settings.json</kbd> on the phone or computer. The file also holds your QSO total, including the contacts WSJT-X added. The page password is not included.</td><td>—</td><td>—</td></tr>
       <tr><td>Restore from a backup file</td><td>Replaces the board's settings with those in a backup file, after you confirm. <span class="ui wrap">Your QSO total today</span> (<span class="ui">Logbook</span> tab) is set to the QSO total in the file.</td><td>—</td><td>—</td></tr>
-      <tr><td>Demo mode</td><td>A button that turns demo mode on or off. In demo mode the panel shows every screen in turn, 6 seconds each, with sample data in place of your own. It stays on until you tap the button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board.</td><td>Off</td><td>On, Off</td></tr>
+      <tr><td>Demo mode</td><td>A button that turns demo mode on or off. In demo mode the panel shows every screen in turn, with sample data in place of your own. Each screen stays for about 6 to 8 seconds; the power-on greeting and My own messages can stay longer. It stays on until you tap the button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board.</td><td>Off</td><td>On, Off</td></tr>
       <tr><td>Test pattern</td><td>A button that turns the test pattern on or off. The test pattern is a fixed picture for checking the panel: a green dot in the top-left corner and a blue one in the top-right, thin and thick line samples, small text, and color bars along the bottom. From the left the bars are red, green, blue, white, amber, yellow, teal and navy. It stays on until you tap the button again, use <span class="ui wrap">Show on board now</span> on the <span class="ui">Screens</span> tab, or restart the board.</td><td>Off</td><td>On, Off</td></tr>
       <tr><td>Restart the board</td><td>Restarts the board after you confirm. Settings are kept. The board returns to the rotation in about 30 seconds.</td><td>—</td><td>—</td></tr>
       <tr><td>Factory reset</td><td>Erases every setting, the logbook count, the page password and the saved Wi-Fi network, then restarts. See <a class="xref" href="#sec-task-reset"></a>. To change only the Wi-Fi network, see <a class="xref" href="#sec-task-wifi"></a>.</td><td>—</td><td>—</td></tr>
     </tbody>
   </table>
-  <p>The settings above the heading <span class="ui">Tools</span> take effect when you tap <span class="ui">Save</span>. The buttons under <span class="ui">Tools</span> act at once.</p>
+  <p>The settings on this tab, <span class="ui wrap">Software updates</span> and <span class="ui wrap">Password for this page</span>, take effect when you tap <span class="ui">Save</span>. <span class="ui wrap">Check for update now</span> and the buttons under <span class="ui">Tools</span> act at once.</p>
 </section>
 
 <!-- ====================================================================== 7 -->
 <section class="chapter ch7" id="ch-tasks" data-toc>
   <h1>Everyday tasks</h1>
-  <p class="lead">Each task in this chapter starts at the setup page, <kbd>http://w2mxl.local</kbd>, unless it says otherwise. If a page password is set, the browser asks for the user name <kbd>admin</kbd> and the password when you first save.</p>
+  <p class="lead">Each task in this chapter starts at the setup page, <kbd>http://w2mxl.local</kbd>, unless it says otherwise. If a page password is set, the browser asks for the user name <kbd>admin</kbd> and the password the first time you save a change or use a control that acts on the board.</p>
 
   <h2 id="sec-task-screens">Choose the screens, their order and their time</h2>
   <ol class="steps">
@@ -1760,6 +1795,7 @@
 <section class="chapter ch8" id="ch-trouble" data-toc>
   <h1>Troubleshooting</h1>
   <p class="lead">Find the section that matches what you see, then work through its checks in order. Stop at the first check that corrects the problem.</p>
+  <p id="self-recovery">The board corrects some faults by itself. It restarts if its requests for data have all failed for 15 minutes while the Wi-Fi connection is up, or if its memory has been low for 10 minutes. It makes each of these restarts at most once an hour. Such a restart shows no greeting. It keeps every setting and the logbook count, but it releases a pinned screen and clears the list of stations heard. For restarts of the display alone, see <a class="xref" href="#sec-t-dark"></a>.</p>
 
   <h2 id="sec-t-dark">The panel stays dark</h2>
   <p>In rare cases the panel goes dark while the rest of the board keeps running. The board corrects this by itself. Once a second it checks its display hardware, and it restarts that hardware when two checks in a row fail. It also restarts the display hardware every 5 minutes, whether or not a check has failed. Each restart leaves the panel dark for a few hundredths of a second at most, which is not visible, and the rotation continues. If the panel stays dark, use the steps below.</p>
@@ -1862,7 +1898,7 @@
   <h2 id="sec-t-password">The setup page asks for a password you do not have</h2>
   <ol class="steps">
     <li>Enter the user name <kbd>admin</kbd> in small letters. The password is the page password set on the <span class="ui">System</span> tab. Capital and small letters are different.</li>
-    <li>If the page shows <span class="ui wrap">This board has a page password, and the board did not accept this change.</span>, close the browser tab, open the board's address again, and sign in when the browser asks (user name <kbd>admin</kbd>). The browser asks only when a change is saved, so make the change again and tap <span class="ui">Save</span>. Changes typed before the tab was closed are not kept.</li>
+    <li>If the page shows <span class="ui wrap">This board has a page password, and the board did not accept this change.</span>, close the browser tab, open the board's address again, and sign in when the browser asks (user name <kbd>admin</kbd>). The browser asks only when you save a change or use a control that acts on the board, so make the change again and tap <span class="ui">Save</span>. Changes typed before the tab was closed are not kept.</li>
     <li>If the password is lost, follow <a class="xref" href="#sec-boot-hold"></a>. That procedure removes the page password and the saved Wi-Fi network, and keeps the other settings.</li>
   </ol>
 
@@ -1880,7 +1916,7 @@
   </table>
 
   <h2 id="sec-t-missing">A screen does not appear</h2>
-  <p>Open the <span class="ui">Screens</span> tab and find the screen's card. If the switch reads <span class="ui">Skipped</span>, tap it, then tap <span class="ui">Save</span>. If the card reads <span class="ui wrap">No fresh data right now, so it is skipped</span>, find the screen in <a class="xref near" href="#tab-t-missing"></a>.</p>
+  <p>Open the <span class="ui">Screens</span> tab and find the screen's card. If the switch reads <span class="ui">Skipped</span>, tap it, then tap <span class="ui">Save</span>. If the card reads <span class="ui wrap">No fresh data right now, so it is skipped</span>, find the screen in <a class="xref near" href="#tab-t-missing"></a>. If you tap <span class="ui wrap">Show on board now</span> for such a screen, the panel shows one of the messages in <a class="xref" href="#tab-empty"></a>.</p>
   <table class="trouble" id="tab-t-missing">
     <caption><span class="tabnum"></span> Why a screen is out of the rotation</caption>
     <thead><tr><th>Screen</th><th>Cause</th><th>What to do</th></tr></thead>
@@ -1889,11 +1925,11 @@
       <tr><td>Sun and moon, Night sky</td><td>No location is set, or the clock is not set.</td><td>Enter a grid square on the <span class="ui">Station</span> tab. For the clock, see <a class="xref" href="#sec-t-time"></a>.</td></tr>
       <tr><td>Severe weather alert</td><td>No notice of the kinds chosen under <span class="ui wrap">Weather notices to show</span> is in force for the location, the location is outside the United States, or <span class="ui wrap">Severe weather alerts</span> is off.</td><td>None, unless the switch on the <span class="ui">Location</span> tab is off and you want alerts, or <span class="ui wrap">Weather notices to show</span> is set to a narrower choice than you want.</td></tr>
       <tr><td>Parks on the Air spots, DX cluster spots</td><td>The feed is off (both are off as supplied), no band or no mode is chosen, or there is no current spot on the chosen bands and modes.</td><td>Check the <span class="ui">Spots</span> tab: both switches, <span class="ui wrap">Bands to show</span> and <span class="ui wrap">Modes to show</span>.</td></tr>
-      <tr><td>FT8 decodes, ON AIR, Calling you, QSO logged</td><td>The board does not hear WSJT-X, or <span class="ui wrap">Show WSJT-X on the board</span> is off. The FT8 decodes screen also stays out when no station has called CQ or called you in the last 90 seconds. Calling you stays out while WSJT-X is transmitting and for 3 minutes after it last transmitted.</td><td>Follow <a class="xref" href="#sec-t-wsjtx"></a>.</td></tr>
+      <tr><td>FT8 decodes, ON AIR, Calling you, QSO logged</td><td>The board does not hear WSJT-X, or <span class="ui wrap">Show WSJT-X on the board</span> is off. The FT8 decodes screen also stays out when, in the last 90 seconds, no station has called CQ or called you and none on a watch list has been decoded. With <span class="ui wrap">Small-print decodes</span> on, any decode is enough. Calling you stays out while WSJT-X is transmitting and for 3 minutes after it last transmitted.</td><td>Follow <a class="xref" href="#sec-t-wsjtx"></a>.</td></tr>
       <tr><td>Next net, Net starting soon</td><td>No net is saved.</td><td>Follow <a class="xref" href="#sec-nets"></a>, and tap the <span class="ui">Save</span> button at the foot of the <span class="ui">Nets</span> tab, below <span class="ui">Contests</span>.</td></tr>
       <tr><td>Next contest</td><td>The screen is <span class="ui">Skipped</span> as supplied. When it is in the rotation, it shows only within 30 days of a contest.</td><td>Turn the screen on at the <span class="ui">Screens</span> tab.</td></tr>
       <tr><td>Logbook total</td><td>The total is 0.</td><td>Follow <a class="xref" href="#sec-logbook"></a>.</td></tr>
-      <tr><td>My station today</td><td>The board does not hear WSJT-X, no contact has been logged since midnight, and no station has been heard on the current band in the last 15 minutes.</td><td>Follow <a class="xref" href="#sec-t-wsjtx"></a>.</td></tr>
+      <tr><td>My station today</td><td><span class="ui wrap">Show WSJT-X on the board</span> is off, or no contact has been logged since midnight and no station has been heard on the current band in the last 15 minutes.</td><td>Follow <a class="xref" href="#sec-t-wsjtx"></a>.</td></tr>
       <tr><td>My own messages</td><td>No message is entered on the <span class="ui">Display</span> tab.</td><td>Follow <a class="xref" href="#sec-task-messages"></a>.</td></tr>
       <tr><td>License anniversary</td><td>The screen is shown only on an anniversary of the date under <span class="ui wrap">Licensed since</span>, when the number of years is a multiple of 5 and at least 50.</td><td>Check <span class="ui wrap">Licensed since</span> on the <span class="ui">Station</span> tab. See <a class="xref" href="#scr-anniv"></a>.</td></tr>
       <tr><td>Any screen that uses internet data</td><td>The status line shows <span class="ui wrap">no connection to the relay</span>, <span class="ui wrap">relay answered</span> with a number, or an age beyond the limit in <a class="xref" href="#tab-fresh"></a>.</td><td>Check that the home internet connection works. The board retries within a minute. If one feed stays old for more than a day while the others are current, contact the builder.</td></tr>
@@ -1949,7 +1985,7 @@
       <tr><td>Severe weather alert</td><td>It interrupts once for each new notice, or one raised to a higher severity, and then appears in the rotation while a notice is in effect. Advisories and statements join the rotation without interrupting.</td><td>To stop all weather notices, turn <span class="ui wrap">Severe weather alerts</span> off on the <span class="ui">Location</span> tab. To show fewer, set <span class="ui wrap">Weather notices to show</span> to <span class="ui wrap">Warnings only</span> or <span class="ui wrap">Warnings and watches</span>. To keep the screen and stop the sound, turn off <span class="ui wrap">Chime for severe weather</span> on the <span class="ui">Alerts</span> tab. Only warnings sound a chime.</td></tr>
       <tr><td>Space weather alert</td><td>The Kp index or the X-ray flux is at or above the level set. The screen interrupts once, and again for a higher whole Kp number or a higher flare class, then appears in the rotation while the level is reached.</td><td>Raise <span class="ui wrap">Geomagnetic storm alert at Kp</span> or <span class="ui wrap">Solar flare alert at class</span> on the <span class="ui">Alerts</span> tab.</td></tr>
       <tr><td>Watched DX or POTA</td><td>A watch-list entry matches many spots. A short prefix such as K matches every call sign that begins with it.</td><td>Remove or lengthen the entry on the <span class="ui">Spots</span> tab or under <span class="ui wrap">Stations to watch</span> on the <span class="ui">WSJT-X</span> tab.</td></tr>
-      <tr><td>Net starting soon</td><td>It returns once in each pass through the rotation during the warning time.</td><td>Reduce <span class="ui wrap">Warn me before a net (minutes)</span> on the <span class="ui">Nets</span> tab.</td></tr>
+      <tr><td>Net starting soon</td><td>It shows once for each net on the list, when the warning time begins. The Next net screen then appears in the rotation.</td><td>Remove nets that are no longer needed, or set <span class="ui wrap">Warn me before a net (minutes)</span> to 0, on the <span class="ui">Nets</span> tab.</td></tr>
     </tbody>
   </table>
   <p>Any alert screen can be turned off completely by setting it to <span class="ui">Skipped</span> on the <span class="ui">Screens</span> tab.</p>
@@ -1984,6 +2020,7 @@
     <tr><td>Power</td><td>5 V DC through the USB-C port marked POWER. The panel is rated at 2.5 A (12 W) maximum. Use a supply rated 3 A or more.</td></tr>
     <tr><td>Brightness</td><td>Limited by the software to 90 on a scale of 255, about 35% of the panel's maximum</td></tr>
     <tr><td>Display supervision</td><td>The board checks its display hardware once a second and restarts it after two failed checks in a row, at most once a minute. It also restarts the display hardware every 5 minutes. The panel is dark for a few hundredths of a second at most during a restart. The board does not make these restarts while it installs new software or while it is in safe mode.</td></tr>
+    <tr><td>Automatic restart</td><td>The board restarts itself after 15 minutes without Wi-Fi, after 15 minutes in which every request for data has failed while Wi-Fi is connected, and after 10 minutes of low memory. The last two occur at most once an hour each.</td></tr>
     <tr><td>Wi-Fi</td><td>2.4 GHz, 802.11 b/g/n. 5 GHz is not supported.</td></tr>
     <tr><td>Setup network</td><td>Name W2MXL-BOARD, no password, address <kbd>http://192.168.4.1</kbd>. Active while the board has no home network, and while Wi-Fi setup is open for a saved network that has never connected.</td></tr>
     <tr><td>Setup page</td><td><kbd>http://w2mxl.local</kbd>, or the board's numeric address. Unencrypted HTTP on the home network.</td></tr>
@@ -2026,7 +2063,7 @@
     </tbody>
   </table>
   <p>The board does not send the following to the relay or to any other service: your call sign, your QSO total and confirmed count, anything received from WSJT-X (decodes and logged contacts), the page password, or the Wi-Fi password.</p>
-  <p>On the home network, the setup page and the page password travel without encryption. Anyone on the home network can view the setup page. A page password is needed to change settings, when one is set.</p>
+  <p>On the home network, the setup page and the page password travel without encryption. Anyone on the home network can view the setup page. When a page password is set, it is needed to change settings and to use the controls that act on the board.</p>
 
   <h2 id="sec-later">Coming later</h2>
   <p>The features below are planned and are not in the software this manual describes.</p>
@@ -2053,7 +2090,7 @@
     <dt>Home network</dt><dd>Your own Wi-Fi network, which the board joins.</dd>
     <dt>In rotation</dt><dd>The state of a screen that the board is allowed to show. The opposite is Skipped.</dd>
     <dt>Live screen</dt><dd>A screen that joins the rotation only while it has current data, such as FT8 decodes.</dd>
-    <dt>Page password</dt><dd>An optional password that the setup page requires before it saves a change. The user name is <kbd>admin</kbd>.</dd>
+    <dt>Page password</dt><dd>An optional password that the setup page requires before it saves a change or carries out an action. The user name is <kbd>admin</kbd>.</dd>
     <dt>Panel</dt><dd>The 64 × 32 LED face of the board.</dd>
     <dt>Pinned screen</dt><dd>A screen kept on the panel for up to 1 hour after the BOOT button is pressed twice quickly.</dd>
     <dt>Regular screen</dt><dd>A screen that is in the rotation whenever it has data, such as the Clock. Severe weather alert, Space weather alert and License anniversary also interrupt the rotation once when there is something new.</dd>
