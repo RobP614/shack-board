@@ -7,9 +7,10 @@
   margin: 0.85in 0.85in 0.8in 0.85in;
   @top-left { content: "W2MXL Shack Board  ·  User Manual"; font: 9pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #333; vertical-align: bottom; padding-bottom: 0.18in; }
   @top-right { font: 9pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #333; vertical-align: bottom; padding-bottom: 0.18in; }
+  @bottom-left { content: "SB-OM-001  Rev. A"; font: 9pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #333; vertical-align: top; padding-top: 0.2in; }
   @bottom-center { content: counter(page); font: 10.5pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #000; vertical-align: top; padding-top: 0.2in; }
 }
-@page cover { margin: 0.85in; @top-left { content: none; } @top-right { content: none; } @bottom-center { content: none; } }
+@page cover { margin: 0.85in; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } }
 @page front { @top-right { content: "Contents"; } }
 @page about { @top-right { content: "About this manual"; } }
 @page ch1 { @top-right { content: "1  What the board does"; } }
@@ -21,16 +22,21 @@
 @page ch7 { @top-right { content: "7  Everyday tasks"; } }
 @page ch8 { @top-right { content: "8  Troubleshooting"; } }
 @page ch9 { @top-right { content: "9  Technical information"; } }
-@page later { @top-right { content: "Coming later"; } }
+@page index { @top-right { content: "Index"; } }
+@page pub { @top-right { content: "Publication data"; } }
+@page warranty { @top-right { content: "Warranty and support"; } }
+@page comments { @top-right { content: "Reader comments"; } }
+@page blank { @top-right { content: none; } }
 @page gloss { @top-right { content: "Glossary"; } }
-@page card { margin: 0.6in 0.6in 0.6in 0.6in; @top-left { content: none; } @top-right { content: none; } @bottom-center { content: none; } }
+@page card { margin: 0.45in 0.85in 0.45in 0.85in; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } }
 
 .cover { page: cover; }
 .front { page: front; }
 .about { page: about; }
 .ch1 { page: ch1; } .ch2 { page: ch2; } .ch3 { page: ch3; } .ch4 { page: ch4; } .ch5 { page: ch5; }
 .ch6 { page: ch6; } .ch7 { page: ch7; } .ch8 { page: ch8; } .ch9 { page: ch9; }
-.later { page: later; } .gloss { page: gloss; } .card { page: card; }
+.index { page: index; } .pub { page: pub; } .warranty { page: warranty; } .comments { page: comments; } .blank { page: blank; }
+.gloss { page: gloss; } .card { page: card; }
 
 :root { --ink: #000; --soft: #333; --rule: #999; --tint: #f1f1ee; --accent: #8a4b00; }
 * { box-sizing: border-box; }
@@ -57,9 +63,14 @@ h2 .num { display: inline-block; min-width: 0.5in; }
 h3 { font-size: 12.5pt; line-height: 1.25; margin: 0.2in 0 0.05in; font-weight: 700; break-after: avoid; }
 h4 { font-size: 11pt; margin: 0.14in 0 0.03in; font-weight: 700; break-after: avoid; }
 p { margin: 0 0 0.09in; }
-section.chapter, section.front, section.about, section.later, section.gloss, section.card { break-before: page; }
+section.chapter, section.front, section.about, section.gloss, section.index, section.pub, section.warranty, section.comments, section.blank, section.card { break-before: page; }
 .pb { break-before: page; } h2.pb { margin-top: 0; }                 /* start a new page here (set by hand where a heading or a table header was left alone at the foot of a page) */
 table.keep { break-inside: avoid; }         /* a short table stays on one page */
+/* a sentence that introduces a list, table, figure or procedure stays with it; a table title stays with its table */
+p:has(+ ul), p:has(+ ol), p:has(+ table), p:has(+ figure), p:has(+ .scr), p:has(+ .with-fig), p:has(+ .panel-row) { break-after: avoid; }
+caption, thead { break-after: avoid; }
+.with-fig { break-inside: avoid; } .with-fig.narrow { break-inside: auto; }
+tbody > tr:first-child { break-after: avoid; }
 .nb { white-space: nowrap; }                /* a callout number and the punctuation after it */
 .lead { font-size: 12.5pt; line-height: 1.4; margin-bottom: 0.14in; }
 
@@ -97,8 +108,10 @@ ul.check li::before { content: ""; position: absolute; left: 0; top: 0.035in; wi
 /* ---------- notes ---------- */
 .note { font-size: 10.5pt; line-height: 1.38; border-left: 5pt solid #000; background: var(--tint); padding: 0.08in 0.13in; margin: 0.11in 0 0.15in; break-inside: avoid; }
 .note p:last-child { margin-bottom: 0; }
-.note .kicker, .kicker { font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 9.5pt; }
-.note.caution { border-left-style: double; border-left-width: 7pt; }
+.note .kicker, .kicker { font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 9.5pt; margin-right: 0.08in; }
+.note.caution { border: 1.2pt solid #000; border-left: 8pt double #000; }
+.note.warning { border: 2.2pt solid #000; background: #fff; }
+#notices ~ .note { margin: 0.05in 0 0.07in; padding: 0.05in 0.13in; }
 .fill { display: inline-block; min-width: 2.3in; border-bottom: 0.8pt solid #000; height: 1.05em; vertical-align: baseline; }
 
 /* ---------- figures ---------- */
@@ -137,8 +150,11 @@ ol.legend > li::before {
 .panel-row.big .cap { width: 2.1in; }
 
 /* one screen in the field guide: pictures left, what you are seeing right */
-.scr { display: grid; grid-template-columns: 3.1in 1fr; column-gap: 0.22in; align-items: start; padding: 0.13in 0 0.11in; border-top: 0.8pt solid var(--rule); break-inside: avoid; }
+.scr { display: grid; grid-template-columns: 1.7in 1fr; column-gap: 0.22in; align-items: start; padding: 0.13in 0 0.11in; border-top: 0.8pt solid var(--rule); break-inside: avoid; }
+.scr .panel-row { flex-direction: column; flex-wrap: nowrap; }
+.scr .panel-row img, .scr .panel-row .cap { width: 1.7in; }
 .scr h3 { margin-top: 0; }
+.scr p + h3 { margin-top: 0.12in; }
 .scr p { margin-bottom: 0.06in; font-size: 10.8pt; line-height: 1.38; }
 .scr .when { font: 9.5pt/1.3 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #000; margin-top: 0.05in; }
 .scr .when b { font-weight: 700; }
@@ -153,12 +169,16 @@ td:last-child, th:last-child { padding-right: 0; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
 td .ui, th .ui { white-space: normal; }
-table.ref td:first-child { width: 1.6in; font-weight: 700; }
-table.ref td:nth-child(3) { width: 1.05in; }
-table.ref td:nth-child(4) { width: 1.45in; }
-table.trouble td:first-child { width: 1.75in; font-weight: 700; }
-table.trouble td:nth-child(2) { width: 1.9in; }
+table.ref td:first-child { width: 1.4in; font-weight: 700; }
+table.ref td:nth-child(3) { width: 0.95in; }
+table.ref td:nth-child(4) { width: 1.25in; }
+table.trouble td:first-child { width: 1.6in; font-weight: 700; }
+table.trouble td:nth-child(2) { width: 2.5in; }
 table.plain td:first-child { font-weight: 700; white-space: nowrap; padding-right: 0.15in; }
+table.grid th, table.grid td { border: 0.6pt solid #000; padding: 0.045in 0.07in; }
+table.form td { height: 0.4in; }
+.rule { border-bottom: 0.6pt solid var(--rule); height: 0.36in; }
+.blankpage { padding-top: 4in; text-align: center; }
 td ul { margin: 0; padding-left: 0.16in; }
 td p { margin: 0 0 0.04in; }
 td p:last-child { margin-bottom: 0; }
@@ -174,10 +194,10 @@ td p:last-child { margin-bottom: 0; }
 .cover .foot { margin-top: auto; font: 10.5pt/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; border-top: 1pt solid #000; padding-top: 0.1in; display: flex; justify-content: space-between; }
 
 /* ---------- contents ---------- */
-nav#toc { font-size: 11pt; }
+nav#toc { font-size: 10.5pt; }
 nav#toc .t1, nav#toc .t2 { display: flex; align-items: baseline; }
-nav#toc .t1 { font-weight: 700; margin-top: 0.1in; font-size: 11.5pt; }
-nav#toc .t2 { padding-left: 0.5in; font-size: 10.5pt; line-height: 1.36; }
+nav#toc .t1 { font-weight: 700; margin-top: 0.065in; font-size: 11pt; }
+nav#toc .t2 { padding-left: 0.5in; font-size: 10pt; line-height: 1.3; }
 nav#toc .n { display: inline-block; min-width: 0.5in; }
 nav#toc .t2 .n { min-width: 0.42in; }
 nav#toc .dots { flex: 1; border-bottom: 0.8pt dotted #555; margin: 0 0.07in; transform: translateY(-0.04in); }
@@ -188,13 +208,18 @@ dl.gloss { margin: 0; }
 dl.gloss dt { font: 700 11pt "Helvetica Neue", Helvetica, Arial, sans-serif; margin-top: 0.1in; break-after: avoid; }
 dl.gloss dd { margin: 0.01in 0 0 0; break-inside: avoid; }
 .cols2 { columns: 2; column-gap: 0.35in; }
+.index .ix, .index .ix2 { margin: 0; font: 9pt/1.32 "Helvetica Neue", Helvetica, Arial, sans-serif; padding-left: 0.3in; text-indent: -0.3in; }
+.index .ix2 { padding-left: 0.45in; }
+.index .cols2 { columns: 3; column-gap: 0.25in; }
+.nb { white-space: nowrap; }
+.index .ix:has(+ .ix2) { break-after: avoid; }
 
 /* ---------- quick reference card ---------- */
-.card { font-size: 9.6pt; line-height: 1.3; }
+.card { font-size: 9.2pt; line-height: 1.27; }
 .card h1 { font-size: 19pt; margin-bottom: 0.1in; padding-bottom: 0.06in; }
-.card h3 { font-size: 10.5pt; margin: 0.11in 0 0.03in; border-bottom: 1pt solid #000; padding-bottom: 0.02in; }
+.card h3 { font-size: 10.5pt; margin: 0.09in 0 0.03in; border-bottom: 1pt solid #000; padding-bottom: 0.02in; }
 .card .grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.3in; }
-.card table { font-size: 8.9pt; margin: 0.03in 0 0.04in; line-height: 1.25; }
+.card table { font-size: 8.7pt; margin: 0.03in 0 0.03in; line-height: 1.22; }
 .card td, .card th { padding: 0.022in 0.05in 0.022in 0; }
 .card td:first-child { font-weight: 700; white-space: nowrap; }
 .card table.w1 td:first-child, .card table.w1 th:first-child { white-space: normal; width: var(--w1); }

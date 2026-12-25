@@ -2,6 +2,9 @@
 // Sample data only. The demo's own defaults (Wi-Fi "HomeNetwork", address 192.168.1.57) are made up; the values
 // below match the board pictures elsewhere in the manual (the firmware's demo data).
 
+// The software version the manual applies to (cover and About this manual), shown in the status line of the pictures.
+const SOFTWARE = '0.2.5';
+
 // Settings as they are after the first-time setup chapter.
 export const SAMPLE = {
   station: { grid: 'FN20' },
@@ -16,13 +19,13 @@ const NO_NET = { ...SAMPLE, nets: { list: [] } };
 
 // /api/status as it looks on a board that has just joined Wi-Fi and has no location and no WSJT-X yet.
 const FRESH = `function (d) {
-  d.screen = 'clock';
+  d.screen = 'clock'; d.fw = '${SOFTWARE}';
   d.wsjtx.active = false; d.wsjtx.lastPacketAgeS = null; d.wsjtx.lastDecodeAgeS = null;
   d.feeds.bands.ageS = 50; d.feeds.space.ageS = 50; d.feeds.pota.ageS = 20; d.feeds.dx.ageS = 20;
 }`;
 // A board in everyday use: every feed fresh, WSJT-X running on 20 m FT8, not transmitting.
 const RUNNING = `function (d) {
-  d.screen = 'clock';
+  d.screen = 'clock'; d.fw = '${SOFTWARE}';
   d.feeds.wx.ageS = 240; d.feeds.alerts.ageS = 60; d.feeds.bands.ageS = 1500; d.feeds.space.ageS = 420;
   d.feeds.pota.ageS = 20; d.feeds.dx.ageS = 20;
   d.wsjtx.transmitting = false; d.wsjtx.onAir = false; d.wsjtx.lastDecodeAgeS = 8;

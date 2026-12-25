@@ -18,9 +18,43 @@
     <div class="herocap">The Clock screen, drawn here as the panel shows it: one dot for each of its 2,048 LEDs.</div>
   </div>
   <div class="foot">
-    <span>Software version 0.2.5 &nbsp;·&nbsp; December 2026</span>
-    <span>Prepared for W2MXL</span>
+    <span>Publication SB-OM-001<br>Revision A, December 2026</span>
+    <span>Software version 0.2.5<br>Prepared for W2MXL</span>
   </div>
+</section>
+
+<!-- ====================================================================== PUBLICATION DATA -->
+<section class="pub" id="publication">
+  <h1>Publication data</h1>
+  <h3>Identification</h3>
+  <table class="plain">
+    <tr><td>Title</td><td>W2MXL Shack Board: User Manual</td></tr>
+    <tr><td>Publication number</td><td>SB-OM-001</td></tr>
+    <tr><td>Revision</td><td>A</td></tr>
+    <tr><td>Date of issue</td><td>December 25, 2026</td></tr>
+    <tr><td>Equipment</td><td>W2MXL Shack Board, 64 × 32 LED desk display</td></tr>
+    <tr><td>Software version</td><td>0.2.5</td></tr>
+    <tr><td>Prepared for</td><td>W2MXL</td></tr>
+    <tr><td>Prepared by</td><td>The builder</td></tr>
+  </table>
+
+  <h3>Record of revisions</h3>
+  <table class="grid" id="tab-revisions">
+    <thead><tr><th style="width:0.8in">Revision</th><th style="width:1.45in">Date</th><th style="width:0.85in">Software</th><th style="width:1.2in">Pages affected</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td>A</td><td>December 25, 2026</td><td>0.2.5</td><td>All</td><td>First issue.</td></tr>
+      <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+  <p>Revision A supersedes all earlier issues of this manual. There are no earlier issues.</p>
+
+  <h3>Distribution</h3>
+  <p>Distribution of the printed manual is limited to one copy, issued to W2MXL.</p>
+
+  <h3>Changes to the equipment</h3>
+  <p>The board installs new software by itself, as described in <a class="xref" href="#sec-ref-system"></a>. After an update, the board can differ from this manual in detail. The version in use is shown beside <span class="ui">Software</span> in the status line of the setup page.</p>
 </section>
 
 <!-- ====================================================================== CONTENTS -->
@@ -33,7 +67,7 @@
 <section class="about" id="about" data-toc data-title="About this manual">
   <h1>About this manual</h1>
   <p class="lead">This manual describes the W2MXL Shack Board, a 64 × 32 LED display for the operating desk, and the web page used to set it up. The board serves that page itself. No app and no account are needed. The manual applies to software version 0.2.5, issued in December 2026. The version in use is shown in the status line at the top of the setup page.</p>
-  <p>Chapter 1 introduces the board. Chapters 2 and 3 cover installation and setup, in order. Chapters 4 and 5 explain every screen and alert. Chapter 6 lists every setting. Chapter 7 gives the procedures for routine changes, and chapter 8 covers troubleshooting. Chapter 9 gives the specifications, the data sources and the privacy information. The last page is a quick reference card that can be used by itself at the desk.</p>
+  <p>Chapter 1 introduces the board. Chapters 2 and 3 cover installation and setup, in order. Chapters 4 and 5 explain every screen and alert. Chapter 6 lists every setting. Chapter 7 gives the procedures for routine changes, and chapter 8 covers troubleshooting. Chapter 9 gives the specifications, the data sources and the privacy information. An index and a reader comment page are near the back. The last page is a quick reference card that can be used by itself at the desk.</p>
 
   <h3>Words used in this manual</h3>
   <table class="plain">
@@ -99,7 +133,7 @@
   </table>
   <p>Every regular and live screen is described in <a class="xref" href="#ch-reading"></a>. The alerts and chimes are described in <a class="xref" href="#ch-alerts"></a>.</p>
 
-  <h2 id="sec-needs">What the board needs</h2>
+  <h2 id="sec-needs" class="pb">What the board needs</h2>
   <ul>
     <li><b>Power.</b> The board runs whenever it is plugged in. It has no power switch.</li>
     <li><b>Your home Wi-Fi, with internet.</b> The board fetches weather, band conditions and spots every few minutes, and sets its clock from the internet.</li>
@@ -130,13 +164,13 @@
   <h2 id="sec-parts">The parts of the board</h2>
   <p><a class="xref cap near" href="#fig-hardware"></a> shows the back of the board. The numbers in the list after it match the numbers in the figure.</p>
   <figure id="fig-hardware" class="center">
-    <svg viewBox="0 0 680 318" width="6.5in" role="img" aria-label="Back of the board">
+    <svg viewBox="0 0 680 318" width="5.7in" role="img" aria-label="Back of the board">
       <defs>
         <marker id="hw-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#111"/></marker>
       </defs>
       <style>
-        .s { font: 12px "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #000; }
-        .silk { font: 700 11px "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #000; }
+        .s { font: 13px "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #000; }
+        .silk { font: 700 12px "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #000; }
         .ld { stroke: #111; stroke-width: 1.4; fill: none; marker-end: url(#hw-arrow); }
         .bn { font: 700 12px "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #fff; text-anchor: middle; }
       </style>
@@ -191,16 +225,17 @@
     <li><b>Controller.</b> The board's computer. It plugs onto the panel's data connector.</li>
     <li><b>POWER port</b> (USB-C). Connect the power supply to this port only.</li>
     <li><b>USB port</b> (USB-C). For the builder's use. Leave it empty.</li>
-    <li><b>BOOT button.</b> One press shows the setup page address. Two quick presses keep the current screen on the panel for up to 1 hour (<a class="xref" href="#sec-task-pin"></a>). A hold of 5 seconds clears the Wi-Fi network and page password (<a class="xref" href="#sec-boot-hold"></a>).</li>
+    <li><b>BOOT button.</b> One press shows the setup page address. Two quick presses keep the current screen on the panel for up to 1 hour. A hold of 5 seconds clears the Wi-Fi network and page password.</li>
     <li><b>RESET button.</b> One press restarts the board. Your settings are kept.</li>
     <li><b>Speaker</b>, on its own short lead. It plays the chimes.</li>
     <li><b>Power lead</b> from the controller to the panel.</li>
   </ol>
+  <p>The <b>BOOT</b> button is used in <a class="xref" href="#sec-task-pin"></a>, and in <a class="xref" href="#sec-boot-hold"></a>.</p>
 
   <h2 id="sec-place">Where to place the board</h2>
   <p>Choose a position that meets these conditions:</p>
   <ul>
-    <li><b>Two to three feet from your eyes</b> (60 to 100 cm), facing your chair. The lettering is sized for that distance.</li>
+    <li><b>Two to three feet from your eyes</b> (60 to 100 cm), facing your chair.</li>
     <li><b>Within good range of your Wi-Fi.</b> The setup page reports the signal as strong, good or weak. See <a class="xref" href="#sec-tour"></a>.</li>
     <li><b>Out of direct sunlight</b>, which reduces the contrast of the panel.</li>
     <li><b>With the back clear,</b> so that the speaker is not muffled and you can reach the two buttons.</li>
@@ -208,15 +243,14 @@
 
   <h2 id="sec-wifi-req">Wi-Fi requirements</h2>
   <ul>
-    <li><b>2.4 GHz.</b> The board's radio does not work on 5 GHz. Most home routers offer both bands under one network name. The board can join such a network. A network that is 5 GHz only does not appear in the board's list. If the board is given such a network, it cannot join it, and Wi-Fi setup reopens after 2 minutes (<a class="xref" href="#sec-t-portal"></a>).</li>
+    <li><b>2.4 GHz.</b> The board's radio does not work on 5 GHz. Most home routers offer both bands under one network name. The board can join such a network. A network that is 5 GHz only does not appear in the board's list.</li>
     <li><b>A network name and a password.</b> The board cannot join a network that makes you sign in on a web page or asks for a user name, as hotel and office networks do.</li>
-    <li><b>The same network as your phone and the shack computer.</b> A guest network usually prevents devices from communicating with each other. On a guest network the board would still show weather and spots, but you could not open the setup page and WSJT-X could not reach the board.</li>
+    <li><b>The same network as your phone and the shack computer.</b> A guest network usually prevents devices from communicating with each other, so the setup page would not open and WSJT-X could not reach the board.</li>
   </ul>
 
   <h2 id="sec-power">Power</h2>
-  <p>Plug the power supply into the port marked <b>POWER</b>. The port marked <b>USB</b> does not power the panel.</p>
-  <p>The board starts when you plug it in and stops when you unplug it. You can unplug it at any time, with one exception: while the panel shows <span class="led">UPDATING</span>, leave it plugged in until that screen goes away. See <a class="xref" href="#sec-system-screens"></a>.</p>
-  <p>The panel draws 12 watts at most, and less than that at the brightness the board uses.</p>
+  <p>Plug the power supply into the port marked <b>POWER</b>. The <b>USB</b> port does not power the panel.</p>
+  <p>The board starts when you plug it in and stops when you unplug it. You can unplug it at any time except while the panel shows <span class="led">UPDATING</span> (<a class="xref" href="#sec-system-screens"></a>).</p>
 </section>
 
 <!-- ====================================================================== 3 -->
@@ -332,7 +366,7 @@
   <p>This section is needed once. The board keeps the network name and password when it is unplugged. If you change the router or the Wi-Fi password, follow <a class="xref" href="#sec-task-wifi"></a>.</p>
 
   <!-- ............................................................ 3.3 -->
-  <h2 id="sec-open-page">Open the setup page</h2>
+  <h2 id="sec-open-page" class="pb">Open the setup page</h2>
   <div class="prereq">
     <h4>Before you begin</h4>
     <p>The board shows the Clock screen. Your phone or computer is on the same home network as the board, not on a guest network and not on cellular data.</p>
@@ -471,7 +505,7 @@
   </div>
 
   <!-- ............................................................ 3.7 -->
-  <h2 id="sec-location">Set your location</h2>
+  <h2 id="sec-location" class="pb">Set your location</h2>
   <p>With nothing entered on the <span class="ui">Location</span> tab, the board uses the middle of your grid square. For a 6-character grid square that point is within about 3 miles of you, and you can skip steps 2 and 3. A 4-character grid square is about 70 miles tall and 100 miles wide, so its center can be 60 miles from you, in an area with different weather. The board requests National Weather Service alerts for that exact point, so with a 4-character grid square it can show alerts for another area and omit alerts for yours.</p>
   <div class="with-fig">
     <div>
@@ -622,7 +656,7 @@
   </div>
 
   <!-- ............................................................ 3.10 -->
-  <h2 id="sec-spots">Choose spots and watch lists</h2>
+  <h2 id="sec-spots" class="pb">Choose spots and watch lists</h2>
   <p>As supplied, POTA and DX cluster spots are off. On the <span class="ui">Spots</span> tab you turn them on, limit them to the bands and modes you use, and list the parks and countries that should raise an alert. The call signs to watch for are entered on the <span class="ui">WSJT-X</span> tab (<a class="xref near" href="#sec-watch-calls"></a>).</p>
   <div class="with-fig">
     <div>
@@ -729,7 +763,7 @@
     <li><b>If every screen is skipped,</b> the board shows the Clock.</li>
   </ul>
 
-  <table id="tab-fresh">
+  <table id="tab-fresh" class="keep">
     <caption><span class="tabnum"></span> How fresh the data is</caption>
     <thead><tr><th style="width:1.8in">Data</th><th style="width:1.35in">The board requests it</th><th style="width:1.5in">Screens leave the rotation when it is older than</th><th>Also needs</th></tr></thead>
     <tbody>
@@ -972,7 +1006,7 @@
   </div>
 
   <!-- ............................................................ system screens -->
-  <h2 id="sec-system-screens" class="pb">Screens the board shows about itself</h2>
+  <h2 id="sec-system-screens">Screens the board shows about itself</h2>
   <p>These screens are not part of the rotation. The board shows each one in the condition described below.</p>
 
   <div class="scr">
@@ -1003,7 +1037,7 @@
     </div>
   </div>
 
-  <div class="scr" id="scr-boot-hold" data-label="BOOT button countdown">
+  <div class="scr" id="scr-boot-hold" data-label="HOLD TO RESET WIFI and RESETTING">
     <div class="panel-row"><figure><img src="img/board/sys_boot_hold.png" alt=""><div class="cap">While BOOT is held: 3 seconds left</div></figure><figure><img src="img/board/sys_resetting.png" alt=""><div class="cap">At 5 seconds</div></figure></div>
     <div>
       <h3>HOLD TO RESET WIFI and RESETTING</h3>
@@ -1084,7 +1118,7 @@
 
   <table id="tab-alerts">
     <caption><span class="tabnum"></span> The alert screens</caption>
-    <thead><tr><th style="width:1.6in">Alert (name on the Screens tab)</th><th>Cause</th><th style="width:0.85in">Stays for</th><th style="width:1.45in">Chime</th></tr></thead>
+    <thead><tr><th style="width:1.5in">Alert (name on the Screens tab)</th><th>Cause</th><th style="width:1.05in">Stays for</th><th style="width:1.75in">Chime</th></tr></thead>
     <tbody>
       <tr><td><b>Severe weather alert</b></td><td>The National Weather Service has a notice in effect for your location, and the notice is new or has been raised to a higher severity. Advisories and statements do not interrupt.</td><td>10 s when it interrupts; then in the rotation</td><td>Three low-high pairs, once per new or raised warning. None for watches, advisories or statements.</td></tr>
       <tr><td><b>Space weather alert</b></td><td>The Kp index or the solar X-ray flux has first reached the level you set on the <span class="ui">Alerts</span> tab, or has risen to a higher whole Kp number or a higher flare class.</td><td>10 s when it interrupts; then in the rotation</td><td>A falling three-note pattern, once per interrupt. Off as supplied.</td></tr>
@@ -1408,7 +1442,16 @@
       <figcaption><span class="fignum"></span> The <span class="ui wrap">Radio conditions</span> group on the <span class="ui">Screens</span> tab.</figcaption>
     </figure>
   </div>
-  <table id="tab-screens">
+  <p>The following points apply to <a class="xref near" href="#tab-screens"></a>:</p>
+  <ul>
+    <li><b>Views.</b> The Clock has one view until the board has the time. Logbook total has its second view only when a confirmed count above 0 is entered and shown. Forecast has its second view only when the weather data includes the chance of precipitation. Next contest has a second view when the name of the contest needs two rows. My station today has the views that have something to show.</li>
+    <li><b>Position.</b> The position of an alert screen in the list has no effect on when it interrupts. The same is true of the three regular screens that interrupt.</li>
+    <li><b>Power-on greeting.</b> The greeting plays when the board starts whether its switch is on or off. The switch adds it to the rotation as well.</li>
+    <li><b>ON AIR.</b> <span class="ui">Seconds</span> sets how fast the two views alternate, because the screen stays for the whole QSO.</li>
+    <li><b>My own messages.</b> The screen is in the rotation only while the <span class="ui">Display</span> tab holds at least one message. It stays until every message has been shown once, even when that is longer than its <span class="ui">Seconds</span>.</li>
+    <li><b>License anniversary.</b> The screen is in the rotation only on an anniversary.</li>
+  </ul>
+  <table id="tab-screens" class="keep">
     <caption><span class="tabnum"></span> The screens as supplied, in rotation order</caption>
     <thead><tr><th>Name on the Screens tab</th><th style="width:1.5in">Kind</th><th style="width:0.7in">Seconds</th><th style="width:0.9in">As supplied</th><th style="width:0.55in">Views</th></tr></thead>
     <tbody>
@@ -1445,7 +1488,6 @@
       <tr><td>Next contest</td><td>Regular</td><td>8</td><td>Skipped</td><td>1 or 2</td></tr>
     </tbody>
   </table>
-  <p>The Clock has one view until the board has the time. Logbook total has its second view only when a confirmed count above 0 is entered and shown. Next contest has a second view when the name of the contest needs two rows. Forecast has its second view only when the weather data includes the chance of precipitation. My station today has the views that have something to show. The position of an alert screen in the list has no effect on when it interrupts, and neither does the position of the three regular screens that interrupt. The power-on greeting plays when the board starts whether its switch is on or off. The switch adds it to the rotation as well. For the ON AIR screen, <span class="ui">Seconds</span> sets how fast its two views alternate, because the screen stays for the whole QSO. The My own messages screen is in the rotation only while the <span class="ui">Display</span> tab holds at least one message, and it stays until every message has been shown once, even when that is longer than its <span class="ui">Seconds</span>. The License anniversary screen is in the rotation only on an anniversary.</p>
   <p>To keep one screen on the panel without changing these settings, press the <b>BOOT</b> button twice quickly. See <a class="xref" href="#sec-task-pin"></a>.</p>
 
   <h2 id="sec-ref-display">Display tab</h2>
@@ -1689,7 +1731,7 @@
     <figcaption><span class="fignum"></span> <span class="ui">Checks</span> and <span class="ui">Restart</span> under <span class="ui">Tools</span> on the <span class="ui">System</span> tab: <span class="c">1</span> demo mode, <span class="c">2</span> test pattern, <span class="c">3</span> restart.</figcaption>
   </figure>
 
-  <h2 id="sec-task-check">Check the panel with demo mode or the test pattern</h2>
+  <h2 id="sec-task-check" class="pb">Check the panel with demo mode or the test pattern</h2>
   <ol class="steps">
     <li>Open the <span class="ui">System</span> tab and scroll to <span class="ui">Checks</span> (<a class="xref near" href="#fig-checks"></a>).</li>
     <li>To see every screen with sample data, tap <span class="ui wrap">Demo mode: off — tap to turn on</span> <span class="c">1</span>. To see the test pattern, tap <span class="ui wrap">Test pattern: off — tap to turn on</span> <span class="c">2</span>.
@@ -1751,7 +1793,7 @@
     <li>Set a page password again, if you use one. Follow <a class="xref" href="#sec-password"></a>.</li>
   </ol>
 
-  <h2 id="sec-power-cycle">Make the board forget its Wi-Fi network by turning it off and on</h2>
+  <h2 id="sec-power-cycle" class="pb">Make the board forget its Wi-Fi network by turning it off and on</h2>
   <p>Turning the board off and on three times in a row clears the saved Wi-Fi network without using a button. Use it when the <b>BOOT</b> button cannot be reached. Every other setting, the logbook count and the page password are kept. The <b>BOOT</b> hold in <a class="xref" href="#sec-boot-hold"></a> also clears the page password.</p>
   <ol class="steps">
     <li>Remove power from the board: unplug the cable from the port marked <b>POWER</b>.</li>
@@ -1877,7 +1919,7 @@
   </ol>
   <p>An alert screen can interrupt the address screen, and the 10 seconds keep running while the alert shows. If the address went by, press <b>BOOT</b> once again.</p>
 
-  <h2 id="sec-t-offline">The setup page shows "Can't reach the board"</h2>
+  <h2 id="sec-t-offline">The setup page shows “Can't reach the board”</h2>
   <div class="with-fig">
     <div>
       <p>The page was open and has lost contact with the board. A red banner <span class="c">1</span> appears at the top of the page (<a class="xref near" href="#fig-offline"></a>), and the page tries again every few seconds.</p>
@@ -1936,7 +1978,7 @@
     </tbody>
   </table>
 
-  <h2 id="sec-t-pinned">The panel keeps showing one screen</h2>
+  <h2 id="sec-t-pinned" class="pb">The panel keeps showing one screen</h2>
   <ol class="steps">
     <li>If the panel showed <span class="led">PINNED</span> earlier, the screen is pinned for up to 1 hour. Press the <b>BOOT</b> button twice quickly. The panel shows <span class="led">UNPINNED</span> and the rotation continues. See <a class="xref" href="#sec-task-pin"></a>.</li>
     <li>If the screen is My own messages, it stays until every message has been shown once. See <a class="xref" href="#scr-custom"></a>.</li>
@@ -1978,7 +2020,7 @@
 
   <h2 id="sec-t-alerts">An alert appears too often</h2>
   <p><a class="xref cap near" href="#tab-t-alerts"></a> gives the reason that each alert appears and the setting that reduces it.</p>
-  <table class="trouble keep" id="tab-t-alerts">
+  <table class="trouble" id="tab-t-alerts">
     <caption><span class="tabnum"></span> Reducing alerts</caption>
     <thead><tr><th>Alert</th><th>Why it appears</th><th>What to do</th></tr></thead>
     <tbody>
@@ -2111,6 +2153,171 @@
     <dt>Watch list</dt><dd>A list of call signs, prefixes, grids or parks that the board marks or raises an alert for.</dd>
     <dt>Wi-Fi setup page</dt><dd>The web page the board serves on the setup network, where the home network is chosen.</dd>
   </dl>
+</section>
+
+<!-- ====================================================================== INDEX (page numbers filled in by the build, as for the contents) -->
+<section class="index" id="index" data-toc data-title="Index">
+  <h1>Index</h1>
+  <p>The number is the page on which the subject begins.</p>
+  <div class="cols2">
+    <p class="ix">Address of the setup page, <span class="pg" data-ref="sec-open-page"></span>, <span class="pg" data-ref="scr-address"></span>, <span class="pg" data-ref="sec-t-address"></span></p>
+    <p class="ix">Alert screens, <span class="pg" data-ref="sec-alert-rules"></span>, <span class="pg" data-ref="sec-alert-screens"></span></p>
+    <p class="ix2">appearing too often, <span class="pg" data-ref="sec-t-alerts"></span></p>
+    <p class="ix2">list of, <span class="pg" data-ref="tab-alerts"></span></p>
+    <p class="ix">Alerts tab, <span class="pg" data-ref="sec-ref-alerts"></span></p>
+    <p class="ix">Anniversary, license, <span class="pg" data-ref="scr-anniv"></span></p>
+    <p class="ix">Astrophotography, <span class="pg" data-ref="sec-location"></span>, <span class="pg" data-ref="scr-night"></span></p>
+    <p class="ix">Aurora, <span class="pg" data-ref="scr-night"></span>, <span class="pg" data-ref="scr-space"></span></p>
+    <p class="ix">Backup, settings, <span class="pg" data-ref="sec-task-backup"></span></p>
+    <p class="ix">Band conditions, <span class="pg" data-ref="scr-bands"></span></p>
+    <p class="ix">Bands to show, <span class="pg" data-ref="sec-spots"></span>, <span class="pg" data-ref="sec-ref-spots"></span></p>
+    <p class="ix">BOOT button, <span class="pg" data-ref="sec-parts"></span>, <span class="pg" data-ref="scr-boot-hold"></span></p>
+    <p class="ix2">held for 5 seconds, <span class="pg" data-ref="sec-boot-hold"></span></p>
+    <p class="ix2">pressed once, <span class="pg" data-ref="scr-address"></span>, <span class="pg" data-ref="sec-t-address"></span></p>
+    <p class="ix2">pressed twice, <span class="pg" data-ref="sec-task-pin"></span></p>
+    <p class="ix">Brightness, <span class="pg" data-ref="sec-bright"></span>, <span class="pg" data-ref="sec-ref-display"></span>, <span class="pg" data-ref="sec-task-bright"></span></p>
+    <p class="ix">Call signs, <span class="pg" data-ref="sec-station"></span>, <span class="pg" data-ref="sec-ref-station"></span></p>
+    <p class="ix">Calling you, <span class="pg" data-ref="scr-calling"></span></p>
+    <p class="ix">Chimes, <span class="pg" data-ref="sec-chimes"></span></p>
+    <p class="ix2">choosing, <span class="pg" data-ref="sec-chime-choose"></span></p>
+    <p class="ix2">none heard, <span class="pg" data-ref="sec-t-sound"></span></p>
+    <p class="ix2">silent hours, <span class="pg" data-ref="sec-silent"></span>, <span class="pg" data-ref="sec-task-silent"></span></p>
+    <p class="ix2">volume, <span class="pg" data-ref="sec-volume"></span></p>
+    <p class="ix">Clock, <span class="pg" data-ref="scr-clock"></span></p>
+    <p class="ix2">wrong time, <span class="pg" data-ref="sec-t-time"></span></p>
+    <p class="ix">Colors, <span class="pg" data-ref="sec-colors"></span></p>
+    <p class="ix2">text color, <span class="pg" data-ref="sec-textcolor"></span>, <span class="pg" data-ref="sec-task-color"></span></p>
+    <p class="ix">Contests, <span class="pg" data-ref="scr-contest"></span>, <span class="pg" data-ref="sec-ref-nets"></span></p>
+    <p class="ix">Data, age of, <span class="pg" data-ref="tab-fresh"></span></p>
+    <p class="ix">Data sources, <span class="pg" data-ref="sec-sources"></span></p>
+    <p class="ix">Demo mode, <span class="pg" data-ref="sec-ref-system"></span>, <span class="pg" data-ref="sec-task-check"></span></p>
+    <p class="ix">Display supervision, <span class="pg" data-ref="sec-t-dark"></span>, <span class="pg" data-ref="sec-specs"></span></p>
+    <p class="ix">Display tab, <span class="pg" data-ref="sec-ref-display"></span></p>
+    <p class="ix">DX cluster spots, <span class="pg" data-ref="sec-spots"></span>, <span class="pg" data-ref="scr-dx"></span></p>
+    <p class="ix2">watched, <span class="pg" data-ref="scr-dxwatch"></span></p>
+    <p class="ix">Factory reset, <span class="pg" data-ref="sec-task-reset"></span></p>
+    <p class="ix">Forecast, <span class="pg" data-ref="scr-forecast"></span></p>
+    <p class="ix">FT8 decodes, <span class="pg" data-ref="scr-decodes"></span></p>
+    <p class="ix">Greeting, power-on, <span class="pg" data-ref="fig-greeting"></span></p>
+    <p class="ix">Grid square, <span class="pg" data-ref="sec-station"></span>, <span class="pg" data-ref="sec-ref-station"></span></p>
+    <p class="ix">JTAlert and GridTracker, <span class="pg" data-ref="sec-wsjtx"></span>, <span class="pg" data-ref="sec-t-wsjtx"></span></p>
+    <p class="ix">Live screens, <span class="pg" data-ref="sec-live"></span></p>
+    <p class="ix">Location, <span class="pg" data-ref="sec-location"></span>, <span class="pg" data-ref="sec-ref-location"></span></p>
+    <p class="ix">Logbook milestone, <span class="pg" data-ref="scr-milestone"></span></p>
+    <p class="ix">Logbook total, <span class="pg" data-ref="sec-logbook"></span>, <span class="pg" data-ref="scr-logbook"></span>, <span class="pg" data-ref="sec-ref-logbook"></span></p>
+    <p class="ix2">correcting, <span class="pg" data-ref="sec-task-logbook"></span>, <span class="pg" data-ref="sec-t-logbook"></span></p>
+    <p class="ix">Messages, your own, <span class="pg" data-ref="scr-custom"></span>, <span class="pg" data-ref="sec-task-messages"></span></p>
+    <p class="ix">Moon, <span class="pg" data-ref="scr-sun"></span>, <span class="pg" data-ref="scr-night"></span></p>
+    <p class="ix">My station today, <span class="pg" data-ref="scr-today"></span></p>
+    <p class="ix">Nets, <span class="pg" data-ref="sec-nets"></span>, <span class="pg" data-ref="scr-net"></span>, <span class="pg" data-ref="sec-ref-nets"></span></p>
+    <p class="ix2">adding or removing, <span class="pg" data-ref="sec-task-nets"></span></p>
+    <p class="ix2">starting soon, <span class="pg" data-ref="scr-netsoon"></span></p>
+    <p class="ix">Night sky, <span class="pg" data-ref="scr-night"></span></p>
+    <p class="ix">Notices, definitions of, <span class="pg" data-ref="notices"></span></p>
+    <p class="ix">ON AIR, <span class="pg" data-ref="scr-onair"></span></p>
+    <p class="ix">Panel, <span class="pg" data-ref="sec-parts"></span>, <span class="pg" data-ref="sec-specs"></span></p>
+    <p class="ix2">dark, <span class="pg" data-ref="sec-t-dark"></span></p>
+    <p class="ix2">test pattern, <span class="pg" data-ref="sec-task-check"></span></p>
+    <p class="ix">Password, page, <span class="pg" data-ref="sec-password"></span>, <span class="pg" data-ref="sec-t-password"></span></p>
+    <p class="ix2">forgotten, <span class="pg" data-ref="sec-boot-hold"></span></p>
+    <p class="ix">Pinned screen, <span class="pg" data-ref="scr-pin"></span>, <span class="pg" data-ref="sec-task-pin"></span>, <span class="pg" data-ref="sec-t-pinned"></span></p>
+    <p class="ix">Placement, <span class="pg" data-ref="sec-place"></span></p>
+    <p class="ix">POTA spots, <span class="pg" data-ref="sec-spots"></span>, <span class="pg" data-ref="scr-pota"></span></p>
+    <p class="ix2">watched, <span class="pg" data-ref="scr-dxwatch"></span></p>
+    <p class="ix">Power supply, <span class="pg" data-ref="sec-power"></span>, <span class="pg" data-ref="sec-specs"></span></p>
+    <p class="ix">Privacy, <span class="pg" data-ref="sec-privacy"></span></p>
+    <p class="ix">QSO logged, <span class="pg" data-ref="scr-calling"></span></p>
+    <p class="ix">Regular screens, <span class="pg" data-ref="sec-regular"></span></p>
+    <p class="ix">Relay, <span class="pg" data-ref="sec-sources"></span></p>
+    <p class="ix">RESET button, <span class="pg" data-ref="sec-parts"></span>, <span class="pg" data-ref="sec-task-restart"></span></p>
+    <p class="ix">Restart, <span class="pg" data-ref="sec-task-restart"></span></p>
+    <p class="ix2">automatic, <span class="pg" data-ref="self-recovery"></span>, <span class="pg" data-ref="sec-specs"></span></p>
+    <p class="ix">Rotation, <span class="pg" data-ref="sec-rotation"></span>, <span class="pg" data-ref="sec-task-screens"></span></p>
+    <p class="ix">Safe mode, <span class="pg" data-ref="sec-t-safe"></span></p>
+    <p class="ix">Saving changes, <span class="pg" data-ref="sec-saving"></span>, <span class="pg" data-ref="sec-t-save"></span></p>
+    <p class="ix">Screens, <span class="pg" data-ref="sec-rotation"></span></p>
+    <p class="ix2">choosing and ordering, <span class="pg" data-ref="sec-task-screens"></span></p>
+    <p class="ix2">list of, <span class="pg" data-ref="tab-screens"></span></p>
+    <p class="ix2">missing, <span class="pg" data-ref="sec-t-missing"></span></p>
+    <p class="ix2">with nothing to show, <span class="pg" data-ref="sec-empty"></span></p>
+    <p class="ix">Screens tab, <span class="pg" data-ref="sec-ref-screens"></span></p>
+    <p class="ix">Setup page, <span class="pg" data-ref="sec-open-page"></span>, <span class="pg" data-ref="sec-tour"></span></p>
+    <p class="ix2">does not open, <span class="pg" data-ref="sec-t-page"></span></p>
+    <p class="ix2">loses contact, <span class="pg" data-ref="sec-t-offline"></span></p>
+    <p class="ix">Severe weather alert, <span class="pg" data-ref="sec-location"></span>, <span class="pg" data-ref="scr-severe"></span></p>
+    <p class="ix">Silent hours, <span class="pg" data-ref="sec-silent"></span>, <span class="pg" data-ref="sec-task-silent"></span></p>
+    <p class="ix">Software, updating, <span class="pg" data-ref="sec-ref-system"></span></p>
+    <p class="ix">Space weather alert, <span class="pg" data-ref="scr-space"></span>, <span class="pg" data-ref="sec-ref-alerts"></span></p>
+    <p class="ix">Speaker, <span class="pg" data-ref="sec-parts"></span>, <span class="pg" data-ref="sec-t-sound"></span></p>
+    <p class="ix">Specifications, <span class="pg" data-ref="sec-specs"></span></p>
+    <p class="ix">Spots tab, <span class="pg" data-ref="sec-ref-spots"></span></p>
+    <p class="ix">Station tab, <span class="pg" data-ref="sec-ref-station"></span></p>
+    <p class="ix">Status line, <span class="pg" data-ref="sec-tour"></span>, <span class="pg" data-ref="tab-status"></span></p>
+    <p class="ix">Sun and moon, <span class="pg" data-ref="scr-sun"></span></p>
+    <p class="ix">System tab, <span class="pg" data-ref="sec-ref-system"></span></p>
+    <p class="ix">Test pattern, <span class="pg" data-ref="sec-task-check"></span></p>
+    <p class="ix">Time zone, <span class="pg" data-ref="sec-station"></span>, <span class="pg" data-ref="sec-ref-station"></span></p>
+    <p class="ix">Units, <span class="pg" data-ref="sec-location"></span>, <span class="pg" data-ref="sec-ref-location"></span></p>
+    <p class="ix">Warranty, <span class="pg" data-ref="warranty"></span></p>
+    <p class="ix">Watch lists, <span class="pg" data-ref="sec-watch-calls"></span>, <span class="pg" data-ref="sec-spots"></span>, <span class="pg" data-ref="sec-task-watch"></span></p>
+    <p class="ix">Weather now, <span class="pg" data-ref="scr-weather"></span></p>
+    <p class="ix">Wi-Fi, <span class="pg" data-ref="sec-wifi-req"></span>, <span class="pg" data-ref="sec-join-wifi"></span></p>
+    <p class="ix2">changing the network, <span class="pg" data-ref="sec-task-wifi"></span></p>
+    <p class="ix2">clearing the saved network, <span class="pg" data-ref="sec-boot-hold"></span></p>
+    <p class="ix2">connection lost, <span class="pg" data-ref="sec-t-nowifi"></span></p>
+    <p class="ix2">setup screen, <span class="pg" data-ref="fig-wifi-setup"></span>, <span class="pg" data-ref="sec-t-portal"></span></p>
+    <p class="ix">WSJT-X, <span class="pg" data-ref="sec-wsjtx"></span>, <span class="pg" data-ref="sec-ref-wsjtx"></span></p>
+    <p class="ix2">not heard, <span class="pg" data-ref="sec-t-wsjtx"></span></p>
+  </div>
+</section>
+
+<!-- ====================================================================== WARRANTY AND SUPPORT -->
+<section class="warranty" id="warranty" data-toc data-title="Warranty and support">
+  <h1>Warranty and support</h1>
+  <h3>Warranty</h3>
+  <p>The board is warranted by the builder. If it does not operate as this manual describes, the builder will correct the fault. No proof of purchase is required.</p>
+  <p>Warranty service is performed in person by the builder, generally around holidays. Service at other times is by arrangement.</p>
+  <h3>Before requesting service</h3>
+  <ol class="steps">
+    <li>Find the section that matches the symptom in <a class="xref" href="#ch-trouble"></a>, and carry out its checks.</li>
+    <li>Collect the information listed in <a class="xref" href="#sec-t-help"></a>.</li>
+    <li>Contact the builder.</li>
+  </ol>
+  <h3>Software support</h3>
+  <p>The builder supplies software corrections through the internet. The board installs them by itself and needs no action from you. The relay that supplies the board with data is also run by the builder (<a class="xref" href="#sec-sources"></a>).</p>
+</section>
+
+<!-- ====================================================================== READER COMMENTS -->
+<section class="comments" id="comments" data-toc data-title="Reader comments">
+  <h1>Reader comments</h1>
+  <p>Comments and corrections are welcome. Mark this page and hand it to the builder. Marks made on the other pages are equally acceptable.</p>
+  <table class="plain">
+    <tr><td>Publication</td><td>SB-OM-001, W2MXL Shack Board: User Manual, Revision A</td></tr>
+    <tr><td>Return to</td><td>Technical Publications (the builder). No postage is required for delivery by hand.</td></tr>
+    <tr><td>Date</td><td></td></tr>
+  </table>
+  <h3>Corrections</h3>
+  <table class="grid form">
+    <thead><tr><th style="width:0.7in">Page</th><th style="width:1.5in">Section, figure or table</th><th>Comment or correction</th></tr></thead>
+    <tbody>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+  <h3>Subjects that need more explanation</h3>
+  <div class="rule"></div><div class="rule"></div><div class="rule"></div>
+</section>
+
+<!-- The comment page can be removed from the binding without losing text: its back is blank, and the card is on a sheet of its own. -->
+<section class="blank">
+  <p class="blankpage">This page intentionally left blank.</p>
 </section>
 
 <!-- ====================================================================== QUICK REFERENCE -->

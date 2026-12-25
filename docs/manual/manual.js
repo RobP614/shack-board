@@ -156,5 +156,18 @@
     a.appendChild(s);
   });
 
+  // ---- terms and numbers that must not break at their hyphen at the end of a line
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), nodes = [], re = /(WSJT-X|Wi-Fi|\b(?:Figure|Table) \d+-\d+)/;
+  while (walker.nextNode()) if (re.test(walker.currentNode.data) && !walker.currentNode.parentNode.closest('script, style, svg, .nb')) nodes.push(walker.currentNode);
+  nodes.forEach(function (n) {
+    var frag = document.createDocumentFragment();
+    n.data.split(re).forEach(function (part, i) {
+      if (i % 2 === 0) { if (part) frag.appendChild(document.createTextNode(part)); return; }
+      var s = document.createElement('span');
+      s.className = 'nb'; s.textContent = part; frag.appendChild(s);
+    });
+    n.parentNode.replaceChild(frag, n);
+  });
+
   if (errors.length && window.console) console.error('manual.js: ' + errors.join('; '));
 })();
