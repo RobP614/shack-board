@@ -6,6 +6,8 @@ firmware/sim), so the manual shows what the panel shows. Each 64x32 RGB565 frame
 round dot per LED, like the live preview on the setup page. Standard library only (no Pillow).
 
 usage: led.py OUT_DIR [NAME ...]     no names = every frame named in docs/manual/manual.html (img/board/NAME.png)
+       led.py OUT_DIR --hero NAME    write only NAME-hero.png, the same picture at 40 pixels per LED, for print at large
+                                     size (the cover). Nothing else in OUT_DIR is written or removed.
 
 A name that begins "v2_" is not in frames.json: it is the golden picture assets/mockups/v2/raw/<rest>_raw.png (a true
 64x32 PNG, for example v2_pota_green for the POTA screen with Text color set to Green).
@@ -17,19 +19,20 @@ FRAMES = ROOT / "firmware" / "webdev" / "frames.json"
 MANUAL = ROOT / "docs" / "manual" / "manual.html"
 
 W, H, S = 64, 32, 10          # LEDs across, LEDs down, pixels per LED
+HERO_S = 40                   # pixels per LED of a --hero picture (2560x1280)
 BG = (0, 0, 0)                # panel face
 OFF = (20, 20, 20)            # an unlit LED: just visible, so the grid reads on paper
 SS = 4                        # supersampling per pixel for the dot edge
 
 
-def dot_mask():
-    """Coverage (0..1) of a dot of radius 0.42 cell in each of the SxS pixels of a cell."""
-    r2 = (S * 0.42) ** 2
-    c = S / 2.0
+def dot_mask(s):
+    """Coverage (0..1) of a dot of radius 0.42 cell in each of the s x s pixels of a cell."""
+    r2 = (s * 0.42) ** 2
+    c = s / 2.0
     mask = []
-    for y in range(S):
+    for y in range(s):
         row = []
-        for x in range(S):
+        for x in range(s):
             hit = 0
             for sy in range(SS):
                 for sx in range(SS):
@@ -40,9 +43,6 @@ def dot_mask():
             row.append(hit / float(SS * SS))
         mask.append(row)
     return mask
-
-
-MASK = dot_mask()
 
 
 def rgb565(buf, i):
@@ -103,24 +103,25 @@ def read_png(path):
     return bytes(out)
 
 
-def render(frame_bytes, path):
+def render(frame_bytes, path, s=S):
+    mask = dot_mask(s)
     rows = []
     for y in range(H):
         colors = []
         for x in range(W):
             c = rgb565(frame_bytes, (y * W + x) * 2)
             colors.append(OFF if sum(c) < 6 else c)
-        for py in range(S):
-            m = MASK[py]
+        for py in range(s):
+            m = mask[py]
             row = bytearray()
             for x in range(W):
                 c = colors[x]
-                for px in range(S):
+                for px in range(s):
                     a = m[px]
                     row += bytes((int(BG[0] + (c[0] - BG[0]) * a + 0.5), int(BG[1] + (c[1] - BG[1]) * a + 0.5),
                                   int(BG[2] + (c[2] - BG[2]) * a + 0.5)))
             rows.append(row)
-    png(path, W * S, H * S, rows)
+    png(path, W * s, H * s, rows)
 
 
 def main():
@@ -130,6 +131,12 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     frames = {f["name"]: base64.b64decode(f["rgb565"]) for f in json.loads(FRAMES.read_text())["frames"]}
     names = sys.argv[2:]
+    if names[:1] == ["--hero"]:
+        if len(names) != 2 or names[1] not in frames:
+            sys.exit("led.py: --hero needs one frame name from frames.json")
+        render(frames[names[1]], out / (names[1] + "-hero.png"), HERO_S)
+        print("led.py: wrote %s-hero.png to %s" % (names[1], out))
+        return
     if not names:
         names = sorted(set(re.findall(r"img/board/([a-z0-9_]+)\.png", MANUAL.read_text())))
     for n in names:

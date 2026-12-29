@@ -41,6 +41,7 @@ fi
 if [ "${1:-}" != "--pdf" ]; then
   python3 "$root/firmware/webdev/build_standalone.py"
   python3 "$here/led.py" "$man/img/board"
+  python3 "$here/led.py" "$man/img/board" --hero clock     # the cover picture, at print resolution
   rm -f "$man/img/shots/"*.png
   node "$here/shots.mjs" "$root/firmware/webdev/dist/setup-demo.html" "$man/img/shots"
 fi

@@ -1,0 +1,18 @@
+/* Wraparound cover sheet, on top of manual.css (fonts, colours and the .cover design).
+   Sheet 17.25 x 11.25 in: two 8.5 x 11 in covers plus 0.125 in bleed all round. Left half = back, right half = front,
+   centre line (the coil) at x = 8.625 in. Keep everything 0.85 in inside the trim and 1.0 in from the centre line. */
+
+@page { size: 17.25in 11.25in; margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } }
+
+html, body { width: 17.25in; height: 11.25in; overflow: hidden; }
+@media screen { body { max-width: none; margin: 0; padding: 0; } section { margin: 0; } }
+
+/* front: the manual's cover page. Same top, height, type and picture size; the column is 6.65 in instead of 6.8 in
+   so that its left edge is 1.0 in from the centre line. */
+.cover { page: auto; break-after: auto; position: absolute; left: 9.625in; top: 0.975in; width: 6.65in; height: 9.3in; }
+
+/* back: one line at the foot. It stops 4.225 in from the sheet's left edge, clear of Lulu's barcode box. */
+.back-foot {
+  position: absolute; left: 0.975in; bottom: 0.975in; width: 3.25in; display: flex; justify-content: space-between;
+  font: 9pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #333; border-top: 1pt solid #000; padding-top: 0.1in;
+}
